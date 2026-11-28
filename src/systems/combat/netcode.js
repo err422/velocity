@@ -16,12 +16,13 @@
   const TDM_TEAM_SIZE = 5;
   const TDM_TARGET_PLAYERS = TDM_TEAM_SIZE * 2;
   const TDM_MAX_HUMANS = 4;
-  const TDM_RESPAWN_SEC = 2.4;
+  const TDM_RESPAWN_SEC = 4.2;
   const FFA_WIN_KILLS = 15;
   const FFA_TARGET_PLAYERS = 4;
   const FFA_MAX_HUMANS = 4;
-  const FFA_RESPAWN_SEC = 2.4;
-  const WARMUP_RESPAWN_SEC = 2.4;
+  const FFA_RESPAWN_SEC = 4.2;
+  const WARMUP_RESPAWN_SEC = 3.6;
+  const MIN_KILLCAM_SKIP_MS = 650;
   const HP_REGEN_DELAY_MS = 4200;
   const HP_REGEN_RATE = 26;
   const UAV_SWEEP_INTERVAL_SEC = 6.0;
@@ -1174,14 +1175,30 @@
     }
     if (root.CombatSystem) root.CombatSystem.triggerDamageFlash();
     if (typeof callbacks.onLocalDamage === 'function') {
+      const localRec = state.players.get(state.localUid);
+      let botPos = null;
+      if (root.CombatSystem && typeof root.CombatSystem.getAllRemoteAvatars === 'function') {
+        const allAv = root.CombatSystem.getAllRemoteAvatars();
+        const matchAv = allAv.find((a) => a && a.name === botName);
+        if (matchAv && matchAv.group) {
+          botPos = { x: matchAv.group.position.x, y: matchAv.group.position.y, z: matchAv.group.position.z, yaw: matchAv.group.rotation.y || 0 };
+        }
+      }
       callbacks.onLocalDamage({
+        attackerUid: botName ? ('warmup_' + botName) : 'warmup_bot',
         attackerName: botName || 'HOLOGRAM',
+        attackerTeam: 'bravo',
+        attackerLevel: 12,
+        attackerPrestige: 0,
+        victimUid: state.localUid,
         damage: cleanDmg,
         hp: state.localHp,
         alive: state.localAlive,
         killed,
         slot: weapon || 'rifle',
-        headshot: Boolean(isHeadshot)
+        headshot: Boolean(isHeadshot),
+        killerPos: botPos,
+        victimPos: localRec ? { x: localRec.x, y: localRec.y, z: localRec.z, yaw: localRec.yaw || 0 } : null
       });
     }
     emitState();
@@ -1421,63 +1438,113 @@
     return true;
   }
 
-  function hostScheduleRespawn(victimUid) {
-    const delaySec = state.mode === 'tdm_5v5' ? TDM_RESPAWN_SEC : FFA_RESPAWN_SEC;
-    setTimeout(() => {
-      if (state.role !== 'host' || state.phase !== 'live') return;
-      const v = state.players.get(victimUid);
-      if (!v || v.alive) return;
-      v.hp = 100;
-      v.alive = true;
-      v.lastAttackerUid = null;
-      v.lastDamagedAtMs = 0;
+  const pendingRespawnTimers = new Map();
 
-      let sp;
-      if (state.mode === 'tdm_5v5') {
-        sp = pickTdmSpawn(v.team, arenaLevelData, Array.from(state.players.values()));
-        v.spawnIdx = sp.spawnIdx || 0;
-      } else {
-        v.spawnIdx = Math.floor(Math.random() * Math.max(1, arenaSpawns.length));
-        sp = getSpawnForIndex(v.spawnIdx);
+  function clearPendingRespawnTimer(uid) {
+    const t = pendingRespawnTimers.get(uid);
+    if (t) {
+      clearTimeout(t);
+      pendingRespawnTimers.delete(uid);
+    }
+  }
+
+  function clearAllPendingRespawnTimers() {
+    for (const t of pendingRespawnTimers.values()) {
+      clearTimeout(t);
+    }
+    pendingRespawnTimers.clear();
+  }
+
+  function hostRespawnPlayerNow(victimUid) {
+    clearPendingRespawnTimer(victimUid);
+    if (state.role !== 'host' || state.phase !== 'live') return false;
+    const v = state.players.get(victimUid);
+    if (!v || v.alive) return false;
+    v.hp = 100;
+    v.alive = true;
+    v.killedAtMs = 0;
+    v.lastAttackerUid = null;
+    v.lastDamagedAtMs = 0;
+
+    let sp;
+    if (state.mode === 'tdm_5v5') {
+      sp = pickTdmSpawn(v.team, arenaLevelData, Array.from(state.players.values()));
+      v.spawnIdx = sp.spawnIdx || 0;
+    } else {
+      v.spawnIdx = Math.floor(Math.random() * Math.max(1, arenaSpawns.length));
+      sp = getSpawnForIndex(v.spawnIdx);
+    }
+    v.x = sp.x;
+    v.y = sp.y;
+    v.z = sp.z;
+    v.yaw = sp.yaw || 0;
+
+    broadcastGame({
+      t: 'respawn_player',
+      uid: victimUid,
+      spawnIdx: v.spawnIdx,
+      spawnPos: { x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw || 0 },
+      players: serializePlayersList()
+    });
+    if (victimUid === state.localUid) {
+      state.localHp = 100;
+      state.localAlive = true;
+      state.respawnTimer = 0;
+      if (typeof callbacks.onLocalRespawn === 'function') callbacks.onLocalRespawn(sp, false);
+      if (sp.flipped) {
+        showBanner('SPAWNS FLIPPED', 'ENGAGING FROM OPPOSITE SIDE', 1500);
       }
-      v.x = sp.x;
-      v.y = sp.y;
-      v.z = sp.z;
-      v.yaw = sp.yaw || 0;
-
-      broadcastGame({
-        t: 'respawn_player',
-        uid: victimUid,
-        spawnIdx: v.spawnIdx,
-        spawnPos: { x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw || 0 },
-        players: serializePlayersList()
+    } else if (root.CombatSystem) {
+      root.CombatSystem.upsertRemoteAvatar(victimUid, {
+        isBot: Boolean(v.isBot),
+        botType: v.botType,
+        team: v.team,
+        x: sp.x,
+        y: sp.y,
+        z: sp.z,
+        yaw: sp.yaw || 0,
+        hp: 100,
+        alive: true,
+        slot: v.slot,
+        snap: true
       });
-      if (victimUid === state.localUid) {
-        state.localHp = 100;
-        state.localAlive = true;
-        state.respawnTimer = 0;
-        if (typeof callbacks.onLocalRespawn === 'function') callbacks.onLocalRespawn(sp, false);
-        if (sp.flipped) {
-          showBanner('SPAWNS FLIPPED', 'ENGAGING FROM OPPOSITE SIDE', 1500);
-        }
-      } else if (root.CombatSystem) {
-        root.CombatSystem.upsertRemoteAvatar(victimUid, {
-          isBot: Boolean(v.isBot),
-          botType: v.botType,
-          team: v.team,
-          x: sp.x,
-          y: sp.y,
-          z: sp.z,
-          yaw: sp.yaw || 0,
-          hp: 100,
-          alive: true,
-          slot: v.slot,
-          snap: true
-        });
-      }
-      if (v.isBot && root.CombatSystem) root.CombatSystem.syncArenaBots(serializePlayersList());
+    }
+    if (v.isBot && root.CombatSystem) root.CombatSystem.syncArenaBots(serializePlayersList());
+    emitState();
+    return true;
+  }
+
+  function hostScheduleRespawn(victimUid) {
+    clearPendingRespawnTimer(victimUid);
+    const v = state.players.get(victimUid);
+    if (v) v.killedAtMs = Date.now();
+    const delaySec = state.mode === 'tdm_5v5' ? TDM_RESPAWN_SEC : FFA_RESPAWN_SEC;
+    const timer = setTimeout(() => {
+      pendingRespawnTimers.delete(victimUid);
+      hostRespawnPlayerNow(victimUid);
+    }, Math.round(delaySec * 1000));
+    pendingRespawnTimers.set(victimUid, timer);
+  }
+
+  function requestImmediateRespawn() {
+    if (state.localAlive) return false;
+    const isWarmup = state.role === 'warmup' || state.phase === 'warmup';
+    if (isWarmup) {
+      state.respawnTimer = 0.01;
       emitState();
-    }, delaySec * 1000);
+      return true;
+    }
+    if (state.phase !== 'live') return false;
+    if (state.role === 'host') {
+      const v = state.players.get(state.localUid);
+      if (v && v.killedAtMs && (Date.now() - v.killedAtMs) < MIN_KILLCAM_SKIP_MS) return false;
+      return hostRespawnPlayerNow(state.localUid);
+    }
+    if (state.role === 'client') {
+      sendToHostGame({ t: 'skip_killcam' });
+      return true;
+    }
+    return false;
   }
 
   function hostAdvanceAfterKill(roundWinnerUid, victimUid, killInfo) {
@@ -1613,6 +1680,10 @@
       attackerUid: attacker ? attacker.uid : 'env',
       attackerName: attacker ? attacker.name : 'HAZARD',
       attackerTeam: attacker ? (attacker.team || '') : '',
+      attackerLevel: attacker ? (Number(attacker.level) || 1) : 1,
+      attackerPrestige: attacker ? (Number(attacker.prestige) || 0) : 0,
+      killerPos: attacker ? { x: attacker.x, y: attacker.y, z: attacker.z, yaw: attacker.yaw || 0 } : null,
+      victimPos: { x: victim.x, y: victim.y, z: victim.z, yaw: victim.yaw || 0 },
       victimUid,
       victimName: victim.name,
       damage: cleanDmg,
@@ -1962,6 +2033,9 @@
   }
 
   function handleMatchOverLocally(winnerUid, winnerName, votePayload, winnerTeam, finalKill) {
+    if (root.KillcamSystem && typeof root.KillcamSystem.stop === 'function') {
+      root.KillcamSystem.stop();
+    }
     state.phase = 'match_over';
     state.matchWinnerUid = winnerUid;
     state.matchWinnerName = winnerName;
@@ -2230,6 +2304,14 @@
 
     if (msg.t === 'void_fall') {
       hostResolveVoidFall(peerUid);
+      return;
+    }
+
+    if (msg.t === 'skip_killcam' && state.phase === 'live') {
+      const v = state.players.get(peerUid);
+      if (v && !v.alive && (!v.killedAtMs || (Date.now() - v.killedAtMs) >= MIN_KILLCAM_SKIP_MS)) {
+        hostRespawnPlayerNow(peerUid);
+      }
       return;
     }
 
@@ -2950,6 +3032,10 @@
     const prevUid = state.localUid;
 
     clearTimersAndSubs();
+    clearAllPendingRespawnTimers();
+    if (root.KillcamSystem && typeof root.KillcamSystem.stop === 'function') {
+      root.KillcamSystem.stop();
+    }
     closeAllPeerConnections();
     if (root.CombatSystem) {
       root.CombatSystem.clearRemoteAvatars();
@@ -3389,6 +3475,7 @@
     reportWeaponFire,
     getRadarState,
     reportVoidFall,
+    requestImmediateRespawn,
     reportShot,
     reportNukeLaunch,
     reportNukeDetonate,

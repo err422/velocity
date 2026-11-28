@@ -215,6 +215,7 @@ function render(dt){
   const isSurfDisplay=p.surfing||p.surfGrace>0.04;
   const rollT=p.wallrun?-C.wallRoll*Math.sign(_right.dot(p.wallN)):(isSurfDisplay?-C.surfRoll*Math.sign(_right.dot(p.surfN)):0);
   p.roll+=(rollT-p.roll)*Math.min(1,dt*8);
+  const killcamActive=Boolean(inLevel&&!pauseWorldViewActive&&window.KillcamSystem&&typeof window.KillcamSystem.isActive==='function'&&window.KillcamSystem.isActive());
   if(!inLevel){
     pauseViewBlend=0;
     if(pauseAvatarVisual)pauseAvatarVisual.group.visible=false;
@@ -253,6 +254,11 @@ function render(dt){
       pauseCameraLooker.quaternion,
       eased
     );
+  }else if(killcamActive){
+    pauseViewBlend=0;
+    if(pauseAvatarVisual)pauseAvatarVisual.group.visible=false;
+    const kcBaseFov=(window.activeSettings&&window.activeSettings.baseFov)||C.fovBase;
+    window.KillcamSystem.update(dt,camera,scene,kcBaseFov);
   }else{
     pauseViewBlend=0;
     if(pauseAvatarVisual)pauseAvatarVisual.group.visible=false;
@@ -302,12 +308,14 @@ function render(dt){
     }
     combatFrameState=CombatSystem.getState();
   }
-  const baseFov=(window.activeSettings&&window.activeSettings.baseFov)||C.fovBase;
-  const scopeMul=CombatSystem.getScopeFovMultiplier();
-  const speedFov=Math.min(sp*C.fovPerSpeed,C.fovMax);
-  const targetFov=(baseFov+speedFov)*scopeMul;
-  const fovRate=5+13*(combatFrameState?combatFrameState.adsProgress:0);
-  camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*fovRate);camera.updateProjectionMatrix();
+  if(!killcamActive){
+    const baseFov=(window.activeSettings&&window.activeSettings.baseFov)||C.fovBase;
+    const scopeMul=CombatSystem.getScopeFovMultiplier();
+    const speedFov=Math.min(sp*C.fovPerSpeed,C.fovMax);
+    const targetFov=(baseFov+speedFov)*scopeMul;
+    const fovRate=5+13*(combatFrameState?combatFrameState.adsProgress:0);
+    camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*fovRate);camera.updateProjectionMatrix();
+  }
   if(inLevel&&!pauseWorldViewActive&&combatFrameState&&combatFrameState.nuke&&combatFrameState.nuke.shake>0.01){
     const sh=combatFrameState.nuke.shake;
     const amp=sh*sh*0.18;
@@ -345,10 +353,23 @@ function render(dt){
   updateGhostVisual(dt);
   if(inLevel){
     NetcodeSystem.update(dt,{x:_rp.x,y:_rp.y,z:_rp.z,yaw:p.yaw,slot:combatFrameState.activeSlot,ct:combatFrameState.chronoTier||0});
+    const nsNow=NetcodeSystem.getState();
+    if(nsNow&&nsNow.isArena&&nsNow.mapId!=='sandbox'&&window.KillcamSystem&&typeof window.KillcamSystem.recordSnapshot==='function'&&!killcamActive){
+      window.KillcamSystem.recordSnapshot(performance.now()*0.001,{
+        uid:nsNow.localUid,
+        x:_rp.x,
+        y:_rp.y,
+        z:_rp.z,
+        yaw:p.yaw,
+        pitch:p.pitch,
+        eye:p.eye,
+        alive:nsNow.localAlive!==false
+      },nsNow.players);
+    }
     ViewmodelSystem.update(dt,p,combatFrameState.adsProgress,combatFrameState.chronoWeight||0);
     updateCombatHud();
     if(window.TdmHud&&typeof window.TdmHud.update==='function'){
-      window.TdmHud.update(NetcodeSystem.getState(),dt,p,level);
+      window.TdmHud.update(nsNow,dt,p,level);
     }
   }
   if(window.MobileControls){
@@ -403,7 +424,8 @@ function frame(now){
   else{acc=0;}
   render(dt);
   renderer.render(scene,camera);
-  if(inLevel&&!pauseWorldViewActive)ViewmodelSystem.render(renderer);
+  const kcPlaying=Boolean(window.KillcamSystem&&typeof window.KillcamSystem.isActive==='function'&&window.KillcamSystem.isActive());
+  if(inLevel&&!pauseWorldViewActive&&!kcPlaying)ViewmodelSystem.render(renderer);
   if(isSoftwareGl)afterDraw(frame);
   else frameId=requestAnimationFrame(frame);
 }

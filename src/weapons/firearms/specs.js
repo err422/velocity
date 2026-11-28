@@ -1835,8 +1835,8 @@
       skinId: 'tactical_carbon',
       name: 'Tactical Carbon',
       label: 'Eliminations',
-      desc: 'Score eliminations with this weapon (PvP 1.0× · Bots 0.35×)',
-      target: 20,
+      desc: 'Score 150 eliminations with this weapon (PvP 1.0× · Bots 0.35×)',
+      target: 150,
       accent: '#6fa8c8'
     },
     {
@@ -1844,17 +1844,17 @@
       skinId: 'cyber_wireframe',
       name: 'Cyber Wireframe',
       label: 'Precision Kills',
-      desc: 'Score headshot eliminations (or Katana lethal slashes)',
-      target: 8,
+      desc: 'Score 60 headshot eliminations (or Katana Dash/Deflect kills)',
+      target: 60,
       accent: '#38f6ff'
     },
     {
       id: 'airKills',
       skinId: 'holo_prism',
       name: 'Holo Prism',
-      label: 'Mid-Air / Surf Kills',
-      desc: 'Eliminate enemies while airborne, surfing, or moving at high speed (> 13 u/s)',
-      target: 6,
+      label: 'Velocity Movement Kills',
+      desc: 'Score 45 eliminations while airborne, sliding, wallrunning, surfing, or > 13 u/s',
+      target: 45,
       accent: '#7bf0ff'
     },
     {
@@ -1862,17 +1862,17 @@
       skinId: 'damascus',
       name: 'Damascus Steel',
       label: 'Point-Blank / Longshot',
-      desc: 'Eliminate targets at point-blank (< 10m) or longshot (> 38m) range',
-      target: 8,
+      desc: 'Score 50 Point-Blank (≤ 10m) or Longshot (≥ 38m) badge eliminations',
+      target: 50,
       accent: '#c8d6e2'
     },
     {
       id: 'streaks',
       skinId: 'molten_magma',
       name: 'Molten Magma',
-      label: '3-Kill Streaks',
-      desc: 'Earn 3-kill or 5-kill streaks without dying',
-      target: 3,
+      label: 'Killstreaks Without Dying',
+      desc: 'Earn 20 Triple-Streak (3-kill) or Bloodthirsty (5-kill) badges without dying',
+      target: 20,
       accent: '#ff5e1a'
     },
     {
@@ -1880,8 +1880,8 @@
       skinId: 'ronin_sakura',
       name: 'Ronin Sakura',
       label: 'Signature Mastery',
-      desc: 'Katana Dash/Deflect kills · Kickback kills · Sniper HS · Multi-kills',
-      target: 5,
+      desc: 'Score 40 Multi-Kills (Double+), Katana Dash/Deflect, Kickback, or Sniper One-Shot/HS kills',
+      target: 40,
       accent: '#ff8ec7'
     }
   ]);
@@ -1903,7 +1903,7 @@
       name: 'Opal',
       tier: 'MASTERY II',
       accent: '#e8f4ff',
-      desc: 'Unlock Gold on at least 2 weapons. Pearlescent white-opal mosaic under mirror clearcoat.'
+      desc: 'Unlock Gold on at least 4 weapons. Pearlescent white-opal mosaic under mirror clearcoat.'
     },
     {
       id: 'camo_diamond',
@@ -1994,9 +1994,9 @@
       name: 'Orion',
       tier: 'AR SIGNATURE',
       metric: 'kills',
-      target: 20,
+      target: 250,
       accent: '#63a8ff',
-      desc: 'Unlock Gold on this Assault Rifle and score 20 total eliminations.'
+      desc: 'Unlock Gold on this Assault Rifle and score 250 total eliminations.'
     },
     smg: {
       id: 'cod_retro_grid',
@@ -2005,9 +2005,9 @@
       name: 'Retro Grid',
       tier: 'SMG SIGNATURE',
       metric: 'airKills',
-      target: 10,
+      target: 85,
       accent: '#ff49c4',
-      desc: 'Unlock Gold on this SMG and score 10 mid-air or surf eliminations.'
+      desc: 'Unlock Gold on this SMG and score 85 mid-air, slide, wallrun, or surf eliminations.'
     },
     shotgun: {
       id: 'cod_forged_titanium',
@@ -2016,9 +2016,9 @@
       name: 'Forged Titanium',
       tier: 'SHOTGUN SIGNATURE',
       metric: 'rangeKills',
-      target: 10,
+      target: 80,
       accent: '#9cb8cc',
-      desc: 'Unlock Gold on this Shotgun and score 10 point-blank or longshot eliminations.'
+      desc: 'Unlock Gold on this Shotgun and score 80 point-blank or longshot eliminations.'
     },
     sniper: {
       id: 'cod_stained_glass',
@@ -2027,9 +2027,9 @@
       name: 'Stained Glass',
       tier: 'SNIPER SIGNATURE',
       metric: 'headshots',
-      target: 10,
+      target: 90,
       accent: '#f5b841',
-      desc: 'Unlock Gold on this Sniper and score 10 precision headshot eliminations.'
+      desc: 'Unlock Gold on this Sniper and score 90 precision headshot eliminations.'
     },
     katana: {
       id: 'cod_kintsugi_porcelain',
@@ -2038,9 +2038,9 @@
       name: 'Kintsugi Porcelain',
       tier: 'KATANA SIGNATURE',
       metric: 'signature',
-      target: 8,
+      target: 60,
       accent: '#f0c659',
-      desc: 'Unlock Gold on the Ronin Katana and score 8 Slash-Dash or Deflect eliminations.'
+      desc: 'Unlock Gold on the Ronin Katana and score 60 Slash-Dash or Deflect eliminations.'
     },
     revolver: {
       id: 'cod_blood_cell',
@@ -2049,9 +2049,9 @@
       name: 'Blood Cell',
       tier: 'REVOLVER SIGNATURE',
       metric: 'headshots',
-      target: 8,
+      target: 75,
       accent: '#e6223e',
-      desc: 'Unlock Gold on the R-88 Revolver and score 8 precision eliminations.'
+      desc: 'Unlock Gold on the R-88 Revolver and score 75 precision headshot eliminations.'
     },
     pistol: {
       id: 'cod_polyatomic',
@@ -2060,9 +2060,9 @@
       name: 'Polyatomic',
       tier: 'SIDEARM SIGNATURE',
       metric: 'kills',
-      target: 15,
+      target: 150,
       accent: '#b45cff',
-      desc: 'Unlock Gold on this Sidearm and score 15 total eliminations.'
+      desc: 'Unlock Gold on this Sidearm and score 150 total eliminations.'
     }
   });
 
@@ -2166,7 +2166,7 @@
     const baseUnlockedCount = baseCamos.filter((c) => c.unlocked).length;
     const goldUnlocked = baseUnlockedCount >= CAMO_CHALLENGES.length;
     const totalGoldWeapons = WEAPON_IDS.filter((id) => hasWeaponGold(clean.camoProgress, id)).length;
-    const opalUnlocked = totalGoldWeapons >= 2;
+    const opalUnlocked = totalGoldWeapons >= 4;
     const classWeapons = getWeaponsInClass(spec.classId);
     const classGoldCount = classWeapons.filter((id) => hasWeaponGold(clean.camoProgress, id)).length;
     const diamondUnlocked = goldUnlocked && classGoldCount >= classWeapons.length;
@@ -2212,9 +2212,9 @@
       }),
       Object.assign({}, MASTERY_CAMOS[1], {
         unlocked: opalUnlocked,
-        current: Math.min(2, totalGoldWeapons),
-        target: 2,
-        pct: Math.round(clamp(totalGoldWeapons / 2, 0, 1) * 100)
+        current: Math.min(4, totalGoldWeapons),
+        target: 4,
+        pct: Math.round(clamp(totalGoldWeapons / 4, 0, 1) * 100)
       }),
       Object.assign({}, MASTERY_CAMOS[2], {
         unlocked: diamondUnlocked,
@@ -2378,7 +2378,7 @@
       add('streaks', event.isBot ? 0.5 : 1.0);
     }
 
-    // 6. Signature challenge (Katana dash/deflect, kickback close/air, sniper HS/longshot/1-shot, multi-kills, streaks)
+    // 6. Signature challenge (Katana dash/deflect, kickback close/air, sniper HS/longshot/1-shot, rapid multi-kills)
     const isSignature =
       isDash ||
       isDeflect ||
@@ -2387,9 +2387,8 @@
       hasMedal('triple_kill') ||
       hasMedal('fury_kill') ||
       hasMedal('frenzy_kill') ||
-      (spec.kickbackForce > 0 && (isAirborne || (Number.isFinite(dist) && dist > 0 && dist <= 14))) ||
-      (spec.classId === 'sniper' && (isHeadshot || hasMedal('one_shot') || (Number.isFinite(dist) && dist >= 36))) ||
-      (streak >= 2 && (spec.classId === 'ar' || spec.classId === 'smg' || spec.classId === 'pistol'));
+      (spec.kickbackForce > 0 && (isAirborne || (Number.isFinite(dist) && dist > 0 && dist <= 12))) ||
+      (spec.classId === 'sniper' && (isHeadshot || hasMedal('one_shot') || (Number.isFinite(dist) && dist >= 38)));
     if (isSignature) {
       add('signature', w);
     }

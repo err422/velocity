@@ -599,6 +599,10 @@
 
   function spawnTracer(startPos, endPos, colorHex) {
     if (fxPool) fxPool.spawnTracer(startPos, endPos, colorHex);
+    if (root.KillcamSystem && typeof root.KillcamSystem.recordShotTracer === 'function' && startPos && endPos) {
+      const nowSec = (typeof performance !== 'undefined' ? performance.now() : Date.now()) * 0.001;
+      root.KillcamSystem.recordShotTracer(nowSec, startPos.x, startPos.y, startPos.z, endPos.x, endPos.y, endPos.z, colorHex);
+    }
   }
 
   function spawnBurst(pos, colorHex, count = 8, speed = 6.5) {

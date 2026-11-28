@@ -1478,12 +1478,14 @@
   }
   #menu.menu-shell { display: flex; flex-direction: column; gap: 20px; }
 
-  /* Clean 3-zone top navigation bar */
+  /* Clean 3-zone top navigation bar (wrap-safe, zero overlap) */
   .menu-header {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 24px;
+    flex-wrap: wrap;
+    row-gap: 10px;
+    column-gap: 14px;
     padding-bottom: 14px;
     border-bottom: 1px solid rgba(132, 186, 214, .14);
   }
@@ -1517,9 +1519,13 @@
   .menu-nav {
     display: flex;
     align-items: center;
-    gap: 20px;
+    gap: 14px;
+    flex: 1 1 auto;
     min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
+  .menu-nav::-webkit-scrollbar { display: none; }
   #overlay .menu-nav-link {
     width: auto;
     margin: 0;
@@ -1530,7 +1536,7 @@
     background: transparent;
     color: #9cb3c2;
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 600;
     letter-spacing: .01em;
     white-space: nowrap;
@@ -1550,17 +1556,26 @@
   .menu-account {
     display: flex;
     align-items: center;
-    gap: 10px;
+    gap: 8px;
     flex-shrink: 0;
+    margin-left: auto;
   }
   .menu-account .auth-name {
     color: #dcebf2;
     font-size: 12px;
     font-weight: 600;
-    max-width: 140px;
+    max-width: 96px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  #overlay .menu-fullscreen-btn span {
+    display: none;
+  }
+  #overlay .menu-fullscreen-btn {
+    padding: 7px 8px;
+    min-width: 32px;
+    justify-content: center;
   }
   #overlay .menu-signin {
     width: auto;
@@ -6767,22 +6782,29 @@
 }
 
 /* Main Menu Career Rank Badge */
-.menu-rank-badge {
+#overlay .menu-rank-badge {
+  width: auto;
+  margin: 0;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 10px 4px 6px;
+  gap: 7px;
+  padding: 4px 9px 4px 6px;
+  max-width: 200px;
   border: 1px solid rgba(148, 163, 184, .26);
   border-radius: 5px;
   background: rgba(10, 18, 28, .92);
   color: #eef7ff;
   cursor: pointer;
   text-align: left;
+  overflow: hidden;
+  flex-shrink: 0;
   transition: border-color .15s ease, background .15s ease;
 }
-.menu-rank-badge:hover {
+#overlay .menu-rank-badge:hover {
   border-color: #38bdf8;
   background: rgba(16, 30, 46, .96);
+  transform: none;
+  filter: none;
 }
 .menu-rank-badge.prestige-ready {
   border-color: #facc15;
@@ -6797,23 +6819,28 @@
 .mrb-meta {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   line-height: 1.15;
 }
 .mrb-level {
   font-family: var(--font-display);
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
-  letter-spacing: .09em;
+  letter-spacing: .07em;
   color: #f8fafc;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .mrb-stats {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: .06em;
+  letter-spacing: .05em;
   color: #7dd3fc;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .menu-rank-badge.prestige-ready .mrb-stats {
   color: #fde047;
@@ -7136,7 +7163,25 @@
   pointer-events: none;
 }
 
-/* 4. Final Kill & Post-Match Career XP Banner */
+/* 4. Final Kill & Post-Match Career XP Summary (inline inside Scoreboard — zero overlap) */
+.sb-post-match-summary.hidden {
+  display: none !important;
+}
+.sb-post-match-summary {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(56, 189, 248, .32);
+  border-radius: 5px;
+  background: rgba(8, 17, 29, .94);
+  font-variant-numeric: tabular-nums;
+}
+.sb-post-match-summary .fk-section {
+  padding-bottom: 7px;
+  margin-bottom: 7px;
+}
+.sb-post-match-summary .fk-line {
+  font-size: 13px;
+}
 .tdm-final-kill-banner {
   position: fixed;
   left: 50%;
@@ -7751,6 +7796,272 @@
   .kill-medal-item.is-entering,
   .kill-medal-item.is-exiting { transform: scale(1); }
 }
+
+/* 8. Compact 5v5 Post-Match Scoreboard Fit (Zero Clipping on Laptop Viewports) */
+#arenaScoreboard.has-vote {
+  padding: 14px 18px;
+  max-height: calc(100dvh - 24px);
+}
+#arenaScoreboard.has-vote .sb-head {
+  margin-bottom: 6px;
+}
+#arenaScoreboard.has-vote .sb-team-hdr {
+  padding: 4px 10px;
+  margin-top: 5px;
+}
+#arenaScoreboard.has-vote .sb-row {
+  padding: 3.5px 8px;
+  font-size: 11.5px;
+}
+#arenaScoreboard.has-vote .sb-post-match-summary {
+  margin-top: 8px;
+  padding: 8px 10px;
+}
+#arenaScoreboard.has-vote .sb-vote-section {
+  margin-top: 9px;
+  padding-top: 8px;
+}
+#arenaScoreboard.has-vote .sb-vote-thumb {
+  height: 66px;
+}
+#arenaScoreboard.has-vote .sb-actions {
+  margin-top: 9px;
+}
+
+/* 9. Call of Duty-Style 3D Killcam Cinema Broadcast Overlay */
+.killcam-hud.hidden {
+  display: none !important;
+}
+.killcam-hud {
+  position: fixed;
+  inset: 0;
+  z-index: 44;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.kc-top-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 14px 24px;
+  background: rgba(6, 10, 16, 0.92);
+  border-bottom: 2px solid rgba(239, 68, 68, 0.65);
+}
+.kc-top-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.kc-badge {
+  padding: 3px 9px;
+  border-radius: 3px;
+  background: #dc2626;
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+}
+.kc-timecode {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: #e2e8f0;
+}
+.kc-slowmo {
+  padding: 2px 7px;
+  border: 1px solid rgba(250, 204, 21, 0.65);
+  border-radius: 3px;
+  background: rgba(250, 204, 21, 0.16);
+  color: #fde047;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.kc-slowmo.hidden {
+  display: none !important;
+}
+.kc-top-right {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #94a3b8;
+}
+.kc-reticle {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 24px;
+  height: 24px;
+  transform: translate(-50%, -50%);
+  opacity: 0.72;
+}
+.kc-ret-h,
+.kc-ret-v {
+  position: absolute;
+  background: #ffffff;
+  box-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+}
+.kc-ret-h {
+  top: 11px;
+  left: 0;
+  width: 24px;
+  height: 2px;
+}
+.kc-ret-v {
+  left: 11px;
+  top: 0;
+  width: 2px;
+  height: 24px;
+}
+.kc-hitmarker {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 28px;
+  height: 28px;
+  transform: translate(-50%, -50%) rotate(45deg) scale(0.6);
+  opacity: 0;
+  transition: opacity 0.1s ease, transform 0.12s ease;
+}
+.kc-hitmarker::before,
+.kc-hitmarker::after {
+  content: '';
+  position: absolute;
+  background: #ff4d5e;
+  box-shadow: 0 0 6px rgba(255, 77, 94, 0.85);
+}
+.kc-hitmarker::before {
+  top: 12px;
+  left: 0;
+  width: 28px;
+  height: 3px;
+}
+.kc-hitmarker::after {
+  left: 12px;
+  top: 0;
+  width: 3px;
+  height: 28px;
+}
+.kc-hitmarker.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.1);
+}
+.kc-bottom-bar {
+  background: rgba(6, 10, 16, 0.94);
+  border-top: 1px solid rgba(148, 163, 184, 0.24);
+}
+.kc-progress-track {
+  width: 100%;
+  height: 3px;
+  background: rgba(148, 163, 184, 0.18);
+}
+.kc-progress-fill {
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #dc2626, #f97316, #fde047);
+}
+.kc-bottom-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 24px 14px;
+}
+.kc-killer-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.kc-emblem {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+}
+.kc-killer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.kc-killed-by {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #f87171;
+}
+.kc-killer-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.kc-rank-tag {
+  padding: 1px 6px;
+  border: 1px solid rgba(56, 189, 248, 0.36);
+  border-radius: 3px;
+  background: rgba(14, 34, 52, 0.85);
+  color: #7dd3fc;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+.kc-killer-name {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.04em;
+}
+.kc-killer-name.alpha { color: #38bdf8; }
+.kc-killer-name.bravo { color: #ff6b52; }
+.kc-weapon-line {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #cbd5e1;
+}
+.kc-skip-btn {
+  pointer-events: auto;
+  padding: 9px 16px;
+  border: 1px solid rgba(248, 250, 252, 0.35);
+  border-radius: 4px;
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, opacity 0.15s ease;
+}
+.kc-skip-btn:hover {
+  border-color: #38bdf8;
+  background: rgba(14, 42, 68, 0.96);
+}
+.kc-skip-btn.locked {
+  opacity: 0.42;
+  cursor: default;
+}
+
+@media (max-width: 720px) {
+  .kc-top-bar { padding: 10px 14px; }
+  .kc-bottom-inner { padding: 10px 14px; flex-wrap: wrap; }
+  .kc-killer-name { font-size: 15px; }
+  .kc-skip-btn { width: 100%; text-align: center; }
+}
+
 
 
 

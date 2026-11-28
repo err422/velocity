@@ -141,12 +141,12 @@
 
   function renderLoadoutList() {
     if (!loadoutListEl) return;
-    const inv = root.activeInventory;
     const LS = root.LoadoutsSystem;
-    const loadouts = (inv && Array.isArray(inv.loadouts) && inv.loadouts.length)
-      ? inv.loadouts
-      : [];
-    const activeIdx = inv ? (Number(inv.activeLoadoutIndex) || 0) : 0;
+    const ldState = root.activeLoadouts || (LS && typeof LS.loadLocal === 'function' ? LS.loadLocal() : null);
+    const loadouts = (ldState && Array.isArray(ldState.loadouts) && ldState.loadouts.length)
+      ? ldState.loadouts
+      : (LS && typeof LS.createDefaultLoadoutState === 'function' ? LS.createDefaultLoadoutState().loadouts : []);
+    const activeIdx = ldState ? (Number(ldState.activeIndex) || 0) : 0;
     const pendingIdx = typeof root.getPendingLoadoutIndex === 'function' ? root.getPendingLoadoutIndex() : -1;
 
     const getWepName = (wid) => {
@@ -228,8 +228,8 @@
     const clean = Math.max(0, Math.min(4, Math.floor(Number(idx) || 0)));
     if (typeof root.queueRespawnLoadout === 'function') {
       const res = root.queueRespawnLoadout(clean);
-      const inv = root.activeInventory;
-      const loName = (inv && inv.loadouts && inv.loadouts[clean] && inv.loadouts[clean].name) || `Loadout ${clean + 1}`;
+      const ldState = root.activeLoadouts;
+      const loName = (ldState && Array.isArray(ldState.loadouts) && ldState.loadouts[clean] && ldState.loadouts[clean].name) || `Loadout ${clean + 1}`;
       if (res && res.appliedImmediately) {
         showToast(`EQUIPPED · ${loName.toUpperCase()}`);
       } else {
@@ -247,9 +247,16 @@
     return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
   }
 
-  function updateScoreBar(ns) {
+  function isMenuOverlayVisible() {
+    const ov = document.getElementById('overlay');
+    if (!ov) return false;
+    return ov.style.display !== 'none';
+  }
+
+  function updateScoreBar(ns, overlayOpen) {
     if (!topBarEl) return;
-    const show = Boolean(ns && ns.isArena && ns.mode === 'tdm_5v5' && ns.mapId !== 'sandbox');
+    const hideForBoard = Boolean(overlayOpen || root.isScoreboardHeld || (ns && ns.phase === 'match_over'));
+    const show = Boolean(!hideForBoard && ns && ns.isArena && ns.mode === 'tdm_5v5' && ns.mapId !== 'sandbox');
     topBarEl.classList.toggle('hidden', !show);
     if (!show) return;
 
@@ -282,9 +289,9 @@
     }
   }
 
-  function drawUavRadar(ns, player, level) {
+  function drawUavRadar(ns, player, level, overlayOpen) {
     if (!radarWrapEl || !radarCtx || !radarCanvas) return;
-    const show = Boolean(ns && ns.isArena && ns.mapId !== 'sandbox' && (ns.mode === 'tdm_5v5' || ns.mode === 'ffa_4p'));
+    const show = Boolean(!overlayOpen && ns && ns.isArena && ns.mapId !== 'sandbox' && (ns.mode === 'tdm_5v5' || ns.mode === 'ffa_4p'));
     radarWrapEl.classList.toggle('hidden', !show);
     if (!show || !player) return;
 
@@ -454,10 +461,15 @@
     ctx.fill();
   }
 
-  function updateFinalKillBanner(ns) {
-    if (!finalKillEl) return;
-    const show = Boolean(ns && ns.isArena && ns.phase === 'match_over' && (ns.finalKill || ns.lastMatchXpReport));
-    finalKillEl.classList.toggle('hidden', !show);
+  function updateFinalKillBanner(ns, overlayOpen) {
+    const inlineHost = document.getElementById('sbPostMatchSummary');
+    const show = Boolean(!overlayOpen && ns && ns.isArena && ns.phase === 'match_over' && (ns.finalKill || ns.lastMatchXpReport));
+    if (inlineHost) {
+      inlineHost.classList.toggle('hidden', !show);
+      if (finalKillEl) finalKillEl.classList.add('hidden');
+    } else if (finalKillEl) {
+      finalKillEl.classList.toggle('hidden', !show);
+    }
     if (!show) {
       lastFinalKillKey = '';
       return;
@@ -472,7 +484,7 @@
     const CS = root.CareerStatsSystem;
     const stats = root.activeCareerStats || (CS ? CS.loadLocal() : null);
     const prog = CS && stats ? CS.getXpProgress(stats) : { level: 1, prestige: 0, pct: 0, curr: 0, needed: 500, isMaxRank: false };
-    const emblem = CS ? CS.buildRankEmblemSvg(prog.level, prog.prestige, 42) : '';
+    const emblem = CS ? CS.buildRankEmblemSvg(prog.level, prog.prestige, 36) : '';
     const rankLabel = CS ? CS.formatRankLabel(prog.level, prog.prestige) : `LV ${prog.level}`;
 
     const fkHtml = fk ? `
@@ -502,21 +514,32 @@
       </div>
     ` : '';
 
-    finalKillEl.innerHTML = fkHtml + xpHtml;
+    const targetEl = inlineHost || finalKillEl;
+    if (targetEl) targetEl.innerHTML = fkHtml + xpHtml;
   }
 
   function update(ns, _dt, player, level) {
     ensureMounted();
-    if (!ns || !ns.isArena || ns.mapId === 'sandbox') {
+    const overlayOpen = isMenuOverlayVisible();
+    const killcamPlaying = Boolean(root.KillcamSystem && typeof root.KillcamSystem.isActive === 'function' && root.KillcamSystem.isActive());
+    if (!ns || !ns.isArena || ns.mapId === 'sandbox' || overlayOpen) {
       if (topBarEl) topBarEl.classList.add('hidden');
       if (radarWrapEl) radarWrapEl.classList.add('hidden');
       if (finalKillEl) finalKillEl.classList.add('hidden');
+      const inlineHost = document.getElementById('sbPostMatchSummary');
+      if (inlineHost) inlineHost.classList.add('hidden');
       if (loadoutOpen) closeLoadoutPicker();
       return;
     }
-    updateScoreBar(ns);
-    drawUavRadar(ns, player, level);
-    updateFinalKillBanner(ns);
+    if (killcamPlaying) {
+      if (topBarEl) topBarEl.classList.add('hidden');
+      if (radarWrapEl) radarWrapEl.classList.add('hidden');
+      updateFinalKillBanner(ns, overlayOpen);
+      return;
+    }
+    updateScoreBar(ns, overlayOpen);
+    drawUavRadar(ns, player, level, overlayOpen);
+    updateFinalKillBanner(ns, overlayOpen);
   }
 
   root.TdmHud = {

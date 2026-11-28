@@ -270,6 +270,11 @@ document.addEventListener('keydown',e=>{
     document.exitPointerLock?.();onUnlock(true);return;
   }
   if(e.code==='Tab'&&activePlay){e.preventDefault();window.isScoreboardHeld=true;return;}
+  if(activePlay&&!e.repeat&&(e.code==='Space'||e.code==='KeyF')&&window.KillcamSystem&&typeof window.KillcamSystem.isActive==='function'&&window.KillcamSystem.isActive()){
+    e.preventDefault();
+    window.KillcamSystem.skip();
+    return;
+  }
   keys[e.code]=true;
   const kb=getSettings().keybinds;
   if(e.code===kb.jump||e.code==='Space'){if(activePlay)e.preventDefault();}
@@ -294,6 +299,10 @@ document.addEventListener('mousedown',e=>{
   if(window.isRebindingInput||(window.ChatSystem&&window.ChatSystem.isOpen())||!isActivePlay())return;
   if(window.MobileControls&&typeof window.MobileControls.wasRecentTouch==='function'&&window.MobileControls.wasRecentTouch(500))return;
   if(e.target&&e.target.closest&&e.target.closest('#arenaScoreboard,#mobileControls,#hudSlotStrip,#hudScorestreak,#devDrawer,#devFloatingToggle,#tdmLoadoutModal,#tdmTopBar,#uavRadarWrap'))return;
+  if(window.KillcamSystem&&typeof window.KillcamSystem.isActive==='function'&&window.KillcamSystem.isActive()){
+    if(window.KillcamSystem.canSkip())window.KillcamSystem.skip();
+    return;
+  }
   if(isTdmPickerOpen())return;
   const voting=typeof isMatchOverVoting==='function'&&isMatchOverVoting();
   if(voting)return;

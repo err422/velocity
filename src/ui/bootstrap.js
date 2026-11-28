@@ -213,7 +213,31 @@ NetcodeSystem.setCallbacks({
   onChatMessage:(message)=>{if(window.ChatSystem)window.ChatSystem.onChatMessage(message);},
   onBotEvent:(event)=>{if(window.ChatSystem)window.ChatSystem.handleGameEvent(event);},
   onBanner:(b)=>message(b.subtext?`${b.text} · ${b.subtext}`:b.text,{duration:b.durationMs||2000}),
-  onLocalRespawn:(sp,refill)=>respawnAtSpawn(sp,refill),
+  onLocalDamage:(pkt)=>{
+    if(!pkt||!pkt.killed)return;
+    const ns=NetcodeSystem.getState();
+    if(!ns||!ns.isArena||ns.phase==='match_over'||ns.mapId==='sandbox')return;
+    if(window.KillcamSystem&&typeof window.KillcamSystem.startKillcam==='function'){
+      window.KillcamSystem.startKillcam({
+        attackerUid:pkt.attackerUid||'',
+        attackerName:pkt.attackerName||'HOSTILE',
+        attackerTeam:pkt.attackerTeam||'',
+        attackerLevel:pkt.attackerLevel||1,
+        attackerPrestige:pkt.attackerPrestige||0,
+        victimUid:ns.localUid,
+        weaponId:pkt.slot||'rifle',
+        headshot:Boolean(pkt.headshot),
+        distance:Number(pkt.distance)||0,
+        killerPos:pkt.killerPos||null,
+        victimPos:pkt.victimPos||{x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,eye:player.eye},
+        nowSec:performance.now()*0.001
+      });
+    }
+  },
+  onLocalRespawn:(sp,refill)=>{
+    if(window.KillcamSystem&&typeof window.KillcamSystem.stop==='function')window.KillcamSystem.stop();
+    respawnAtSpawn(sp,refill);
+  },
   onSelectLoadout:(idx)=>{if(typeof window.applySavedLoadoutByIndex==='function')window.applySavedLoadoutByIndex(idx);},
   onRemoteTracer:(m)=>CombatSystem.spawnTracer(V3(m.sx,m.sy,m.sz),V3(m.ex,m.ey,m.ez),m.slot==='awp'?0x7ef2ff:m.slot==='revolver'?0xffd27a:0xffa065),
   onLocalKill:(info)=>{
@@ -245,6 +269,7 @@ NetcodeSystem.setCallbacks({
       :`${hs?'HEADSHOT':'ELIMINATION'} · +${fmtCoins(res.coinsEarned)}C`);
   },
   onMatchEnd:(info)=>{
+    if(window.KillcamSystem&&typeof window.KillcamSystem.stop==='function')window.KillcamSystem.stop();
     const reward=KnivesSystem.grantArenaReward(window.activeInventory,{won:Boolean(info&&info.isLocalWinner)});
     window.activeInventory=reward.inventory;
     persistInventorySummary(true);
@@ -258,6 +283,7 @@ NetcodeSystem.setCallbacks({
     }
   },
   onMapChange:(mapId)=>{
+    if(window.KillcamSystem&&typeof window.KillcamSystem.clearBuffer==='function')window.KillcamSystem.clearBuffer();
     const targetId=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.normalizeArenaId(mapId,'arena_nuketown'):(mapId||'arena_nuketown');
     const arenaName=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.getArenaName(targetId).toUpperCase():targetId.toUpperCase();
     lastScoreboardTableSig='';
