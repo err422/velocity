@@ -118,7 +118,7 @@
     return url;
   }
 
-  // Distinct procedural 16:9 architectural emblem thumbnail for each of the 6 PvP Arenas
+  // Distinct procedural 16:9 architectural emblem thumbnail for each of the 8 PvP Arenas
   function renderArenaThumbDataUrl(meta) {
     if (!meta) return '';
     const key = 'arena:' + meta.id;
@@ -129,14 +129,16 @@
     const ctx = c.getContext('2d');
 
     const styles = {
-      arena_surf:    { sky0: '#110b26', sky1: '#2e1d5e', main: '#574194', dark: '#211740', acc: '#4ef4ff', lip: '#ffcf66' },
-      arena_aim:     { sky0: '#2d1c16', sky1: '#784c35', main: '#b38661', dark: '#4a2e22', acc: '#ffb35c', lip: '#4be3ff' },
-      arena_spire:   { sky0: '#070917', sky1: '#1a1536', main: '#2c3452', dark: '#121626', acc: '#52f4ff', lip: '#ff4788' },
-      arena_cargo:   { sky0: '#0e141c', sky1: '#273340', main: '#465463', dark: '#1a222b', acc: '#ffa640', lip: '#4ae6ff' },
-      arena_skyline: { sky0: '#16293d', sky1: '#446a85', main: '#7bbcd6', dark: '#243a4d', acc: '#9bf4ff', lip: '#ffad60' },
-      arena_canyon:  { sky0: '#2c1312', sky1: '#803a24', main: '#b86240', dark: '#4f2419', acc: '#ffad52', lip: '#4eeeff' }
+      arena_nuketown:   { sky0: '#2f74c2', sky1: '#a2d2f0', main: '#5c9b8f', dark: '#394652', acc: '#dfb964', lip: '#c9523b' },
+      arena_rust:       { sky0: '#7090ad', sky1: '#e0c69e', main: '#b6956a', dark: '#3f362f', acc: '#b83c32', lip: '#e5dfd2' },
+      arena_mirage:     { sky0: '#2a72bf', sky1: '#ebd9bd', main: '#d8be98', dark: '#6b5644', acc: '#32739e', lip: '#c7623e' },
+      arena_shoothouse: { sky0: '#397ec4', sky1: '#dfd2bc', main: '#b8b0a2', dark: '#484d52', acc: '#d98c36', lip: '#5c6e58' },
+      arena_highrise:   { sky0: '#245da0', sky1: '#c6ddf0', main: '#9aa6b2', dark: '#33404d', acc: '#e5a928', lip: '#2d7da8' },
+      arena_terminal:   { sky0: '#3276bd', sky1: '#dce7f2', main: '#ebeef2', dark: '#465666', acc: '#2e7da8', lip: '#d64f3b' },
+      arena_summit:     { sky0: '#285c99', sky1: '#e0ecf5', main: '#d2dde6', dark: '#3b4956', acc: '#d65836', lip: '#2e6f84' },
+      arena_cargo:      { sky0: '#326694', sky1: '#cddae4', main: '#7a8996', dark: '#33404c', acc: '#d89336', lip: '#2e6e7e' }
     };
-    const s = styles[meta.id] || styles.arena_surf;
+    const s = styles[meta.id] || styles.arena_nuketown;
 
     const sky = ctx.createLinearGradient(0, 0, 0, 126);
     sky.addColorStop(0, s.sky0);
@@ -144,90 +146,80 @@
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, 224, 126);
 
-    // Subtle atmospheric horizon glow
-    const glow = ctx.createRadialGradient(112, 74, 8, 112, 74, 96);
-    glow.addColorStop(0, s.acc + '30');
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, 224, 126);
-
     ctx.save();
-    if (meta.id === 'arena_surf') {
-      // Curved twin surf-bowl wings + central crown deck + turbo ring
-      ctx.fillStyle = s.main;
-      ctx.beginPath(); ctx.moveTo(14, 34); ctx.quadraticCurveTo(54, 82, 86, 108); ctx.lineTo(52, 108); ctx.quadraticCurveTo(28, 76, 6, 46); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(210, 34); ctx.quadraticCurveTo(170, 82, 138, 108); ctx.lineTo(172, 108); ctx.quadraticCurveTo(196, 76, 218, 46); ctx.closePath(); ctx.fill();
+    if (meta.id === 'arena_nuketown') {
+      // Ground lawn + cul-de-sac + Teal West House + Yellow East House + Diagonal Bus/Truck
+      ctx.fillStyle = '#628c4e'; ctx.fillRect(0, 86, 224, 40);
+      ctx.fillStyle = '#4b535c'; ctx.fillRect(72, 86, 80, 40);
+      ctx.fillStyle = s.main; ctx.fillRect(14, 46, 54, 48); // Teal House
+      ctx.fillStyle = s.acc; ctx.fillRect(156, 46, 54, 48); // Yellow House
       ctx.fillStyle = s.dark;
-      ctx.fillRect(82, 74, 60, 14);
-      ctx.strokeStyle = s.acc; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(14, 34); ctx.quadraticCurveTo(54, 82, 86, 108); ctx.moveTo(210, 34); ctx.quadraticCurveTo(170, 82, 138, 108); ctx.stroke();
-      ctx.strokeStyle = s.lip; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(112, 46, 20, 14, 0, 0, Math.PI * 2); ctx.stroke();
-    } else if (meta.id === 'arena_aim') {
-      // Sunlit CS 3-lane courtyard with catwalk overpass & sandstone arches
+      ctx.fillRect(12, 42, 58, 8); ctx.fillRect(154, 42, 58, 8); // Roofs
+      ctx.fillStyle = '#3b7a6c'; ctx.fillRect(78, 72, 34, 18); // Bus
+      ctx.fillStyle = '#dcd5c2'; ctx.fillRect(116, 68, 32, 22); // Moving truck
+      ctx.fillStyle = s.lip; ctx.fillRect(116, 76, 8, 14);
+    } else if (meta.id === 'arena_rust') {
+      // Desert oil floor + central 3-tier steel derrick + diagonal ramp + curving pipe
+      ctx.fillStyle = '#c4a578'; ctx.fillRect(0, 92, 224, 34);
       ctx.fillStyle = s.dark;
-      ctx.fillRect(10, 34, 32, 92);
-      ctx.fillRect(182, 34, 32, 92);
-      ctx.fillStyle = s.main;
-      ctx.fillRect(10, 62, 204, 14); // Overhead sky-bridge
-      ctx.fillRect(92, 84, 40, 26); // Central monument
-      ctx.fillStyle = '#9c4e36';
-      ctx.fillRect(48, 86, 30, 14);
-      ctx.fillRect(146, 86, 30, 14);
-      ctx.strokeStyle = s.acc; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(10, 62); ctx.lineTo(214, 62); ctx.stroke();
-      ctx.fillStyle = s.acc;
-      ctx.fillRect(48, 100, 30, 3);
-      ctx.fillRect(146, 100, 30, 3);
-    } else if (meta.id === 'arena_spire') {
-      // 4-story vertical grapple tower & glowing central columns
-      ctx.fillStyle = s.dark;
-      ctx.fillRect(86, 16, 10, 104);
-      ctx.fillRect(128, 16, 10, 104);
-      ctx.fillStyle = s.main;
-      for (const y of [28, 52, 76, 100]) {
-        ctx.fillRect(58, y, 108, 9);
-      }
-      ctx.strokeStyle = s.acc; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(91, 16); ctx.lineTo(91, 118); ctx.moveTo(133, 16); ctx.lineTo(133, 118); ctx.stroke();
-      ctx.strokeStyle = s.lip; ctx.lineWidth = 2;
-      ctx.strokeRect(78, 14, 68, 14);
-    } else if (meta.id === 'arena_cargo') {
-      // Industrial warehouse trusses & colorful stacked shipping containers
-      ctx.strokeStyle = s.dark; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(0, 22); ctx.lineTo(224, 22); ctx.moveTo(28, 22); ctx.lineTo(28, 126); ctx.moveTo(196, 22); ctx.lineTo(196, 126); ctx.stroke();
-      ctx.fillStyle = '#8f3336'; ctx.fillRect(34, 72, 46, 32);
-      ctx.fillStyle = '#256173'; ctx.fillRect(144, 72, 46, 32);
-      ctx.fillStyle = '#a6742b'; ctx.fillRect(84, 58, 56, 28); // Elevated slide-under container!
-      ctx.fillStyle = s.acc; ctx.fillRect(84, 86, 56, 3);
-      ctx.fillStyle = s.dark; ctx.fillRect(86, 89, 6, 16); ctx.fillRect(132, 89, 6, 16);
-      ctx.fillStyle = s.acc; ctx.fillRect(48, 22, 42, 4); ctx.fillRect(134, 22, 42, 4);
-    } else if (meta.id === 'arena_skyline') {
-      // Twin skyscraper rooftops over void chasm + helipad + turbo rings
-      ctx.fillStyle = s.dark;
-      ctx.fillRect(10, 56, 62, 70);
-      ctx.fillRect(152, 56, 62, 70);
-      ctx.fillStyle = s.main;
-      ctx.fillRect(10, 52, 62, 7);
-      ctx.fillRect(152, 52, 62, 7);
-      ctx.fillRect(86, 62, 52, 9); // Helipad
-      ctx.strokeStyle = s.acc; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.moveTo(72, 54); ctx.lineTo(152, 54); ctx.stroke();
-      ctx.strokeStyle = s.lip; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.ellipse(112, 40, 12, 16, 0, 0, Math.PI * 2); ctx.stroke();
-    } else {
-      // Redrock Canyon: twin mesas, high sniper bridges, sunset sun
-      ctx.fillStyle = '#ff9a44';
-      ctx.beginPath(); ctx.arc(112, 34, 16, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = s.dark;
-      ctx.beginPath(); ctx.moveTo(0, 126); ctx.lineTo(0, 46); ctx.lineTo(56, 46); ctx.lineTo(74, 126); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(224, 126); ctx.lineTo(224, 46); ctx.lineTo(168, 46); ctx.lineTo(150, 126); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = s.main;
-      ctx.fillRect(46, 54, 132, 8); // Sniper bridge
+      ctx.fillRect(92, 24, 40, 72); // Central tower lattice
+      ctx.fillStyle = s.lip; ctx.fillRect(98, 22, 28, 18); // Red-flame top sign box
+      ctx.fillStyle = s.acc; ctx.fillRect(108, 26, 8, 10);
+      ctx.strokeStyle = s.main; ctx.lineWidth = 7;
+      ctx.beginPath(); ctx.moveTo(42, 96); ctx.lineTo(94, 52); ctx.stroke(); // Diagonal ramp
+      ctx.beginPath(); ctx.moveTo(132, 46); ctx.quadraticCurveTo(176, 48, 198, 92); ctx.stroke(); // Pipe
+      ctx.fillStyle = '#a63832'; ctx.fillRect(156, 80, 36, 18); // SE red containers
+    } else if (meta.id === 'arena_mirage') {
+      // Sunlit Moroccan sandstone arches, Palace & Mid Sniper Window
+      ctx.fillStyle = s.main; ctx.fillRect(0, 92, 224, 34);
+      ctx.fillStyle = '#e5d3b5'; ctx.fillRect(12, 42, 54, 56); ctx.fillRect(158, 42, 54, 56);
+      ctx.fillStyle = '#d4a973'; ctx.fillRect(78, 52, 68, 46);
+      ctx.fillStyle = s.dark; ctx.fillRect(98, 62, 28, 16); // Sniper Window
+      ctx.fillStyle = s.acc; ctx.fillRect(78, 48, 68, 5);
+      ctx.fillStyle = s.lip; ctx.fillRect(14, 38, 50, 5); ctx.fillRect(160, 38, 50, 5);
+    } else if (meta.id === 'arena_shoothouse') {
+      // Proving ground blast walls, 2-story Killhouse Office & Shipping Containers
+      ctx.fillStyle = '#c4b399'; ctx.fillRect(0, 90, 224, 36);
+      ctx.fillStyle = s.lip; ctx.fillRect(14, 62, 46, 32); // Junkyard container
+      ctx.fillStyle = s.acc; ctx.fillRect(164, 62, 46, 32); // Ochre container
+      ctx.fillStyle = s.main; ctx.fillRect(74, 38, 76, 56); // 2-Story Office
+      ctx.fillStyle = s.dark; ctx.fillRect(86, 48, 20, 14); ctx.fillRect(118, 48, 20, 14); // Twin sniper windows
+      ctx.fillStyle = '#b59163'; ctx.fillRect(96, 76, 32, 18); // Shanty arch
+    } else if (meta.id === 'arena_highrise') {
+      // Twin corporate towers, Helipad & iconic Yellow Tower Crane boom
+      ctx.fillStyle = '#6f87a1'; ctx.fillRect(0, 96, 224, 30);
+      ctx.fillStyle = '#d6dde3'; ctx.fillRect(10, 44, 48, 58); ctx.fillRect(166, 44, 48, 58);
+      ctx.fillStyle = s.lip; ctx.fillRect(10, 40, 48, 5);
+      ctx.fillStyle = '#c9523b'; ctx.fillRect(166, 40, 48, 5);
+      ctx.fillStyle = s.dark; ctx.fillRect(76, 84, 72, 14); // Helipad
+      ctx.fillStyle = s.acc; ctx.fillRect(46, 32, 132, 6); ctx.fillRect(64, 32, 8, 64); // Tower Crane!
+    } else if (meta.id === 'arena_terminal') {
+      // Runway tarmac, Commercial Airliner silhouette & glass Airport Terminal
+      ctx.fillStyle = '#525c66'; ctx.fillRect(0, 90, 224, 36);
+      ctx.fillStyle = s.main; ctx.fillRect(120, 36, 94, 58); // Concourse building
+      ctx.fillStyle = s.acc; ctx.fillRect(120, 50, 94, 16); // Glass fascia
+      ctx.fillStyle = '#ebeef2'; ctx.fillRect(18, 68, 86, 16); // Airliner fuselage
       ctx.fillStyle = s.lip;
-      ctx.fillRect(52, 53, 120, 2);
-      ctx.fillStyle = s.acc;
-      ctx.fillRect(92, 102, 40, 4);
+      ctx.beginPath(); ctx.moveTo(22, 68); ctx.lineTo(14, 42); ctx.lineTo(36, 68); ctx.closePath(); ctx.fill(); // Tail fin!
+      ctx.fillStyle = s.dark; ctx.fillRect(48, 82, 26, 6);
+    } else if (meta.id === 'arena_summit') {
+      // Snow alpine peaks, Signal Command Hub & Radar Dome
+      ctx.fillStyle = '#e2ecf4'; ctx.fillRect(0, 90, 224, 36);
+      ctx.fillStyle = '#738494';
+      ctx.beginPath(); ctx.moveTo(0, 90); ctx.lineTo(44, 28); ctx.lineTo(92, 90); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(132, 90); ctx.lineTo(182, 24); ctx.lineTo(224, 90); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = s.main; ctx.fillRect(70, 52, 84, 42); // Command center
+      ctx.fillStyle = s.acc; ctx.fillRect(70, 48, 84, 5);
+      ctx.fillStyle = '#eef4f9'; ctx.beginPath(); ctx.arc(178, 66, 14, 0, Math.PI * 2); ctx.fill(); // Radar dome!
+    } else {
+      // Cargo Port: Warehouse, Color-Coded Containers, Overhead Gantry & Harbor Crane
+      ctx.fillStyle = '#545f69'; ctx.fillRect(0, 92, 224, 34);
+      ctx.fillStyle = '#627382'; ctx.fillRect(8, 42, 54, 54); // Warehouse
+      ctx.fillStyle = s.dark; ctx.fillRect(58, 56, 114, 7); // Overhead Gantry
+      ctx.fillStyle = s.acc; ctx.fillRect(58, 54, 114, 2.5);
+      ctx.fillStyle = '#2e6e7e'; ctx.fillRect(72, 74, 34, 20);
+      ctx.fillStyle = '#c9523b'; ctx.fillRect(112, 74, 36, 20);
+      ctx.fillStyle = '#2e648c'; ctx.fillRect(184, 24, 6, 72); ctx.fillRect(168, 28, 44, 5); // Port crane
     }
     ctx.restore();
 
@@ -465,8 +457,8 @@
 
       // Compute bounding box for Orbit mode (for arenas, center cleanly on playable core)
       if (meta.archetype) {
-        _orbitCenter.set(0, meta.id === 'arena_spire' ? 16 : (meta.id === 'arena_surf' ? 12 : 8), 0);
-        targetDist = meta.id === 'arena_cargo' ? 132 : (meta.id === 'arena_aim' ? 138 : (meta.id === 'arena_spire' ? 142 : 162));
+        _orbitCenter.set(0, meta.id === 'arena_rust' ? 11 : 7, 0);
+        targetDist = (meta.id === 'arena_nuketown' || meta.id === 'arena_rust' || meta.id === 'arena_shoothouse') ? 124 : 158;
       } else {
         _box.setFromObject(previewGroup);
         if (_box.isEmpty()) {

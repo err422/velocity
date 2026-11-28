@@ -553,14 +553,13 @@ function createWorldBuilder(opts){
 
     // 1 smooth recessed ramp collider (acts as the structural stair carriage underneath the treads — never snags feet or Z-fights!)
     const carriageMat = getColorMat(theme.spec.darkColor, 0.86, 0.18);
-    addRamp([ax, ay - 0.05, az], [bx, by - 0.05, bz], width - 0.06, carriageMat, 0.55);
+    addRamp([ax, ay - 0.10, az], [bx, by - 0.10, bz], Math.max(0.6, width - 0.16), carriageMat, 0.48);
 
     const yaw = Math.atan2(dx, dz);
     const stepCount = Math.max(4, Math.min(20, Math.round(Math.max(1.2, dy) / 0.36)));
     const treadD = horizLen / stepCount;
-    const risePerStep = dy / stepCount;
 
-    // Solid stepped risers sitting cleanly atop the carriage (zero floating wafers or Z-fighting!)
+    // Solid stepped risers sitting cleanly atop the carriage with crisp separation (zero coplanar side overlap!)
     for (let i = 0; i < stepCount; i++) {
       const t0 = i / stepCount;
       const t1 = (i + 1) / stepCount;
@@ -568,20 +567,20 @@ function createWorldBuilder(opts){
       const sx = ax + dx * tmMid;
       const sz = az + dz * tmMid;
       const yTop = ay + dy * t1;
-      const yBot = so.solidBase ? ay : Math.max(ay - 0.1, ay + dy * t0 - 0.26);
-      const stepH = Math.max(0.24, yTop - yBot);
-      addRotBox(sx, yBot + stepH * 0.5, sz, width - 0.22, stepH, treadD + 0.05, yaw, mat, false);
+      const yBot = so.solidBase ? ay + 0.01 : Math.max(ay + 0.01, ay + dy * t0 - 0.16);
+      const stepH = Math.max(0.20, yTop - yBot);
+      addRotBox(sx, yBot + stepH * 0.5, sz, Math.max(0.5, width - 0.26), stepH, Math.max(0.12, treadD - 0.02), yaw, mat, false);
     }
 
-    // Anchored side curbs + supported handrail bars with vertical newel posts (NEVER floating sticks!)
+    // Anchored side curbs + supported handrail bars with vertical newel posts (zero coplanar rail/post intersections!)
     if (so.rails !== false) {
       const nx = Math.cos(yaw), nz = -Math.sin(yaw);
       const railH = 0.96;
       const postMat = tm.dark;
       const postCount = Math.max(2, Math.min(5, Math.round(horizLen / 4.2) + 1));
       for (const s of [-1, 1]) {
-        const ox = nx * s * (width * 0.5 - 0.06);
-        const oz = nz * s * (width * 0.5 - 0.06);
+        const ox = nx * s * (width * 0.5 - 0.07);
+        const oz = nz * s * (width * 0.5 - 0.07);
         const A = V3(ax + ox, ay + railH, az + oz);
         const B = V3(bx + ox, by + railH, bz + oz);
         const dVec = B.clone().sub(A);
@@ -593,18 +592,19 @@ function createWorldBuilder(opts){
         // Sloped side curb beam anchoring stairs cleanly
         const curbA = V3(ax + ox, ay + 0.16, az + oz);
         const curbB = V3(bx + ox, by + 0.16, bz + oz);
-        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, rLen + 0.1), postMat);
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.34, rLen + 0.06), postMat);
         curb.quaternion.copy(rail.quaternion);
         curb.position.copy(curbA).add(curbB).multiplyScalar(0.5);
         group.add(curb);
-        // Vertical newel posts anchoring rail straight into curb/stairs
+        // Vertical newel posts strictly between top of curb and underside of handrail
+        const postH = Math.max(0.2, railH - 0.38);
         for (let p = 0; p < postCount; p++) {
           const pt = p / (postCount - 1);
           const px = ax + ox + dx * pt;
           const py = ay + dy * pt;
           const pz = az + oz + dz * pt;
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, railH + 0.18, 0.12), postMat);
-          post.position.set(px, py + railH * 0.5 - 0.04, pz);
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, postH, 0.09), postMat);
+          post.position.set(px, py + 0.34 + postH * 0.5, pz);
           group.add(post);
         }
       }
@@ -628,9 +628,9 @@ function createWorldBuilder(opts){
     // Cap wall height right beneath the roof slab so wall tops NEVER Z-fight with the roof!
     const wallH = hasRoof ? Math.max(1.2, h - roofThick) : h;
 
-    // Only emit an interior floor slab if explicitly requested (avoids coplanar Z-fighting with supporting decks/roofs!)
+    // Raise explicit interior floor slab cleanly 6cm above baseY and inset inside exterior walls so it NEVER Z-fights ground terrain or outer siding!
     if (o.floor === true) {
-      addBox(x, baseY - 0.35, z, w, 0.7, d, floorMatUse, true);
+      addBox(x, baseY + 0.01, z, Math.max(1, w - t * 1.6), 0.10, Math.max(1, d - t * 1.6), floorMatUse, true);
     }
 
     // Build each wall segmented cleanly around doorways & windows so interiors are 100% walkable & shootable
@@ -669,11 +669,12 @@ function createWorldBuilder(opts){
         if (a > cursor + 0.15) emitPiece(cursor, a, 0, wallH);
         if (op.y0 > 0.15) emitPiece(a, b, 0, op.y0);
         if (op.y1 < wallH - 0.15) emitPiece(a, b, op.y1, wallH);
-        // Window sill trim (non-colliding detail)
+        // Window sill trim (cleanly seated inside opening atop sill wall — zero coplanar overlap!)
         if (op.y0 > 0.2) {
           const midS = (a + b) * 0.5;
-          if (alongX) addBox(cx + midS, baseY + op.y0 + 0.04, cz, b - a + 0.3, 0.16, t + 0.22, trimMat, false);
-          else addBox(cx, baseY + op.y0 + 0.04, cz + midS, t + 0.22, 0.16, b - a + 0.3, trimMat, false);
+          const sillSpan = Math.max(0.4, (b - a) - 0.04);
+          if (alongX) addBox(cx + midS, baseY + op.y0 + 0.08, cz, sillSpan, 0.14, t + 0.20, trimMat, false);
+          else addBox(cx, baseY + op.y0 + 0.08, cz + midS, t + 0.20, 0.14, sillSpan, trimMat, false);
         }
         cursor = Math.max(cursor, b);
       }
@@ -683,16 +684,16 @@ function createWorldBuilder(opts){
     const openSides = new Set(o.openSides || []);
     if (!openSides.has('N')) buildWall('N', w, x, z - d * 0.5 + t * 0.5, true);
     if (!openSides.has('S')) buildWall('S', w, x, z + d * 0.5 - t * 0.5, true);
-    if (!openSides.has('W')) buildWall('W', d - t * 2, x - w * 0.5 + t * 0.5, z, false);
-    if (!openSides.has('E')) buildWall('E', d - t * 2, x + w * 0.5 - t * 0.5, z, false);
+    if (!openSides.has('W')) buildWall('W', Math.max(0.4, d - t * 2 - 0.02), x - w * 0.5 + t * 0.5, z, false);
+    if (!openSides.has('E')) buildWall('E', Math.max(0.4, d - t * 2 - 0.02), x + w * 0.5 - t * 0.5, z, false);
 
     // Roof slab + cornice + rooftop tactical parapet + interior ceiling light fixtures
     if (hasRoof) {
       const roofTop = baseY + h;
       addBox(x, roofTop - roofThick * 0.5, z, w + 0.4, roofThick, d + 0.4, roofMat, true);
-      // Exterior cornice trim (offset outside walls so zero Z-fighting)
-      addBox(x, roofTop - 0.12, z - d * 0.5 - 0.28, w + 0.6, 0.24, 0.22, trimMat, false);
-      addBox(x, roofTop - 0.12, z + d * 0.5 + 0.28, w + 0.6, 0.24, 0.22, trimMat, false);
+      // Exterior cornice trim (strictly outside roof edge & below roofTop so zero Z-fighting!)
+      addBox(x, roofTop - 0.18, z - d * 0.5 - 0.32, w + 0.56, 0.22, 0.20, trimMat, false);
+      addBox(x, roofTop - 0.18, z + d * 0.5 + 0.32, w + 0.56, 0.22, 0.20, trimMat, false);
       // Subtle emissive interior ceiling light strips so interiors stay readable
       if (o.ceilingLight !== false && w >= 12 && d >= 10) {
         const lightMat = getColorMat(0xeef6ff, 0.25, 0.1);
@@ -708,8 +709,8 @@ function createWorldBuilder(opts){
         const pGap = o.parapetGaps || {};
         if (!pGap.N) addBox(x, roofTop + pH * 0.5, z - d * 0.5 + 0.25, w, pH, 0.45, trimMat, true);
         if (!pGap.S) addBox(x, roofTop + pH * 0.5, z + d * 0.5 - 0.25, w, pH, 0.45, trimMat, true);
-        if (!pGap.W) addBox(x - w * 0.5 + 0.25, roofTop + pH * 0.5, z, 0.45, pH, d - 0.9, trimMat, true);
-        if (!pGap.E) addBox(x + w * 0.5 - 0.25, roofTop + pH * 0.5, z, 0.45, pH, d - 0.9, trimMat, true);
+        if (!pGap.W) addBox(x - w * 0.5 + 0.25, roofTop + pH * 0.5, z, 0.45, pH, Math.max(0.4, d - 0.98), trimMat, true);
+        if (!pGap.E) addBox(x + w * 0.5 - 0.25, roofTop + pH * 0.5, z, 0.45, pH, Math.max(0.4, d - 0.98), trimMat, true);
       }
     }
 

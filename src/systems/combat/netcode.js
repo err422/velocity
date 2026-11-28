@@ -34,12 +34,12 @@
   const FALLBACK_ARENA_IDS = [
     'arena_nuketown',
     'arena_rust',
-    'arena_surf',
-    'arena_aim',
-    'arena_spire',
-    'arena_cargo',
-    'arena_skyline',
-    'arena_canyon'
+    'arena_mirage',
+    'arena_shoothouse',
+    'arena_highrise',
+    'arena_terminal',
+    'arena_summit',
+    'arena_cargo'
   ];
 
   function getValidArenaIds() {
@@ -592,8 +592,32 @@
     uavRevealActive = false;
     hpSyncAccum = 0;
     scoreSyncAccum = 0;
+    state.matchFirstBloodAwarded = false;
     resetLocalMatchStats();
     resetMapVoteState();
+  }
+
+  let cloudStatsSaveTimer = null;
+  function scheduleCloudCareerStatsSave(immediate) {
+    if (!root.DailyBackend || typeof root.DailyBackend.saveCloudStats !== 'function') return;
+    const stats = getLocalCareerStatsObj();
+    if (!stats) return;
+    if (immediate) {
+      if (cloudStatsSaveTimer) {
+        clearTimeout(cloudStatsSaveTimer);
+        cloudStatsSaveTimer = null;
+      }
+      root.DailyBackend.saveCloudStats(stats).catch(() => {});
+      return;
+    }
+    if (cloudStatsSaveTimer) return;
+    cloudStatsSaveTimer = setTimeout(() => {
+      cloudStatsSaveTimer = null;
+      const latest = getLocalCareerStatsObj();
+      if (latest && root.DailyBackend && typeof root.DailyBackend.saveCloudStats === 'function') {
+        root.DailyBackend.saveCloudStats(latest).catch(() => {});
+      }
+    }, 3500);
   }
 
   function ensurePlayerRecord(uid, name, spawnIdx, meta) {
@@ -608,6 +632,11 @@
         score: 0,
         kills: 0,
         deaths: 0,
+        currentStreak: 0,
+        deathsSinceLastKill: 0,
+        lastKilledByUid: null,
+        lastKillVictimTeam: '',
+        lastKillAtMs: 0,
         spawnIdx: typeof spawnIdx === 'number' ? spawnIdx : state.players.size,
         slot: m.slot || 'rifle',
         isBot: Boolean(m.isBot),
@@ -1479,7 +1508,7 @@
     }
   }
 
-  function hostResolveDamage(attackerUid, victimUid, damage, slot, isHeadshot, allowSelf) {
+  function hostResolveDamage(attackerUid, victimUid, damage, slot, isHeadshot, allowSelf, hitMeta) {
     if (state.role !== 'host' || state.phase !== 'live') return;
     const attacker = state.players.get(attackerUid);
     const victim = state.players.get(victimUid);
@@ -1496,6 +1525,7 @@
       return;
     }
 
+    const meta = (hitMeta && typeof hitMeta === 'object') ? hitMeta : {};
     const cleanDmg = Math.max(1, Math.min(260, Math.round(Number(damage) || 0)));
     const now = Date.now();
     victim.lastDamagedAtMs = now;
@@ -1510,12 +1540,53 @@
     const killed = victim.hp <= 0;
     let killInfo = null;
 
+    // Compute authentic CoD Kill Badge context on lethal elimination
+    let killDist = Number.isFinite(Number(meta.distance)) && Number(meta.distance) > 0 ? Number(meta.distance) : 0;
+    if (!killDist && attacker && victim) {
+      killDist = Math.hypot((attacker.x || 0) - (victim.x || 0), (attacker.y || 0) - (victim.y || 0), (attacker.z || 0) - (victim.z || 0));
+    }
+    const oneShot = Boolean(killed && previousHp >= 95 && !meta.isScorestreakKill);
+    let isFirstBlood = false;
+    let isAvenger = false;
+    let isRevenge = false;
+    let isBuzzkill = false;
+    let isComeback = false;
+    let isSurvivor = false;
+
     if (killed) {
+      const victimPrevStreak = Number(victim.currentStreak) || 0;
+      const victimRecentTeamKill = Boolean(
+        state.mode === 'tdm_5v5' &&
+        attacker &&
+        attacker.team &&
+        victim.lastKillVictimTeam === attacker.team &&
+        victim.lastKillAtMs > 0 &&
+        (now - victim.lastKillAtMs) <= 5500
+      );
+
       victim.alive = false;
       victim.deaths += 1;
+      victim.currentStreak = 0;
+      victim.deathsSinceLastKill = (Number(victim.deathsSinceLastKill) || 0) + 1;
       if (attacker && attackerUid !== victimUid) {
+        victim.lastKilledByUid = attackerUid;
+
+        isFirstBlood = !state.matchFirstBloodAwarded;
+        state.matchFirstBloodAwarded = true;
+        isAvenger = victimRecentTeamKill;
+        isRevenge = Boolean(attacker.lastKilledByUid && attacker.lastKilledByUid === victimUid);
+        isBuzzkill = victimPrevStreak >= 3;
+        isComeback = (Number(attacker.deathsSinceLastKill) || 0) >= 2;
+        isSurvivor = attacker.hp > 0 && attacker.hp <= 30;
+
         attacker.kills += 1;
         attacker.score = attacker.kills;
+        attacker.currentStreak = (Number(attacker.currentStreak) || 0) + 1;
+        attacker.deathsSinceLastKill = 0;
+        attacker.lastKillVictimTeam = victim.team || '';
+        attacker.lastKillAtMs = now;
+        if (isRevenge) attacker.lastKilledByUid = null;
+
         if (state.mode === 'tdm_5v5' && (attacker.team === 'alpha' || attacker.team === 'bravo')) {
           state.teamScores[attacker.team] = (state.teamScores[attacker.team] || 0) + 1;
         }
@@ -1550,6 +1621,17 @@
       killed,
       slot: slot || 'rifle',
       headshot: Boolean(isHeadshot),
+      distance: Number(killDist.toFixed(1)),
+      oneShot,
+      isFirstBlood,
+      isAvenger,
+      isRevenge,
+      isBuzzkill,
+      isComeback,
+      isSurvivor,
+      isDashKill: Boolean(meta.isDashKill),
+      isDeflectKill: Boolean(meta.isDeflectKill),
+      isScorestreakKill: Boolean(meta.isScorestreakKill),
       attackerIsBot: Boolean(attacker && attacker.isBot),
       victimIsBot: Boolean(victim.isBot),
       teamScores: { ...state.teamScores },
@@ -1765,8 +1847,16 @@
         state.localMatchStats.currentStreak = 0;
         if (CS && typeof CS.recordLiveDeathDelta === 'function') {
           const stats = getLocalCareerStatsObj();
-          CS.recordLiveDeathDelta(stats);
-          CS.saveLocal(stats);
+          const nextStats = CS.recordLiveDeathDelta(stats);
+          root.activeCareerStats = CS.saveLocal(nextStats);
+          const localRec = state.players.get(state.localUid);
+          if (localRec && root.activeCareerStats) {
+            localRec.skillRating = root.activeCareerStats.skillRating;
+          }
+          scheduleCloudCareerStatsSave(false);
+          if (root.CombatRecordUI && typeof root.CombatRecordUI.refreshMenuRankBadge === 'function') {
+            root.CombatRecordUI.refreshMenuRankBadge();
+          }
         }
         if (root.CombatSystem && typeof root.CombatSystem.resetLifeStreak === 'function') {
           root.CombatSystem.resetLifeStreak();
@@ -1792,20 +1882,51 @@
         state.localMatchStats.bestStreak = state.localMatchStats.currentStreak;
       }
 
+      // 1. Evaluate Call of Duty Kill Badges & route to Camo Challenges + StatTrak first
+      let richKillEv = null;
+      if (root.CombatSystem) {
+        root.CombatSystem.triggerHitmarker(pkt.headshot, true);
+        if (typeof root.CombatSystem.recordPvpKill === 'function') {
+          richKillEv = root.CombatSystem.recordPvpKill({
+            weaponId: pkt.slot,
+            slot: pkt.slot,
+            mode: state.mode,
+            isHeadshot: Boolean(pkt.headshot),
+            victimIsBot: Boolean(pkt.victimIsBot),
+            distance: Number(pkt.distance) || 0,
+            oneShot: Boolean(pkt.oneShot),
+            isFirstBlood: Boolean(pkt.isFirstBlood),
+            isAvenger: Boolean(pkt.isAvenger),
+            isRevenge: Boolean(pkt.isRevenge),
+            isBuzzkill: Boolean(pkt.isBuzzkill),
+            isComeback: Boolean(pkt.isComeback),
+            isSurvivor: Boolean(pkt.isSurvivor),
+            isDashKill: Boolean(pkt.isDashKill),
+            isDeflectKill: Boolean(pkt.isDeflectKill),
+            isScorestreakKill: Boolean(pkt.isScorestreakKill)
+          });
+        }
+      }
+
+      // 2. Route Kill + Earned Medal Bonus XP into Career Profile Stats (immutable return value MUST be saved!)
       if (CS && typeof CS.recordLiveKillDelta === 'function') {
         const stats = getLocalCareerStatsObj();
-        const isStreak3 = state.localMatchStats.currentStreak > 0 && state.localMatchStats.currentStreak % 3 === 0;
+        const medalBonusXp = richKillEv ? (Number(richKillEv.medalBonusXp) || 0) : 0;
         const delta = CS.recordLiveKillDelta(stats, {
           mode: state.mode,
-          isHeadshot: Boolean(pkt.headshot),
-          isStreak3
+          headshot: Boolean(pkt.headshot),
+          streak: state.localMatchStats.currentStreak,
+          bonusXp: medalBonusXp
         });
-        CS.saveLocal(stats);
-        const localRec = state.players.get(state.localUid);
-        if (localRec) {
-          localRec.level = stats.level;
-          localRec.prestige = stats.prestige;
-          localRec.skillRating = stats.skillRating;
+        if (delta && delta.stats) {
+          root.activeCareerStats = CS.saveLocal(delta.stats);
+          const localRec = state.players.get(state.localUid);
+          if (localRec) {
+            localRec.level = root.activeCareerStats.level;
+            localRec.prestige = root.activeCareerStats.prestige;
+            localRec.skillRating = root.activeCareerStats.skillRating;
+          }
+          scheduleCloudCareerStatsSave(false);
         }
         if (delta && delta.leveledUp) {
           const rankName = CS.getRankTitle ? CS.getRankTitle(delta.newLevel) : `LEVEL ${delta.newLevel}`;
@@ -1817,26 +1938,18 @@
         }
       }
 
-      if (root.CombatSystem) {
-        root.CombatSystem.triggerHitmarker(pkt.headshot, true);
-        if (typeof root.CombatSystem.recordPvpKill === 'function') {
-          root.CombatSystem.recordPvpKill({
-            weaponId: pkt.slot,
-            isHeadshot: Boolean(pkt.headshot),
-            victimIsBot: Boolean(pkt.victimIsBot)
-          });
-        }
-      }
       const isOnline = state.role === 'host' || state.role === 'client';
       if (isOnline && typeof callbacks.onLocalKill === 'function') {
         callbacks.onLocalKill({
           victimUid: pkt.victimUid,
           victimName: pkt.victimName,
           slot: pkt.slot,
-          weaponId: pkt.slot,
+          weaponId: (richKillEv && richKillEv.weaponId) || pkt.slot,
           headshot: Boolean(pkt.headshot),
           isHeadshot: Boolean(pkt.headshot),
           victimIsBot: Boolean(pkt.victimIsBot),
+          medals: (richKillEv && richKillEv.medals) || [],
+          medalBonusXp: (richKillEv && richKillEv.medalBonusXp) || 0,
           mode: state.mode
         });
       }
@@ -1882,18 +1995,22 @@
         bestStreak: state.localMatchStats.bestStreak,
         alreadyCreditedLive: true
       });
-      CS.saveLocal(stats);
+      const updatedStats = (report && report.stats) ? CS.saveLocal(report.stats) : CS.saveLocal(stats);
+      root.activeCareerStats = updatedStats;
       state.lastMatchXpReport = report;
-      if (localRec) {
-        localRec.level = stats.level;
-        localRec.prestige = stats.prestige;
-        localRec.skillRating = stats.skillRating;
+      if (localRec && updatedStats) {
+        localRec.level = updatedStats.level;
+        localRec.prestige = updatedStats.prestige;
+        localRec.skillRating = updatedStats.skillRating;
       }
-      if (root.DailyBackend && typeof root.DailyBackend.saveCloudStats === 'function') {
-        root.DailyBackend.saveCloudStats(stats).catch(() => {});
-      }
-      if (root.CombatRecordUI && typeof root.CombatRecordUI.refreshMenuRankBadge === 'function') {
-        root.CombatRecordUI.refreshMenuRankBadge();
+      scheduleCloudCareerStatsSave(true);
+      if (root.CombatRecordUI) {
+        if (typeof root.CombatRecordUI.refreshMenuRankBadge === 'function') {
+          root.CombatRecordUI.refreshMenuRankBadge();
+        }
+        if (typeof root.CombatRecordUI.isOpen === 'function' && root.CombatRecordUI.isOpen() && typeof root.CombatRecordUI.renderModal === 'function') {
+          root.CombatRecordUI.renderModal();
+        }
       }
     }
 
@@ -2098,7 +2215,15 @@
         reportWeaponFire(peerUid, { x: msg.sx, z: msg.sz }, shooter.team, false);
       }
       if (msg.hitKind === 'player' && msg.hitId && msg.damage > 0) {
-        hostResolveDamage(peerUid, msg.hitId, msg.damage, msg.slot, msg.isHeadshot);
+        const shotDist = Number.isFinite(Number(msg.distance)) && Number(msg.distance) > 0
+          ? Number(msg.distance)
+          : Math.hypot((Number(msg.ex) || 0) - (Number(msg.sx) || 0), (Number(msg.ey) || 0) - (Number(msg.sy) || 0), (Number(msg.ez) || 0) - (Number(msg.sz) || 0));
+        hostResolveDamage(peerUid, msg.hitId, msg.damage, msg.slot, msg.isHeadshot, false, {
+          distance: shotDist,
+          isDashKill: Boolean(msg.isDashKill),
+          isDeflectKill: Boolean(msg.isDeflectKill),
+          isScorestreakKill: Boolean(msg.isScorestreakKill)
+        });
       }
       return;
     }
@@ -2927,6 +3052,14 @@
       reportWeaponFire(state.localUid, shotResult.origin, localRec ? localRec.team : '', false);
     }
 
+    const shotDist = Number.isFinite(Number(shotResult.distance)) && Number(shotResult.distance) > 0
+      ? Number(shotResult.distance)
+      : Math.hypot(
+          shotResult.endPoint.x - shotResult.origin.x,
+          shotResult.endPoint.y - shotResult.origin.y,
+          shotResult.endPoint.z - shotResult.origin.z
+        );
+
     const pkt = {
       t: 'shot',
       sx: Number(shotResult.origin.x.toFixed(2)),
@@ -2940,7 +3073,11 @@
       hitKind: shotResult.hitKind,
       hitId: shotResult.hitId,
       damage: shotResult.damage,
-      isHeadshot: shotResult.isHeadshot
+      isHeadshot: shotResult.isHeadshot,
+      distance: Number(shotDist.toFixed(1)),
+      isDashKill: Boolean(shotResult.isDashKill || shotResult.isKatanaDash),
+      isDeflectKill: Boolean(shotResult.isDeflectKill),
+      isScorestreakKill: Boolean(shotResult.isScorestreakKill)
     };
 
     if (state.role === 'host') {
@@ -2952,7 +3089,12 @@
         slot: pkt.slot
       });
       if (pkt.hitKind === 'player' && pkt.hitId && pkt.damage > 0) {
-        hostResolveDamage(state.localUid, pkt.hitId, pkt.damage, pkt.slot, pkt.isHeadshot);
+        hostResolveDamage(state.localUid, pkt.hitId, pkt.damage, pkt.slot, pkt.isHeadshot, false, {
+          distance: pkt.distance,
+          isDashKill: pkt.isDashKill,
+          isDeflectKill: pkt.isDeflectKill,
+          isScorestreakKill: pkt.isScorestreakKill
+        });
       }
     } else {
       sendToHostGame(pkt);

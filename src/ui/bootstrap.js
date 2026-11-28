@@ -335,6 +335,20 @@ if(typeof CombatSystem.setOnCombatKill==='function'){
         }
       }
     }catch(_){}
+    // Persist earned Call of Duty Kill Badges into career medal ledger
+    try{
+      if(Array.isArray(killEv.medals)&&killEv.medals.length>0&&window.KillMedalsSystem){
+        const curLedger=window.activeCareerMedals||window.KillMedalsSystem.loadLocal();
+        const nextLedger=window.KillMedalsSystem.recordMedals(curLedger,killEv.medals);
+        window.activeCareerMedals=window.KillMedalsSystem.saveLocal(nextLedger);
+        // Award bonus weapon XP for firearm combat medals (excluding scorestreak kills)
+        const medalWep=killEv.weaponId||CombatSystem.getActiveWeaponType();
+        if(!killEv.isScorestreakKill&&medalWep&&LoadoutsSystem.WEAPON_SPECS[medalWep]){
+          const bonusGunXp=Math.min(60,killEv.medals.length*15);
+          if(bonusGunXp>0)grantWeaponXp(medalWep,bonusGunXp);
+        }
+      }
+    }catch(_){}
     if(!window.activeLoadouts||typeof LoadoutsSystem.recordCombatKillForCamos!=='function')return;
     const res=LoadoutsSystem.recordCombatKillForCamos(window.activeLoadouts,killEv);
     if(res&&res.changed){
@@ -350,6 +364,9 @@ if(typeof CombatSystem.setOnCombatKill==='function'){
       if(loadoutsPanelEl&&loadoutsPanelEl.style.display!=='none'&&gunsmithMode&&gunsmithTab==='appearance'){
         renderGunsmith();
       }
+    }
+    if(window.CombatRecordUI&&typeof window.CombatRecordUI.isOpen==='function'&&window.CombatRecordUI.isOpen()){
+      window.CombatRecordUI.renderModal();
     }
   });
 }
@@ -667,8 +684,8 @@ privateCodeInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDef
 if(warmupSelectedBtn)warmupSelectedBtn.onclick=()=>launchSoloArenaWarmup(hostSelectedMap);
 if(srvModeOrbitBtn)srvModeOrbitBtn.onclick=()=>{if(typeof ArenaPreview3D!=='undefined')ArenaPreview3D.setMode('orbit');};
 if(srvModeFlyBtn)srvModeFlyBtn.onclick=()=>{if(typeof ArenaPreview3D!=='undefined')ArenaPreview3D.setMode('flythrough');};
-if($('warmupSurfBtn'))$('warmupSurfBtn').onclick=()=>launchSoloArenaWarmup('arena_surf');
-if($('warmupAimBtn'))$('warmupAimBtn').onclick=()=>launchSoloArenaWarmup('arena_aim');
+if($('warmupSurfBtn'))$('warmupSurfBtn').onclick=()=>launchSoloArenaWarmup('arena_nuketown');
+if($('warmupAimBtn'))$('warmupAimBtn').onclick=()=>launchSoloArenaWarmup('arena_mirage');
 $('pauseLeaveServer').onclick=()=>{NetcodeSystem.leaveSession();showMenu();};
 const pauseSandboxBotsBtnEl=$('pauseSandboxBots');
 if(pauseSandboxBotsBtnEl){
@@ -972,6 +989,7 @@ $('restart').onclick=()=>{resetPlayer();enter();};
 $('pauseArchive').onclick=()=>openDailyHub(level.meta&&level.meta.dateKey?level.meta.dateKey:DailyCourseGen.getTodayDateKey());
 $('tomenu').onclick=showMenu;
 window.activeCareerStats=window.CareerStatsSystem?window.CareerStatsSystem.loadLocal():null;
+window.activeCareerMedals=window.KillMedalsSystem?window.KillMedalsSystem.loadLocal():null;
 if(window.CombatRecordUI&&typeof window.CombatRecordUI.refreshMenuRankBadge==='function')window.CombatRecordUI.refreshMenuRankBadge();
 applySettingsToRuntime();
 updateArmoryBadges();

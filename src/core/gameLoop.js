@@ -435,8 +435,8 @@ if(typeof ArenaCatalog!=='undefined'&&Array.isArray(ArenaCatalog.ARENA_CATALOG))
     };
   }
 }else{
-  LEVELS.arena_surf={name:'ARENA · SURF STADIUM',build:buildArenaSurf};
-  LEVELS.arena_aim={name:'ARENA · AIM COURTYARD',build:buildArenaAim};
+  if(typeof buildArenaNuketown==='function')LEVELS.arena_nuketown={name:'ARENA · NUKETOWN',build:buildArenaNuketown};
+  if(typeof buildArenaRust==='function')LEVELS.arena_rust={name:'ARENA · RUST',build:buildArenaRust};
 }
 if(typeof CourseCatalog!=='undefined'&&Array.isArray(CourseCatalog.COURSE_CATALOG)){
   for(const c of CourseCatalog.COURSE_CATALOG){

@@ -318,14 +318,18 @@
     };
   }
 
-  // Live kill/assist XP award during a match (optional instant XP feedback without inflating match count)
+  // Live kill/assist XP award during a match (instant XP + stats feedback without inflating match count)
   function recordLiveKillDelta(currentStats, opts) {
     const prev = sanitizeStats(currentStats);
     const o = opts || {};
-    const hs = Boolean(o.headshot);
+    const hs = Boolean(o.headshot || o.isHeadshot);
     const mode = o.mode === 'ffa_4p' ? 'ffa_4p' : 'tdm_5v5';
-    const streak = Math.max(0, Math.floor(Number(o.streak) || 0));
-    const xpGain = XP_REWARDS.KILL + (hs ? XP_REWARDS.HEADSHOT : 0) + (streak >= 4 && streak % 4 === 0 ? XP_REWARDS.STREAK_BONUS : 0);
+    const streak = Math.max(0, Math.floor(Number(o.streak || o.streakCount || (o.isStreak3 ? 3 : 0)) || 0));
+    const medalBonus = clamp(Math.floor(Number(o.bonusXp) || 0), 0, 600);
+    const baseXpGain = XP_REWARDS.KILL + (hs ? XP_REWARDS.HEADSHOT : 0) + (streak >= 3 && streak % 3 === 0 ? XP_REWARDS.STREAK_BONUS : 0);
+    // Avoid double-counting headshot/streak XP if already included in medalBonus:
+    // Kill base XP (100) + higher of standard bonus or medal bonus XP
+    const xpGain = medalBonus > 0 ? (XP_REWARDS.KILL + medalBonus) : baseXpGain;
     const next = Object.assign({}, prev, {
       xp: prev.xp + xpGain,
       kills: prev.kills + 1,

@@ -1001,12 +1001,12 @@ function subscribePublicLobbies(onUpdate, onError) {
 const VALID_ARENA_IDS = new Set([
   'arena_nuketown',
   'arena_rust',
-  'arena_surf',
-  'arena_aim',
-  'arena_spire',
-  'arena_cargo',
-  'arena_skyline',
-  'arena_canyon'
+  'arena_mirage',
+  'arena_shoothouse',
+  'arena_highrise',
+  'arena_terminal',
+  'arena_summit',
+  'arena_cargo'
 ]);
 
 async function createLobby(opts) {

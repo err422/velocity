@@ -45,7 +45,7 @@
           <div class="menu-intro">
             <div class="menu-kicker">5v5 Team Deathmatch · Nuketown &amp; Rust · Lv 1–55 Prestige · SBMM Auto-Fill</div>
             <h1>Slide. Streak. Dominate<span>.</span></h1>
-            <p>Drop into fast first-to-30 5v5 Team Deathmatch or 4-Player Free-For-All across Nuketown, Rust, and 6 kinetic arenas. Full movement, Scorestreaks, live UAV radar, and persistent career rank progression.</p>
+            <p>Drop into fast first-to-30 5v5 Team Deathmatch or 4-Player Free-For-All across Nuketown, Rust, and 6 iconic 3-lane FPS maps. Full movement, Scorestreaks, live UAV radar, and persistent career rank progression.</p>
           </div>
 
           <button type="button" class="menu-pvp-hero" id="openServersBtn">
@@ -54,7 +54,7 @@
               <span class="menu-pvp-live" id="menuLiveArenaStat">Host or Join Match</span>
             </span>
             <strong>Play Team Deathmatch 5v5 <span aria-hidden="true">↗</span></strong>
-            <small>Nuketown, Rust &amp; 6 Kinetic Arenas in Both Modes · Max 4 Humans + SBMM Auto-Fill Bots</small>
+            <small>Nuketown, Rust &amp; 6 Iconic 3-Lane Maps in Both Modes · Max 4 Humans + SBMM Auto-Fill Bots</small>
           </button>
 
           <div class="menu-pvp-quick">
@@ -70,7 +70,7 @@
               <div class="menu-warmup-pair menu-warmup-quad">
                 <button type="button" class="menu-warmup-btn tdm-quick" id="menuQuickNuketownBtn" data-quick-arena="arena_nuketown" data-quick-mode="tdm_5v5">Nuketown 5v5</button>
                 <button type="button" class="menu-warmup-btn tdm-quick" id="menuQuickRustBtn" data-quick-arena="arena_rust" data-quick-mode="tdm_5v5">Rust 5v5</button>
-                <button type="button" class="menu-warmup-btn" id="menuQuickWarmupSurfBtn" data-quick-arena="arena_surf" data-quick-mode="tdm_5v5">Surf Stadium 5v5</button>
+                <button type="button" class="menu-warmup-btn" id="menuQuickWarmupSurfBtn" data-quick-arena="arena_mirage" data-quick-mode="tdm_5v5">Mirage Citadel 5v5</button>
                 <button type="button" class="menu-warmup-btn" id="menuQuickFfaBtn" data-quick-arena="arena_nuketown" data-quick-mode="ffa_4p">Free-For-All 4P</button>
               </div>
             </div>
@@ -1423,6 +1423,7 @@ const SCRIPTS = [
   "src/systems/progression/authHelpers.js",
   "src/systems/progression/settings.js",
   "src/systems/progression/careerStats.js",
+  "src/systems/progression/killMedals.js",
   "src/weapons/melee/knivesData.js",
   "src/weapons/firearms/specs.js",
   "src/audio/caseAudio.js",
@@ -1444,10 +1445,12 @@ const SCRIPTS = [
   "src/systems/combat/combatSystem.js",
   "src/core/physics.js",
   "src/maps/worldBuilder.js",
+  "src/maps/valorantMaterials.js",
   "src/maps/sandbox.js",
   "src/maps/courses.js",
   "src/maps/coursePreview.js",
   "src/maps/codMaps.js",
+  "src/maps/tacticalMaps.js",
   "src/maps/arenas.js",
   "src/maps/daily.js",
   "src/systems/replays/ghost.js",
@@ -1461,6 +1464,7 @@ const SCRIPTS = [
   "src/core/gameLoop.js",
   "src/ui/hud.js",
   "src/ui/tdmHud.js",
+  "src/ui/killMedalsHud.js",
   "src/ui/combatRecordUi.js",
   "src/ui/settingsUi.js",
   "src/ui/armoryUi.js",

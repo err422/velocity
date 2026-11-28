@@ -31,7 +31,7 @@ test('player message classifier recognizes common chat intent', () => {
 test('solo arena chat emits local messages and rejects non-PvP sandbox mode', () => {
   const received = [];
   NetcodeSystem.setCallbacks({ onChatMessage: (message) => received.push(message) });
-  NetcodeSystem.startSoloWarmup('arena_aim', 'ffa_4p');
+  NetcodeSystem.startSoloWarmup('arena_mirage', 'ffa_4p');
   assert.equal(NetcodeSystem.sendChatMessage('hello arena'), true);
   assert.equal(received.length, 1);
   assert.equal(received[0].text, 'hello arena');
@@ -91,7 +91,7 @@ test('local NLU detects rich player intents and resolves mentioned bot nicknames
   ];
   const state = {
     localUid: 'local_1',
-    mapId: 'arena_aim',
+    mapId: 'arena_mirage',
     mode: 'ffa_4p',
     phase: 'live',
     players: [
@@ -108,7 +108,7 @@ test('local NLU detects rich player intents and resolves mentioned bot nicknames
   assert.equal(BotBanterEngine.analyzePlayerMessage('tyler stop camping in that corner', roster, state).mentionedBot.name, 'tyler_04');
   assert.equal(BotBanterEngine.analyzePlayerMessage('microwave awp crutch is so annoying', roster, state).intent, 'weapon_sniper');
   assert.equal(BotBanterEngine.analyzePlayerMessage('microwave awp crutch is so annoying', roster, state).mentionedBot.name, 'MicrowaveBurrito');
-  assert.equal(BotBanterEngine.analyzePlayerMessage('vote courtyard not spire', roster, state).intent, 'map_talk');
+  assert.equal(BotBanterEngine.analyzePlayerMessage('vote mirage not rust', roster, state).intent, 'map_talk');
   assert.equal(BotBanterEngine.analyzePlayerMessage('my ping is spiking so hard', roster, state).intent, 'lag_excuse');
 
   const botAccReply = BotBanterEngine.generatePlayerReply('are you guys actual bots?', 'You', roster, state, makeFixedRng([0.1, 0.2, 0.3]));
@@ -129,7 +129,7 @@ test('context-grounded combat events handle katana, void fall, domination, insta
   ];
   const state = {
     localUid: 'local_1',
-    mapId: 'arena_surf',
+    mapId: 'arena_nuketown',
     mode: 'ffa_4p',
     phase: 'live',
     players: [
@@ -148,7 +148,7 @@ test('context-grounded combat events handle katana, void fall, domination, insta
     playerName: 'Runner',
     weapon: 'katana',
     headshot: false,
-    mapId: 'arena_surf',
+    mapId: 'arena_nuketown',
     mode: 'ffa_4p'
   }, roster, state, makeFixedRng([0.05, 0.9]));
   assert.ok(katanaEv && katanaEv.primary);
@@ -160,7 +160,7 @@ test('context-grounded combat events handle katana, void fall, domination, insta
     victimUid: 'local_1',
     victimName: 'Runner',
     victimIsBot: false,
-    mapId: 'arena_surf',
+    mapId: 'arena_highrise',
     mode: 'ffa_4p'
   }, roster, state, makeFixedRng([0.1, 0.2]));
   assert.ok(voidEv && voidEv.primary);
@@ -176,7 +176,7 @@ test('context-grounded combat events handle katana, void fall, domination, insta
       victimUid: 'local_1',
       playerName: 'Runner',
       weapon: 'rifle',
-      mapId: 'arena_surf',
+      mapId: 'arena_nuketown',
       mode: 'ffa_4p'
     }, roster, state, makeFixedRng([0.4]));
   }
@@ -187,7 +187,7 @@ test('context-grounded combat events handle katana, void fall, domination, insta
     victimUid: 'local_1',
     playerName: 'Runner',
     weapon: 'rifle',
-    mapId: 'arena_surf',
+    mapId: 'arena_nuketown',
     mode: 'ffa_4p'
   }, roster, state, makeFixedRng([0.0]));
   assert.ok(domEv && domEv.primary);
@@ -201,7 +201,7 @@ test('context-grounded combat events handle katana, void fall, domination, insta
     attackerUid: 'local_1',
     playerName: 'Runner',
     weapon: 'rifle',
-    mapId: 'arena_surf',
+    mapId: 'arena_nuketown',
     mode: 'ffa_4p'
   }, roster, state, makeFixedRng([0.1, 0.1, 0.1]));
   assert.ok(karmaEv && karmaEv.primary);
@@ -225,7 +225,7 @@ test('bots choose map votes grounded in preferences and generate post-match vote
   const bot2 = { uid: 'ai_vote_2', name: 'idkman', botType: 1, alive: true };
   const prof = BotBanterEngine.getBotProfile(bot);
   const fav = prof.favoriteMaps[0];
-  const hated = prof.hatedMaps.find((m) => m !== fav) || 'arena_canyon';
+  const hated = prof.hatedMaps.find((m) => m !== fav) || 'arena_summit';
   const third = BotBanterEngine.ARENA_IDS.find((m) => m !== fav && m !== hated) || 'arena_cargo';
   const options = [hated, fav, third];
 

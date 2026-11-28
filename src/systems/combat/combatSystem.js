@@ -501,7 +501,11 @@
     lastPlayerPos: new THREE.Vector3(),
     lastPlayerDir: new THREE.Vector3(0, 0, -1),
     lastPlayerAirborne: false,
-    lastPlayerSpeed: 0
+    lastPlayerSliding: false,
+    lastPlayerWallrunning: false,
+    lastPlayerSpeed: 0,
+    multiKillCount: 0,
+    lastKillTimestampMs: 0
   };
   let onWeaponXpCb = null;
   let onCombatKillCb = null;
@@ -1108,12 +1112,17 @@
     state.scorestreakAmmo = 0;
     state.scorestreakMaxAmmo = 0;
     state.currentLifeKillStreak = 0;
+    state.multiKillCount = 0;
+    state.lastKillTimestampMs = 0;
     state.katanaDashCooldown = 0;
     state.katanaDeflectEnergy = 1.0;
     state.katanaDeflectActive = false;
     state.katanaDeflectHeld = false;
     state.nukeState = { active: false, timer: 0, maxTimer: 5.0, ownerName: '', isLocal: false, flashAlpha: 0 };
     clearProjectiles();
+    if (root.KillMedalsHUD && typeof root.KillMedalsHUD.clear === 'function') {
+      root.KillMedalsHUD.clear();
+    }
     if (root.ViewmodelSystem && typeof root.ViewmodelSystem.setMatchKillStreak === 'function') {
       root.ViewmodelSystem.setMatchKillStreak(0);
     }
@@ -1121,6 +1130,8 @@
 
   function resetLifeStreak() {
     state.currentLifeKillStreak = 0;
+    state.multiKillCount = 0;
+    state.lastKillTimestampMs = 0;
     state.katanaDeflectActive = false;
     state.katanaDeflectHeld = false;
     state.minigunHeld = false;
@@ -1130,39 +1141,107 @@
     }
   }
 
+  function resolveCanonicalWeaponId(raw) {
+    if (raw && raw !== 'primary' && raw !== 'secondary' && raw !== 'melee' && raw !== 'scorestreak') {
+      return raw;
+    }
+    if (raw === 'primary' || raw === 'secondary') {
+      const b = getActiveBuild(raw);
+      if (b && b.weaponId) return b.weaponId;
+    }
+    if (raw === 'melee') return 'knife';
+    return getActiveWeaponType();
+  }
+
   function recordCombatKill(info) {
     const ev = info || {};
     state.currentLifeKillStreak += 1;
+    // Multi-kill rolling window (4.5s)
+    const nowMs = Date.now();
+    const multiWindow = (root.KillMedalsSystem && root.KillMedalsSystem.MULTI_KILL_WINDOW_MS) || 4500;
+    if (state.lastKillTimestampMs > 0 && (nowMs - state.lastKillTimestampMs) <= multiWindow) {
+      state.multiKillCount += 1;
+    } else {
+      state.multiKillCount = 1;
+    }
+    state.lastKillTimestampMs = nowMs;
+
     // Katana dash cooldown resets instantly on ANY kill!
     state.katanaDashCooldown = 0;
     if (root.ViewmodelSystem && typeof root.ViewmodelSystem.setMatchKillStreak === 'function') {
       root.ViewmodelSystem.setMatchKillStreak(state.currentLifeKillStreak);
     }
+
+    const weaponId = resolveCanonicalWeaponId(ev.weaponId || ev.slot);
+    const isAirborne = Boolean(ev.isAirborne || ev.isAirOrSurf || state.lastPlayerAirborne);
+    const isSliding = Boolean(ev.isSliding || state.lastPlayerSliding);
+    const isWallrunning = Boolean(ev.isWallrunning || state.lastPlayerWallrunning);
+    const speed = Number.isFinite(Number(ev.speed)) ? Number(ev.speed) : state.lastPlayerSpeed;
+    const isHighSpeed = Boolean(ev.isHighSpeed || speed >= 13);
+    const isKatanaDash = Boolean(ev.isKatanaDash || ev.isDashKill);
+    const isDeflectKill = Boolean(ev.isDeflectKill);
+    const dist = Number.isFinite(Number(ev.distance)) && Number(ev.distance) > 0 ? Number(ev.distance) : 12;
+
     // Persistent scorestreak points (kills, headshots, air/surf, deflects)
     if (!ev.isScorestreakKill) {
       let pts = ev.isBot ? 75 : 100;
       if (ev.isHeadshot) pts += 50;
-      if (ev.isAirOrSurf) pts += 25;
-      if (ev.isDeflectKill) pts += 50;
+      if (isAirborne || isSliding || isWallrunning) pts += 25;
+      if (isDeflectKill) pts += 50;
       awardScorestreakPoints(pts);
     }
-    if (typeof onCombatKillCb === 'function') {
-      onCombatKillCb({
-        weaponId: ev.weaponId || getActiveWeaponType(),
-        isBot: Boolean(ev.isBot),
-        isHeadshot: Boolean(ev.isHeadshot),
-        distance: Number(ev.distance) || 12,
-        isAirOrSurf: Boolean(ev.isAirOrSurf || state.lastPlayerAirborne),
-        isHighSpeed: Boolean(ev.isHighSpeed || state.lastPlayerSpeed >= 13.5),
-        isDashKill: Boolean(ev.isDashKill),
-        isDeflectKill: Boolean(ev.isDeflectKill),
-        streakCount: state.currentLifeKillStreak
-      });
+
+    const richEvent = {
+      weaponId,
+      slot: ev.slot || state.activeSlot,
+      mode: ev.mode || '',
+      isBot: Boolean(ev.isBot),
+      victimIsBot: Boolean(ev.isBot || ev.victimIsBot),
+      isHeadshot: Boolean(ev.isHeadshot || ev.headshot),
+      distance: dist,
+      speed,
+      isAirborne,
+      isAirOrSurf: isAirborne,
+      isSliding,
+      isWallrunning,
+      isHighSpeed,
+      isKatanaDash,
+      isDashKill: isKatanaDash,
+      isDeflectKill,
+      isScorestreakKill: Boolean(ev.isScorestreakKill),
+      oneShot: Boolean(ev.oneShot),
+      isFirstBlood: Boolean(ev.isFirstBlood),
+      isAvenger: Boolean(ev.isAvenger),
+      isRevenge: Boolean(ev.isRevenge),
+      isBuzzkill: Boolean(ev.isBuzzkill),
+      isComeback: Boolean(ev.isComeback),
+      isSurvivor: Boolean(ev.isSurvivor),
+      streakCount: state.currentLifeKillStreak,
+      multiKillCount: state.multiKillCount
+    };
+
+    // Evaluate Call of Duty Kill Badges (Medals) and attach unified routing signals
+    let medalEval = { medals: [], medalIds: [], totalBonusXp: 0, camoSignals: {} };
+    if (root.KillMedalsSystem && typeof root.KillMedalsSystem.evaluateKillMedals === 'function') {
+      medalEval = root.KillMedalsSystem.evaluateKillMedals(richEvent);
     }
+    richEvent.medals = medalEval.medals;
+    richEvent.medalIds = medalEval.medalIds;
+    richEvent.medalBonusXp = medalEval.totalBonusXp;
+    richEvent.camoSignals = medalEval.camoSignals;
+
+    if (medalEval.medals.length > 0 && root.KillMedalsHUD && typeof root.KillMedalsHUD.pushMedals === 'function') {
+      root.KillMedalsHUD.pushMedals(medalEval.medals);
+    }
+
+    if (typeof onCombatKillCb === 'function') {
+      onCombatKillCb(richEvent);
+    }
+    return richEvent;
   }
 
   function recordPvpKill(info) {
-    recordCombatKill({
+    return recordCombatKill({
       ...(info || {}),
       isBot: Boolean(info && info.victimIsBot)
     });
@@ -3491,8 +3570,11 @@
     }
     if (playerState && playerState.playerObj) {
       const po = playerState.playerObj;
+      const spd = po.vel ? Math.hypot(po.vel.x, po.vel.z) : 0;
       state.lastPlayerAirborne = Boolean(!po.grounded || po.surfing);
-      state.lastPlayerSpeed = po.vel ? Math.hypot(po.vel.x, po.vel.z) : 0;
+      state.lastPlayerSliding = Boolean(po.low && po.grounded && spd > 6.5);
+      state.lastPlayerWallrunning = Boolean(po.wallrun);
+      state.lastPlayerSpeed = spd;
     }
 
     const activeBuild = getActiveBuild(state.activeSlot);

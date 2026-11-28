@@ -12,21 +12,25 @@
   'use strict';
 
   const ARENA_IDS = [
-    'arena_surf',
-    'arena_aim',
-    'arena_spire',
-    'arena_cargo',
-    'arena_skyline',
-    'arena_canyon'
+    'arena_nuketown',
+    'arena_rust',
+    'arena_mirage',
+    'arena_shoothouse',
+    'arena_highrise',
+    'arena_terminal',
+    'arena_summit',
+    'arena_cargo'
   ];
 
   const ARENA_SHORT_NAMES = {
-    arena_surf: 'surf',
-    arena_aim: 'courtyard',
-    arena_spire: 'spire',
-    arena_cargo: 'cargo',
-    arena_skyline: 'skyline',
-    arena_canyon: 'canyon'
+    arena_nuketown: 'nuketown',
+    arena_rust: 'rust',
+    arena_mirage: 'mirage',
+    arena_shoothouse: 'shoothouse',
+    arena_highrise: 'highrise',
+    arena_terminal: 'terminal',
+    arena_summit: 'summit',
+    arena_cargo: 'cargo'
   };
 
   // Strict zero-slur safety guardrail while allowing authentic raw FPS profanity
@@ -475,107 +479,142 @@
     ]
   });
 
-  // Map-specific opinions across all 6 VELOCITY arenas
+  // Map-specific opinions across all 8 VELOCITY FPS arenas
   const MAP_OPINIONS = Object.freeze({
-    arena_surf: {
+    arena_nuketown: {
       love: [
-        'vote surf',
-        'surf stadium goes hard',
-        'run surf lets fly around',
-        'surf bowls are peak'
+        'vote nuketown',
+        'nuketown 5v5 is peak chaos',
+        'run nuketown lets scrap',
+        'nuketown bus fights go hard'
       ],
       hate: [
-        'fuck surf stadium i keep falling off',
-        'anyone voting surf just wants void kills',
-        'nah not surf bro',
-        'surf is pure chaos hell no'
+        'nuketown is just window campers upstairs',
+        'nah we played nuketown 3 times in a row',
+        'fuck nuketown spawns bro'
       ],
       open: [
-        'try not to fall off the map this time',
-        'surf stadium lets go'
+        'watch the upstairs bedroom windows',
+        'nuketown lets go'
       ]
     },
-    arena_aim: {
+    arena_rust: {
       love: [
-        'aim courtyard pls',
-        'vote courtyard best map in the game',
-        'run courtyard',
-        'courtyard for real gunfights'
+        'vote rust',
+        'rust 1v1 tower control lets go',
+        'run rust pls',
+        'rust is pure gunfight heaven'
       ],
       hate: [
-        'courtyard is just awp campers in mid window',
-        'nah we played courtyard too much',
-        'fuck courtyard bro'
+        'rust is just tower campers all game',
+        'nah not rust getting beamed from the top pipe',
+        'fuck rust spawns'
       ],
       open: [
-        'dont peek mid window lol',
-        'courtyard lets get it'
+        'someone knock the camper off top tower',
+        'rust time lets scrap'
       ]
     },
-    arena_spire: {
+    arena_mirage: {
       love: [
-        'vote spire',
-        'helix spire is pure chaos lets go',
-        'run spire bro'
+        'vote mirage',
+        'mirage citadel best 3-lane map in the game',
+        'run mirage pls',
+        'mirage mid fights are elite'
       ],
       hate: [
-        'who tf voted spire',
-        'anyone voting spire needs jail time',
-        'nah not spire getting shot from 3 floors up',
-        'fuck helix spire'
+        'mirage is just awp campers in sniper nest',
+        'nah we played mirage too much',
+        'fuck mirage mid window bro'
       ],
       open: [
-        'watch the roof campers on spire',
-        'spire time lets go'
+        'dont dry peek mid window lol',
+        'mirage citadel lets get it'
+      ]
+    },
+    arena_shoothouse: {
+      love: [
+        'vote shoothouse',
+        'shoot house is nonstop action',
+        'run shoothouse bro',
+        'office control on shoothouse goes hard'
+      ],
+      hate: [
+        'shoothouse is just headglitch campers down mid lane',
+        'nah fuck the shoothouse office campers',
+        'anyone voting shoothouse wants mounted longshots'
+      ],
+      open: [
+        'watch the mid wall headglitch',
+        'shoot house lets fly'
+      ]
+    },
+    arena_highrise: {
+      love: [
+        'vote highrise',
+        'highrise rooftops go hard',
+        'run highrise pls',
+        'crane fights on highrise are peak'
+      ],
+      hate: [
+        'highrise is just spawn snipers through the glass',
+        'nah fuck getting beamed from the crane',
+        'who wants highrise ew'
+      ],
+      open: [
+        'watch the cross off spawn lol',
+        'highrise lets go'
+      ]
+    },
+    arena_terminal: {
+      love: [
+        'vote terminal',
+        'terminal plane fights go crazy',
+        'run terminal bro',
+        'terminal concourse is iconic'
+      ],
+      hate: [
+        'terminal is just burger town and cockpit campers',
+        'nah not terminal getting held at security',
+        'fuck terminal jetway'
+      ],
+      open: [
+        'rush the plane before they set up',
+        'terminal lets go'
+      ]
+    },
+    arena_summit: {
+      love: [
+        'vote summit',
+        'summit radar compound is so clean',
+        'run summit pls',
+        'catwalk flank on summit goes hard'
+      ],
+      hate: [
+        'summit server room is shotgun city',
+        'nah fuck summit gondola lane',
+        'not summit again bro'
+      ],
+      open: [
+        'watch the steel catwalk flank',
+        'summit lets get it'
       ]
     },
     arena_cargo: {
       love: [
         'vote cargo',
-        'cargo killhouse so we can actually fight',
+        'cargo port so we can actually fight',
         'run cargo pls',
-        'cargo is instant action'
+        'cargo warehouse fights go hard'
       ],
       hate: [
-        'cargo is just shotgun rats everywhere',
-        'nah cargo spawns are cooked',
-        'fuck cargo killhouse'
+        'cargo is just shotgun rats between containers',
+        'nah cargo warehouse campers are annoying',
+        'fuck cargo port'
       ],
       open: [
-        'watch the containers',
-        'cargo lets scrap'
-      ]
-    },
-    arena_skyline: {
-      love: [
-        'vote skyline',
-        'skyline rooftops go hard',
-        'run skyline bro'
-      ],
-      hate: [
-        'nah skyline is void simulator',
-        'fuck skyline i hate falling off roofs',
-        'who wants skyline ew'
-      ],
-      open: [
-        'dont fall off the helipad',
-        'skyline run lets go'
-      ]
-    },
-    arena_canyon: {
-      love: [
-        'vote canyon',
-        'redrock canyon for sniper duels',
-        'run canyon pls'
-      ],
-      hate: [
-        'canyon is way too fucking big bro',
-        'nah not redrock canyon',
-        'fuck canyon running simulator'
-      ],
-      open: [
-        'snipers on the bridge calling it now',
-        'canyon lets go'
+        'watch the shipping containers',
+        'cargo port lets scrap'
       ]
     }
   });
@@ -968,12 +1007,14 @@
 
   function detectMapMention(text) {
     const low = String(text || '').toLowerCase();
-    if (/\bsurf\b|stadium/.test(low)) return 'arena_surf';
-    if (/\bcourtyard\b|\baim\s+court/.test(low)) return 'arena_aim';
-    if (/\bspire\b|\bhelix\b/.test(low)) return 'arena_spire';
-    if (/\bcargo\b|\bkillhouse\b/.test(low)) return 'arena_cargo';
-    if (/\bskyline\b|\brooftop/.test(low)) return 'arena_skyline';
-    if (/\bcanyon\b|\bredrock\b/.test(low)) return 'arena_canyon';
+    if (/\bnuketown\b|\bnuke\s*town\b/.test(low)) return 'arena_nuketown';
+    if (/\brust\b|\boil\s*tower\b/.test(low)) return 'arena_rust';
+    if (/\bmirage\b|\bcitadel\b|\bdust\b|\bbazaar\b/.test(low)) return 'arena_mirage';
+    if (/\bshoot\s*house\b|\bshoothouse\b|\bkillhouse\b/.test(low)) return 'arena_shoothouse';
+    if (/\bhighrise\b|\bhigh\s*rise\b|\bcrane\b|\brooftop/.test(low)) return 'arena_highrise';
+    if (/\bterminal\b|\bairport\b|\bplane\b|\bconcourse\b/.test(low)) return 'arena_terminal';
+    if (/\bsummit\b|\bradar\b|\bsnow\b|\balpine\b/.test(low)) return 'arena_summit';
+    if (/\bcargo\b|\bport\b|\bdockyard\b|\bwarehouse\b/.test(low)) return 'arena_cargo';
     return null;
   }
 
@@ -1133,7 +1174,7 @@
     };
 
     const mode = event.mode || (state && state.mode) || 'ffa_4p';
-    const mapId = event.mapId || (state && state.mapId) || 'arena_surf';
+    const mapId = event.mapId || (state && state.mapId) || 'arena_nuketown';
     const weaponClass = normalizeWeaponClass(event.weapon || event.slot);
     const isHeadshot = Boolean(event.headshot || event.isHeadshot);
     const now = Date.now();
@@ -1580,13 +1621,13 @@
     let pool = null;
 
     if (analysis.intent === 'map_talk') {
-      const targetMap = analysis.mentionedMap || (state && state.mapId) || 'arena_surf';
+      const targetMap = analysis.mentionedMap || (state && state.mapId) || 'arena_nuketown';
       const mapBank = MAP_OPINIONS[targetMap];
       if (mapBank) {
         const likes = profile.favoriteMaps.includes(targetMap);
         pool = likes ? mapBank.love : mapBank.hate;
       } else {
-        pool = ['vote courtyard pls', 'anything but spire bro', 'run cargo'];
+        pool = ['vote mirage pls', 'run nuketown bro', 'run rust'];
       }
     } else if (analysis.intent === 'direct_insult') {
       profile.tilt = Math.min(100, profile.tilt + 14);

@@ -2306,7 +2306,7 @@
   function recordCombatKillForCamos(state, event) {
     const next = sanitizeLoadoutState(state);
     if (!event || !WEAPON_SPECS[event.weaponId]) {
-      return { state: next, newlyUnlocked: [] };
+      return { state: next, changed: false, newlyUnlocked: [] };
     }
     const wid = event.weaponId;
     const spec = WEAPON_SPECS[wid];
@@ -2319,37 +2319,76 @@
       p[key] = clamp(Math.round(((p[key] || 0) + amt) * 100) / 100, 0, 9999);
     };
 
+    const signals = (event.camoSignals && typeof event.camoSignals === 'object') ? event.camoSignals : {};
+    const medalIds = Array.isArray(event.medalIds)
+      ? event.medalIds
+      : (Array.isArray(event.medals) ? event.medals.map((m) => (typeof m === 'string' ? m : (m && m.id))) : []);
+    const hasMedal = (id) => medalIds.includes(id);
+
+    const isHeadshot = Boolean(event.isHeadshot || event.headshot || signals.headshots || hasMedal('headshot'));
+    const isDash = Boolean(event.isKatanaDash || event.isDashKill || hasMedal('katana_dash'));
+    const isDeflect = Boolean(event.isDeflectKill || hasMedal('deflect_kill'));
+    const isAirborne = Boolean(
+      event.isAirborne ||
+      event.isAirOrSurf ||
+      event.isSliding ||
+      event.isWallrunning ||
+      event.isHighSpeed ||
+      signals.airKills ||
+      hasMedal('death_from_above') ||
+      hasMedal('low_blow') ||
+      hasMedal('wallrunner') ||
+      hasMedal('high_velocity')
+    );
+    const speed = Number(event.speed) || (event.isHighSpeed ? 14 : 0);
+    const dist = Number(event.distance);
+    const streak = Math.floor(Number(event.streakCount) || 0);
+    const multiKill = Math.floor(Number(event.multiKillCount) || 1);
+
     // 1. Total kills
     add('kills', w);
 
     // 2. Headshots (Katana lethal slashes also advance precision if headshot or dash/deflect)
-    if (event.isHeadshot || (wid === 'katana' && (event.isKatanaDash || event.isDeflectKill))) {
+    if (isHeadshot || (wid === 'katana' && (isDash || isDeflect))) {
       add('headshots', w);
     }
 
-    // 3. Mid-air / Surf / High-speed kills
-    if (event.isAirborne || (Number(event.speed) || 0) >= 13) {
+    // 3. Mid-air / Surf / Slide / Wallrun / High-speed kills
+    if (isAirborne || speed >= 13) {
       add('airKills', w);
     }
 
-    // 4. Point-Blank (< 10m) or Longshot (> 38m)
-    const dist = Number(event.distance);
-    if (Number.isFinite(dist) && (dist <= 10 || dist >= 38)) {
+    // 4. Point-Blank (<= 10m) or Longshot (>= 38m)
+    if ((Number.isFinite(dist) && dist > 0 && (dist <= 10 || dist >= 38)) || signals.rangeKills || hasMedal('point_blank') || hasMedal('longshot')) {
       add('rangeKills', w);
     }
 
     // 5. 3-Kill / 5-Kill Streaks without dying
-    const streak = Math.floor(Number(event.streakCount) || 0);
-    if (streak === 3 || streak === 5 || (streak > 5 && streak % 3 === 0)) {
+    const hitStreakMilestone =
+      streak === 3 ||
+      streak === 5 ||
+      (streak > 5 && streak % 3 === 0) ||
+      Boolean(signals.streaks) ||
+      hasMedal('triple_streak') ||
+      hasMedal('bloodthirsty') ||
+      hasMedal('merciless') ||
+      hasMedal('ruthless') ||
+      hasMedal('unstoppable');
+    if (hitStreakMilestone) {
       add('streaks', event.isBot ? 0.5 : 1.0);
     }
 
-    // 6. Signature challenge
+    // 6. Signature challenge (Katana dash/deflect, kickback close/air, sniper HS/longshot/1-shot, multi-kills, streaks)
     const isSignature =
-      Boolean(event.isKatanaDash) ||
-      Boolean(event.isDeflectKill) ||
-      (spec.kickbackForce > 0 && (event.isAirborne || (Number.isFinite(dist) && dist <= 14))) ||
-      (spec.classId === 'sniper' && (event.isHeadshot || (Number.isFinite(dist) && dist >= 36))) ||
+      isDash ||
+      isDeflect ||
+      multiKill >= 2 ||
+      hasMedal('double_kill') ||
+      hasMedal('triple_kill') ||
+      hasMedal('fury_kill') ||
+      hasMedal('frenzy_kill') ||
+      (spec.kickbackForce > 0 && (isAirborne || (Number.isFinite(dist) && dist > 0 && dist <= 14))) ||
+      (spec.classId === 'sniper' && (isHeadshot || hasMedal('one_shot') || (Number.isFinite(dist) && dist >= 36))) ||
       (streak >= 2 && (spec.classId === 'ar' || spec.classId === 'smg' || spec.classId === 'pistol'));
     if (isSignature) {
       add('signature', w);
@@ -2359,26 +2398,26 @@
     const newlyUnlocked = [];
     for (const c of afterStatus.baseCamos) {
       if (c.unlocked && !beforeSet.has(c.skinId)) {
-        newlyUnlocked.push({ skinId: c.skinId, name: c.name, tier: 'BASE CAMO', accent: c.accent });
+        newlyUnlocked.push({ weaponId: wid, skinId: c.skinId, name: c.name, tier: 'BASE CAMO', accent: c.accent });
       }
     }
     for (const s of afterStatus.signatureCamos) {
       if (s.unlocked && !beforeSet.has(s.skinId)) {
-        newlyUnlocked.push({ skinId: s.skinId, name: s.name, tier: s.tier, accent: s.accent });
+        newlyUnlocked.push({ weaponId: wid, skinId: s.skinId, name: s.name, tier: s.tier, accent: s.accent });
       }
     }
-    for (const p of afterStatus.prestigeCamos) {
-      if (p.unlocked && !beforeSet.has(p.skinId)) {
-        newlyUnlocked.push({ skinId: p.skinId, name: p.name, tier: p.tier, accent: p.accent });
+    for (const pr of afterStatus.prestigeCamos) {
+      if (pr.unlocked && !beforeSet.has(pr.skinId)) {
+        newlyUnlocked.push({ weaponId: wid, skinId: pr.skinId, name: pr.name, tier: pr.tier, accent: pr.accent });
       }
     }
     for (const m of afterStatus.masteryCamos) {
       if (m.unlocked && !beforeSet.has(m.skinId)) {
-        newlyUnlocked.push({ skinId: m.skinId, name: m.name, tier: m.tier, accent: m.accent });
+        newlyUnlocked.push({ weaponId: wid, skinId: m.skinId, name: m.name, tier: m.tier, accent: m.accent });
       }
     }
 
-    return { state: next, newlyUnlocked, status: afterStatus };
+    return { state: next, changed: true, newlyUnlocked, status: afterStatus };
   }
 
   // ---------- 5 Named Loadout Slots & Progression State ----------

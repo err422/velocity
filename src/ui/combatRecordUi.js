@@ -67,6 +67,32 @@
       return `<span class="cr-form-dot ${cls}" title="Match #${i + 1} Performance: ${sr} SR">${sr}</span>`;
     }).join('') || '<span class="cr-form-empty">Play a TDM or FFA match to log recent SBMM form</span>';
 
+    const KMS = root.KillMedalsSystem;
+    let medalsHtml = '';
+    if (KMS) {
+      if (!root.activeCareerMedals) root.activeCareerMedals = KMS.loadLocal();
+      const ledger = root.activeCareerMedals || KMS.createDefaultLedger();
+      const topMedals = KMS.getTopMedals(ledger, 10);
+      const tilesHtml = topMedals.length > 0
+        ? topMedals.map((entry) => `
+            <div class="cr-medal-tile" title="${escapeHtml(entry.def.desc)} (+${entry.def.xp} XP)">
+              <div class="cr-medal-svg">${KMS.buildMedalSvg(entry.def.id, 46)}</div>
+              <div class="cr-medal-name">${escapeHtml(entry.def.name)}</div>
+              <div class="cr-medal-count">&times;${entry.count.toLocaleString()}</div>
+            </div>
+          `).join('')
+        : '<div class="cr-medals-empty">Score eliminations in TDM, FFA, or Warmup to earn Call of Duty Kill Badges (Point Blank, Headshot, Avenger, Bloodthirsty &amp; more).</div>';
+      medalsHtml = `
+        <div class="cr-panel cr-medals-panel">
+          <div class="cr-medals-head">
+            <div class="cr-panel-title">COMBAT KILL BADGES &amp; MEDALS</div>
+            <div class="cr-medals-total">${Number(ledger.totalEarned || 0).toLocaleString()} EARNED</div>
+          </div>
+          <div class="cr-medals-grid">${tilesHtml}</div>
+        </div>
+      `;
+    }
+
     card.innerHTML = `
       <div class="cr-header">
         <div>
@@ -148,6 +174,7 @@
           <div class="cr-form-strip">${recentDots}</div>
         </div>
       </div>
+      ${medalsHtml}
     `;
 
     const closeBtn = document.getElementById('crCloseBtn');

@@ -787,7 +787,7 @@ service cloud.firestore {
         && data.mapId is string
         && data.mapId.size() >= 6
         && data.mapId.size() <= 20
-        && data.mapId in ['arena_nuketown', 'arena_rust', 'arena_surf', 'arena_aim', 'arena_spire', 'arena_cargo', 'arena_skyline', 'arena_canyon']
+        && data.mapId in ['arena_nuketown', 'arena_rust', 'arena_mirage', 'arena_shoothouse', 'arena_highrise', 'arena_terminal', 'arena_summit', 'arena_cargo']
         && data.mode is string
         && data.mode.size() >= 6
         && data.mode.size() <= 16

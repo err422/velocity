@@ -7591,4 +7591,166 @@
   .menu-rank-badge .mrb-stats { display: none; }
 }
 
+/* 7. Call of Duty-Style Top-Center Kill Badges (Medals) HUD */
+.kill-medals-hud {
+  position: fixed;
+  top: 94px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 46;
+  pointer-events: none;
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 20px;
+  padding: 0 12px;
+  max-width: 92vw;
+}
+.kill-medal-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  width: 118px;
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+  will-change: transform, opacity;
+}
+.kill-medal-item.is-entering {
+  opacity: 0;
+  transform: translateY(-16px) scale(1.26);
+}
+.kill-medal-item.is-primary {
+  opacity: 1;
+  transform: translateY(0) scale(1.04);
+}
+.kill-medal-item.is-secondary {
+  opacity: 0.9;
+  transform: translateY(-6px) scale(0.8);
+}
+.kill-medal-item.is-exiting {
+  opacity: 0;
+  transform: translateX(18px) scale(0.72);
+}
+.km-svg-wrap {
+  width: 74px;
+  height: 74px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 5px 10px rgba(0, 0, 0, 0.72));
+}
+.km-svg-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.km-title {
+  margin-top: 3px;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.08;
+  color: #f8f5dc;
+  text-transform: uppercase;
+  text-shadow:
+    0 2px 6px rgba(0, 0, 0, 0.96),
+    0 0 2px rgba(0, 0, 0, 0.95);
+  white-space: nowrap;
+}
+.km-xp {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: #facc15;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95);
+}
+
+/* Combat Record — Earned Kill Badges & Medals Panel */
+.cr-medals-panel {
+  margin-top: 12px;
+}
+.cr-medals-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.cr-medals-head .cr-panel-title {
+  margin-bottom: 0;
+}
+.cr-medals-total {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #facc15;
+}
+.cr-medals-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+.cr-medal-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 9px 6px 8px;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 4px;
+  background: #132234;
+}
+.cr-medal-svg {
+  width: 46px;
+  height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.55));
+}
+.cr-medal-name {
+  margin-top: 4px;
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #f8f5dc;
+  line-height: 1.15;
+}
+.cr-medal-count {
+  margin-top: 2px;
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 800;
+  color: #7dd3fc;
+}
+.cr-medals-empty {
+  grid-column: 1 / -1;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #8da5ba;
+  padding: 4px 0;
+}
+
+@media (max-width: 820px) {
+  .kill-medals-hud { top: 76px; gap: 10px; }
+  .kill-medal-item { width: 92px; }
+  .km-svg-wrap { width: 58px; height: 58px; }
+  .km-title { font-size: 11px; }
+  .cr-medals-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kill-medal-item { transition: opacity 0.12s linear; }
+  .kill-medal-item.is-entering,
+  .kill-medal-item.is-exiting { transform: scale(1); }
+}
+
+
 

@@ -16,23 +16,29 @@ const isSoftwareGl = (() => {
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080f19);
 scene.fog = new THREE.FogExp2(0x080f19, 0.0038);
-const camera = new THREE.PerspectiveCamera(85, innerWidth/innerHeight, .08, 950);
+const camera = new THREE.PerspectiveCamera(85, innerWidth/innerHeight, 0.25, 950);
 const renderer = new THREE.WebGLRenderer({antialias:!isSoftwareGl, powerPreference:'high-performance'});
 renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(devicePixelRatio,1.7));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled = !isSoftwareGl;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.04;
 document.body.appendChild(renderer.domElement);
 
 const hemiLight = new THREE.HemisphereLight(0x9bdcff,0x2a3646,1.45);
 scene.add(hemiLight);
 const sun = new THREE.DirectionalLight(0xc5eaff,2.1);
-sun.position.set(-55,95,40); sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048); sun.shadow.camera.left=-145;sun.shadow.camera.right=145;sun.shadow.camera.top=145;sun.shadow.camera.bottom=-145;sun.shadow.camera.far=320;
+sun.position.set(-75,130,60); sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left=-165; sun.shadow.camera.right=165;
+sun.shadow.camera.top=165; sun.shadow.camera.bottom=-165;
+sun.shadow.camera.near=10; sun.shadow.camera.far=420;
+sun.shadow.bias=-0.00045; sun.shadow.normalBias=0.03;
 scene.add(sun);scene.add(sun.target);
 const fillLight = new THREE.DirectionalLight(0xa8c8e8,0.68);
-fillLight.position.set(65,48,-55);
+fillLight.position.set(75,60,-65);
 scene.add(fillLight);
 const cyan = new THREE.MeshStandardMaterial({color:0x27c9e8,emissive:0x08758e,emissiveIntensity:1.1,roughness:.35,metalness:.25});
 const orange = new THREE.MeshStandardMaterial({color:0xff914d,emissive:0x9b3c12,emissiveIntensity:.85,roughness:.4});
@@ -240,6 +246,118 @@ const SURF_THEME_SPECS = {
     rampColor: 0xfff2e4, rampRough: 0.66, rampMetal: 0.08, rampOpacity: 1,
     deckColor: 0xa66546, darkColor: 0x573125, underColor: 0x3e2119,
     accentHex: 0xff9a44, accentEmissive: 0x9e3f0e, lipHex: 0x4eeeff, lipEmissive: 0x0b7b94
+  },
+  nuketown: {
+    name: 'Nevada Suburban Daylight',
+    bgHex: 0x9ec8ea,
+    fogDensity: 0.0011,
+    hemiSky: 0xdcf0ff,
+    hemiGround: 0xa89476,
+    hemiInt: 1.35,
+    sunColor: 0xfff3d9,
+    sunInt: 2.25,
+    rampTex: { bg0:'#7a8b99', bg1:'#8e9fab', bg2:'#6f7f8c', grain:'rgba(255,255,255,0.06)', grid:'rgba(255,255,255,0.12)', chevron:'rgba(240,192,90,0.45)', rail:'rgba(240,192,90,0.4)' },
+    rampColor: 0xe6e0d2, rampRough: 0.84, rampMetal: 0.06, rampOpacity: 1,
+    deckColor: 0xc2bcb0, darkColor: 0x49545e, underColor: 0x39434d,
+    accentHex: 0x3a9488, accentEmissive: 0x164a44, lipHex: 0xe6a63e, lipEmissive: 0x6b450f
+  },
+  rust: {
+    name: 'Urzikstan Desert Refinery',
+    bgHex: 0xd9c29e,
+    fogDensity: 0.0014,
+    hemiSky: 0xfaebd2,
+    hemiGround: 0x9e7d58,
+    hemiInt: 1.35,
+    sunColor: 0xffe4b8,
+    sunInt: 2.3,
+    rampTex: { bg0:'#9e805e', bg1:'#b2936f', bg2:'#8d7050', grain:'rgba(255,235,205,0.07)', grid:'rgba(60,45,30,0.15)', chevron:'rgba(218,120,56,0.45)', rail:'rgba(218,120,56,0.4)' },
+    rampColor: 0xdcc7a8, rampRough: 0.86, rampMetal: 0.12, rampOpacity: 1,
+    deckColor: 0xbfa37d, darkColor: 0x4f4338, underColor: 0x3b322a,
+    accentHex: 0xc9523b, accentEmissive: 0x5c2015, lipHex: 0xdc9a42, lipEmissive: 0x694212
+  },
+  mirage: {
+    name: 'Moroccan Desert Citadel',
+    bgHex: 0xa2cce8,
+    fogDensity: 0.0010,
+    hemiSky: 0xe2f2ff,
+    hemiGround: 0xc4a278,
+    hemiInt: 1.4,
+    sunColor: 0xfff0d4,
+    sunInt: 2.35,
+    rampTex: { bg0:'#cfb692', bg1:'#dec6a3', bg2:'#bfa581', grain:'rgba(255,244,224,0.06)', grid:'rgba(110,85,55,0.14)', chevron:'rgba(58,136,184,0.42)', rail:'rgba(214,126,64,0.42)' },
+    rampColor: 0xe8d5b8, rampRough: 0.88, rampMetal: 0.04, rampOpacity: 1,
+    deckColor: 0xd4bb98, darkColor: 0x6b5644, underColor: 0x524234,
+    accentHex: 0x347ca8, accentEmissive: 0x123952, lipHex: 0xd66b3a, lipEmissive: 0x662c12
+  },
+  shoothouse: {
+    name: 'Proving Ground Daylight',
+    bgHex: 0xa6c8e0,
+    fogDensity: 0.0011,
+    hemiSky: 0xe4f1fa,
+    hemiGround: 0xa89274,
+    hemiInt: 1.38,
+    sunColor: 0xfff5e0,
+    sunInt: 2.3,
+    rampTex: { bg0:'#9b8f7c', bg1:'#aba08d', bg2:'#8c806e', grain:'rgba(255,255,255,0.05)', grid:'rgba(50,55,60,0.14)', chevron:'rgba(220,145,56,0.42)', rail:'rgba(220,145,56,0.4)' },
+    rampColor: 0xd6cfc2, rampRough: 0.88, rampMetal: 0.06, rampOpacity: 1,
+    deckColor: 0xbcb3a4, darkColor: 0x484d52, underColor: 0x363a3f,
+    accentHex: 0xd98c36, accentEmissive: 0x663d10, lipHex: 0x3b7a8c, lipEmissive: 0x153a45
+  },
+  highrise: {
+    name: 'High-Altitude Skyline',
+    bgHex: 0x8dbce0,
+    fogDensity: 0.00095,
+    hemiSky: 0xdcf0ff,
+    hemiGround: 0x6f7f90,
+    hemiInt: 1.42,
+    sunColor: 0xfff7e6,
+    sunInt: 2.25,
+    rampTex: { bg0:'#7a8794', bg1:'#8c9aa8', bg2:'#6d7985', grain:'rgba(255,255,255,0.05)', grid:'rgba(40,50,65,0.14)', chevron:'rgba(229,169,40,0.48)', rail:'rgba(229,169,40,0.45)' },
+    rampColor: 0xd4dce3, rampRough: 0.82, rampMetal: 0.14, rampOpacity: 1,
+    deckColor: 0x9aa6b2, darkColor: 0x3b4754, underColor: 0x2c3640,
+    accentHex: 0xe5a928, accentEmissive: 0x6e4e0c, lipHex: 0x2d7da8, lipEmissive: 0x10384f
+  },
+  terminal: {
+    name: 'Clean Airport Daylight',
+    bgHex: 0x9bc4e6,
+    fogDensity: 0.00095,
+    hemiSky: 0xeaf5ff,
+    hemiGround: 0x8f9aa6,
+    hemiInt: 1.45,
+    sunColor: 0xfffaf0,
+    sunInt: 2.2,
+    rampTex: { bg0:'#8f9ba6', bg1:'#a2aeb8', bg2:'#808c96', grain:'rgba(255,255,255,0.05)', grid:'rgba(45,60,75,0.14)', chevron:'rgba(46,125,168,0.42)', rail:'rgba(214,79,59,0.42)' },
+    rampColor: 0xe4e9ee, rampRough: 0.78, rampMetal: 0.12, rampOpacity: 1,
+    deckColor: 0xcbd3db, darkColor: 0x3e4b59, underColor: 0x2d3845,
+    accentHex: 0x2e7da8, accentEmissive: 0x103952, lipHex: 0xd64f3b, lipEmissive: 0x631e14
+  },
+  summit: {
+    name: 'Glacial Alpine Morning',
+    bgHex: 0xa6cbe8,
+    fogDensity: 0.00105,
+    hemiSky: 0xebf6ff,
+    hemiGround: 0x9eb4c7,
+    hemiInt: 1.45,
+    sunColor: 0xfff8eb,
+    sunInt: 2.2,
+    rampTex: { bg0:'#8ca2b5', bg1:'#9fb5c7', bg2:'#7b91a3', grain:'rgba(255,255,255,0.08)', grid:'rgba(40,60,80,0.14)', chevron:'rgba(214,88,54,0.45)', rail:'rgba(45,126,158,0.45)' },
+    rampColor: 0xe4edf5, rampRough: 0.84, rampMetal: 0.08, rampOpacity: 1,
+    deckColor: 0xcad6e0, darkColor: 0x3c4d5c, underColor: 0x2d3b47,
+    accentHex: 0xd65836, accentEmissive: 0x632211, lipHex: 0x2e7a96, lipEmissive: 0x113847
+  },
+  cargo_port: {
+    name: 'Coastal Harbor Daylight',
+    bgHex: 0x9abed8,
+    fogDensity: 0.00105,
+    hemiSky: 0xe0f0fc,
+    hemiGround: 0x7b8996,
+    hemiInt: 1.4,
+    sunColor: 0xfff2db,
+    sunInt: 2.25,
+    rampTex: { bg0:'#6f7d8a', bg1:'#81909e', bg2:'#606e7a', grain:'rgba(255,255,255,0.05)', grid:'rgba(35,45,55,0.15)', chevron:'rgba(216,147,54,0.46)', rail:'rgba(46,110,126,0.45)' },
+    rampColor: 0xcbd2d9, rampRough: 0.84, rampMetal: 0.14, rampOpacity: 1,
+    deckColor: 0x8f9ba6, darkColor: 0x394552, underColor: 0x29333d,
+    accentHex: 0xd89336, accentEmissive: 0x664110, lipHex: 0x2e6e7e, lipEmissive: 0x113640
   }
 };
 
