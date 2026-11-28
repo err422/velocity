@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>VELOCITY — Tactical Demolition 5v5 &amp; Arena Shooter</title>
-<meta name="description" content="5v5 Tactical Bomb Demolition with Finals-style environmental destruction, CS2 equipment economy, custom gunsmith loadouts, 4-player FFA arenas, and movement courses.">
-<meta property="og:title" content="VELOCITY — Tactical Demolition 5v5 &amp; Arena Shooter">
-<meta property="og:description" content="5v5 Tactical Bomb Demolition with Finals-style environmental destruction, CS2 equipment economy, custom gunsmith loadouts, 4-player FFA arenas, and movement courses.">
+<title>VELOCITY — Team Deathmatch 5v5, Nuketown &amp; Rust Arena Shooter</title>
+<meta name="description" content="5v5 Call of Duty-style Team Deathmatch on Nuketown, Rust, and 6 kinetic arenas with full VELOCITY movement, Scorestreaks, Lv 1-55 Prestige progression, SBMM auto-fill lobbies, and Gunsmith.">
+<meta property="og:title" content="VELOCITY — Team Deathmatch 5v5, Nuketown &amp; Rust Arena Shooter">
+<meta property="og:description" content="5v5 Call of Duty-style Team Deathmatch on Nuketown, Rust, and 6 kinetic arenas with full VELOCITY movement, Scorestreaks, Lv 1-55 Prestige progression, SBMM auto-fill lobbies, and Gunsmith.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -25,10 +25,12 @@
           <button type="button" class="menu-nav-link active" id="menuNavArenasBtn">Arenas</button>
           <button type="button" class="menu-nav-link" id="menuNavLoadoutsBtn">Loadouts</button>
           <button type="button" class="menu-nav-link" id="menuArmoryBtn">Armory · 150C</button>
+          <button type="button" class="menu-nav-link" id="menuCombatRecordBtn">Record</button>
           <button type="button" class="menu-nav-link" id="menuNavCoursesBtn">Courses</button>
           <button type="button" class="menu-nav-link" id="menuSettingsBtn">Settings</button>
         </nav>
         <div class="menu-account" id="menuAuthBar">
+          <button type="button" class="menu-rank-badge" id="menuRankBadge" title="Open Combat Record & Prestige"></button>
           <button type="button" class="menu-fullscreen-btn" id="menuFullscreenBtn" aria-label="Enter fullscreen" title="Enter fullscreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
             <span>FULLSCREEN</span>
@@ -41,18 +43,18 @@
       <div class="menu-layout">
         <main class="menu-primary">
           <div class="menu-intro">
-            <div class="menu-kicker">5v5 Tactical Demolition · Destructible Sites · CS2 Equipment Economy · 4P FFA</div>
-            <h1>Breach. Plant. Outmove<span>.</span></h1>
-            <p>Blow open soft walls, hatch floors, and sightlines across 3 destructible 2-site maps. Swap Gunsmith loadouts freely, buy tactical utility, and fight first-to-5 rounds with halftime side-swaps.</p>
+            <div class="menu-kicker">5v5 Team Deathmatch · Nuketown &amp; Rust · Lv 1–55 Prestige · SBMM Auto-Fill</div>
+            <h1>Slide. Streak. Dominate<span>.</span></h1>
+            <p>Drop into fast first-to-30 5v5 Team Deathmatch or 4-Player Free-For-All across Nuketown, Rust, and 6 kinetic arenas. Full movement, Scorestreaks, live UAV radar, and persistent career rank progression.</p>
           </div>
 
           <button type="button" class="menu-pvp-hero" id="openServersBtn">
             <span class="menu-pvp-top">
-              <span class="menu-mode-label">Flagship Mode · Demolition 5v5 &amp; 4P FFA · WebRTC P2P</span>
+              <span class="menu-mode-label">Flagship Mode · Team Deathmatch 5v5 &amp; 4P FFA · WebRTC P2P</span>
               <span class="menu-pvp-live" id="menuLiveArenaStat">Host or Join Match</span>
             </span>
-            <strong>Play Demolition 5v5 <span aria-hidden="true">↗</span></strong>
-            <small>3 Destructible Tactical Maps (Desert Citadel, Neon Skyway, Alpine Bunker) + 6 FFA Arenas · Max 4 Humans + Solo-Queue Bots</small>
+            <strong>Play Team Deathmatch 5v5 <span aria-hidden="true">↗</span></strong>
+            <small>Nuketown, Rust &amp; 6 Kinetic Arenas in Both Modes · Max 4 Humans + SBMM Auto-Fill Bots</small>
           </button>
 
           <div class="menu-pvp-quick">
@@ -64,12 +66,12 @@
               </div>
             </div>
             <div class="menu-quick-card">
-              <div class="menu-quick-head">Instant Solo 5v5 Demolition &amp; FFA Warmup</div>
+              <div class="menu-quick-head">Instant Solo TDM 5v5 &amp; FFA Launch</div>
               <div class="menu-warmup-pair menu-warmup-quad">
-                <button type="button" class="menu-warmup-btn demo-quick" id="menuQuickCitadelBtn" data-quick-arena="tac_citadel">Desert Citadel 5v5</button>
-                <button type="button" class="menu-warmup-btn demo-quick" id="menuQuickSkywayBtn" data-quick-arena="tac_skyway">Neon Skyway 5v5</button>
-                <button type="button" class="menu-warmup-btn demo-quick" id="menuQuickAlpineBtn" data-quick-arena="tac_alpine">Alpine Bunker 5v5</button>
-                <button type="button" class="menu-warmup-btn" id="menuQuickWarmupSurfBtn" data-quick-arena="arena_surf">Surf Stadium FFA</button>
+                <button type="button" class="menu-warmup-btn tdm-quick" id="menuQuickNuketownBtn" data-quick-arena="arena_nuketown" data-quick-mode="tdm_5v5">Nuketown 5v5</button>
+                <button type="button" class="menu-warmup-btn tdm-quick" id="menuQuickRustBtn" data-quick-arena="arena_rust" data-quick-mode="tdm_5v5">Rust 5v5</button>
+                <button type="button" class="menu-warmup-btn" id="menuQuickWarmupSurfBtn" data-quick-arena="arena_surf" data-quick-mode="tdm_5v5">Surf Stadium 5v5</button>
+                <button type="button" class="menu-warmup-btn" id="menuQuickFfaBtn" data-quick-arena="arena_nuketown" data-quick-mode="ffa_4p">Free-For-All 4P</button>
               </div>
             </div>
           </div>
@@ -125,7 +127,7 @@
           <div class="controls" id="menuControls">
             <div><b>W A S D</b> Move</div><div><b>MOUSE</b> Look</div>
             <div><b>LMB / RMB</b> Shoot / ADS</div><div><b>1-3 / 4</b> Weapons / Swap</div>
-            <div><b>R</b> Reload</div><div><b>T</b> Reset run</div><div><b>C</b> Previous checkpoint</div><div><b>SPACE</b> Jump / wall jump</div>
+            <div><b>5 / G</b> Scorestreak</div><div><b>L</b> Swap Loadout</div><div><b>R</b> Reload</div><div><b>SPACE</b> Jump / wall jump</div>
             <div><b>L-SHIFT</b> Slide</div><div><b>E</b> Grapple / release</div>
             <div><b>Q</b> Speed burst</div><div><b>F</b> Inspect weapon</div>
           </div>
@@ -676,8 +678,8 @@
     <div id="serversPanel" style="display:none">
       <div class="hub-head">
         <div>
-          <div class="eyebrow">PEER-TO-PEER PVP · DEMOLITION 5V5 &amp; 4P FFA</div>
-          <h2 class="hub-title">PvP Servers &amp; Tactical Maps</h2>
+          <div class="eyebrow">PEER-TO-PEER PVP · TEAM DEATHMATCH 5V5 &amp; 4P FFA</div>
+          <h2 class="hub-title">PvP Servers &amp; Arena Maps</h2>
         </div>
         <div class="hub-actions">
           <span class="set-sync" id="serversSyncNote">P2P BOARD</span>
@@ -692,7 +694,7 @@
             <div class="section-label" style="margin:0">Live Public Servers</div>
             <div class="srv-filters">
               <button type="button" class="arm-filter-btn active" data-srv-filter="all">ALL</button>
-              <button type="button" class="arm-filter-btn" data-srv-filter="demolition_5v5">DEMOLITION 5V5</button>
+              <button type="button" class="arm-filter-btn" data-srv-filter="tdm_5v5">TDM 5V5</button>
               <button type="button" class="arm-filter-btn" data-srv-filter="ffa_4p">4P FFA</button>
             </div>
           </div>
@@ -710,13 +712,13 @@
             <div class="section-label">Host Match Configuration</div>
             <div class="set-field" style="margin-bottom:10px">
               <div class="set-row-head"><label class="set-label" for="hostRoomName">Room Name</label></div>
-              <input id="hostRoomName" class="set-input" type="text" maxlength="32" placeholder="e.g. Desert Citadel 5v5" autocomplete="off">
+              <input id="hostRoomName" class="set-input" type="text" maxlength="32" placeholder="e.g. Nuketown 5v5 TDM" autocomplete="off">
             </div>
             <div class="srv-host-toggles">
               <div class="set-field" style="margin-bottom:0">
                 <div class="set-row-head"><span class="set-label">Match Mode</span></div>
                 <div class="seg-group">
-                  <button type="button" class="seg-btn active" data-host-mode="demolition_5v5">DEMOLITION 5V5</button>
+                  <button type="button" class="seg-btn active" data-host-mode="tdm_5v5">TDM 5V5</button>
                   <button type="button" class="seg-btn" data-host-mode="ffa_4p">4P FFA</button>
                 </div>
               </div>
@@ -731,25 +733,25 @@
 
             <div class="bot-diff-wrap" style="margin-top:12px">
               <div class="bot-diff-head">
-                <span class="bot-diff-title">AI ROSTER</span>
-                <span class="bot-diff-meta" id="srvBotDiffMeta">SOLO-QUEUE MIX LOCKED</span>
+                <span class="bot-diff-title">SBMM AUTO-FILL ROSTER</span>
+                <span class="bot-diff-meta" id="srvBotDiffMeta">SBMM AUTO-FILL ACTIVE</span>
               </div>
-              <div class="bot-diff-strip" id="srvBotDiffStrip" role="radiogroup" aria-label="Bot AI Difficulty"></div>
-              <div class="bot-diff-desc" id="srvBotDiffDesc">Each 5v5 match rolls realistic teammates (1 Carry, 2 Solid, 1–2 Weaker) that cannot be altered.</div>
+              <div class="bot-diff-strip" id="srvBotDiffStrip" role="radiogroup" aria-label="SBMM Bot Roster"></div>
+              <div class="bot-diff-desc" id="srvBotDiffDesc">Open seats auto-fill with SBMM bots scaled to lobby player skill with natural lobby variance.</div>
             </div>
 
             <div class="srv-deploy-actions">
               <button type="button" id="hostDeployBtn">HOST &amp; DEPLOY MATCH</button>
-              <button type="button" class="alt srv-warmup-launch" id="warmupSelectedBtn">PLAY SOLO 5V5 · CITADEL</button>
+              <button type="button" class="alt srv-warmup-launch" id="warmupSelectedBtn">PLAY SOLO 5V5 · NUKETOWN</button>
             </div>
-            <div class="set-help" id="hostDeployNote" style="margin-top:8px">Zero server setup: your room appears instantly on the public board via Firestore and connects up to 4 humans over WebRTC with bots filling remaining 5v5 slots.</div>
+            <div class="set-help" id="hostDeployNote" style="margin-top:8px">Zero server setup: your room appears instantly on the public board via Firestore and connects up to 4 humans over WebRTC with SBMM bots auto-filling remaining seats.</div>
           </div>
         </div>
 
         <div class="srv-col-right">
           <div class="srv-preview-head">
-            <div class="section-label" style="margin:0">Map Preview &amp; Tactical Pool</div>
-            <span class="srv-preview-note">5v5 Bomb Demolition · Max 4 Humans + Solo-Queue Bots · 3 Destructible Maps</span>
+            <div class="section-label" style="margin:0">Map Preview &amp; Arena Pool</div>
+            <span class="srv-preview-note">Team Deathmatch 5v5 (First to 30) &amp; 4P FFA · Nuketown, Rust &amp; 6 Kinetic Arenas</span>
           </div>
 
           <div class="arena-preview-stage" id="arenaPreviewStage">
@@ -759,18 +761,18 @@
               <button type="button" class="cb-mode-btn" id="srvModeFly">FLYTHROUGH</button>
             </div>
             <div class="cb-preview-caption">
-              <span id="arenaPreviewLabel">DESERT CITADEL · LIVE 3D</span>
+              <span id="arenaPreviewLabel">NUKETOWN · LIVE 3D</span>
               <span class="cb-preview-hint" id="arenaPreviewHint">DRAG TO ORBIT · SCROLL TO ZOOM</span>
             </div>
           </div>
 
           <div class="arena-detail-bar">
             <div class="arena-detail-top">
-              <h3 class="arena-detail-title" id="arenaDetailTitle">Desert Citadel</h3>
-              <span class="arena-detail-sub" id="arenaDetailSub">3-Lane Citadel · Destructible 2-Site</span>
+              <h3 class="arena-detail-title" id="arenaDetailTitle">Nuketown</h3>
+              <span class="arena-detail-sub" id="arenaDetailSub">1950s Cul-de-Sac · Two-Story Houses &amp; Bus Lane</span>
             </div>
-            <p class="arena-detail-desc" id="arenaDetailDesc">Sun-baked sandstone fortress with destructible palace walls, B-tunnel breach doors, mid window control, and upper rafters.</p>
-            <div class="arena-feature-list" id="arenaDetailFeatures">2 Bomb Sites · Destructible Walls · Ceiling Hatches · 3-Lane Flow</div>
+            <p class="arena-detail-desc" id="arenaDetailDesc">Iconic symmetrical suburban test site featuring two enterable 2-story houses, opposing upstairs sniper balconies, a central school bus and moving truck choke, and flanking backyards.</p>
+            <div class="arena-feature-list" id="arenaDetailFeatures">2-Story Houses · Upstairs Windows · School Bus &amp; Truck Mid · Spawn-Flip Lanes</div>
           </div>
 
           <div class="arena-map-grid" id="arenaMapGrid" role="listbox" aria-label="PvP Arenas"></div>
@@ -1012,6 +1014,7 @@
           <button type="button" class="alt" id="pauseChangeMap" style="display:none">CHANGE MAP</button>
           <button type="button" class="alt" id="pauseServers">PVP ARENAS</button>
           <button type="button" class="alt" id="pauseArmory">ARMORY</button>
+          <button type="button" class="alt" id="pauseCombatRecordBtn">COMBAT RECORD</button>
           <button type="button" class="alt" id="pauseSettings">SETTINGS</button>
           <button type="button" class="alt" id="pauseArchive">DAILY ARCHIVE</button>
           <button type="button" class="alt arm-btn-danger" id="pauseLeaveServer" style="display:none">LEAVE SERVER</button>
@@ -1322,7 +1325,7 @@
 <div id="arenaScoreboard">
   <div class="sb-head">
     <div class="sb-title" id="sbTitle">MATCH SCOREBOARD</div>
-    <div class="sb-sub" id="sbSub">DEMOLITION 5V5 · FIRST TO 5</div>
+    <div class="sb-sub" id="sbSub">TEAM DEATHMATCH 5V5 · FIRST TO 30</div>
   </div>
   <div class="sb-table" id="sbTable"></div>
   <div class="sb-vote-section" id="sbVoteSection" style="display:none">
@@ -1419,6 +1422,7 @@ const SCRIPTS = [
   "src/core/game.js",
   "src/systems/progression/authHelpers.js",
   "src/systems/progression/settings.js",
+  "src/systems/progression/careerStats.js",
   "src/weapons/melee/knivesData.js",
   "src/weapons/firearms/specs.js",
   "src/audio/caseAudio.js",
@@ -1436,9 +1440,6 @@ const SCRIPTS = [
   "src/weapons/projectiles/tracers.js",
   "src/models/enemies/holoTargets.js",
   "src/models/player/avatarModel.js",
-  "src/systems/tactical/demolitionEngine.js",
-  "src/systems/tactical/destructionSystem.js",
-  "src/systems/tactical/utilitySystem.js",
   "src/systems/bots/botAI.js",
   "src/systems/combat/combatSystem.js",
   "src/core/physics.js",
@@ -1446,7 +1447,7 @@ const SCRIPTS = [
   "src/maps/sandbox.js",
   "src/maps/courses.js",
   "src/maps/coursePreview.js",
-  "src/maps/tacticalMaps.js",
+  "src/maps/codMaps.js",
   "src/maps/arenas.js",
   "src/maps/daily.js",
   "src/systems/replays/ghost.js",
@@ -1459,7 +1460,8 @@ const SCRIPTS = [
   "src/core/input.js",
   "src/core/gameLoop.js",
   "src/ui/hud.js",
-  "src/ui/demolitionUi.js",
+  "src/ui/tdmHud.js",
+  "src/ui/combatRecordUi.js",
   "src/ui/settingsUi.js",
   "src/ui/armoryUi.js",
   "src/ui/serversUi.js",

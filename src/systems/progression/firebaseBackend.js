@@ -53,6 +53,7 @@ let inventorySummaryChain = Promise.resolve();
 let knownParentInventoryUid = null;
 let loadoutsSaveChain = Promise.resolve();
 let knownLoadoutsUid = null;
+let statsSaveChain = Promise.resolve();
 const authListeners = new Set();
 
 function handleFirestoreError(error, operationType, path) {
@@ -953,8 +954,8 @@ function normalizeLobbyDoc(docSnap) {
     hostUid: d.hostUid,
     hostName: d.hostName || 'Host',
     roomName: d.roomName || 'Velocity Arena',
-    mapId: d.mapId || 'tac_citadel',
-    mode: d.mode || 'demolition_5v5',
+    mapId: d.mapId || 'arena_nuketown',
+    mode: d.mode || 'tdm_5v5',
     maxPlayers: d.maxPlayers || 4,
     playerCount: d.playerCount || 1,
     status: d.status || 'open',
@@ -998,9 +999,8 @@ function subscribePublicLobbies(onUpdate, onError) {
 }
 
 const VALID_ARENA_IDS = new Set([
-  'tac_citadel',
-  'tac_skyway',
-  'tac_alpine',
+  'arena_nuketown',
+  'arena_rust',
   'arena_surf',
   'arena_aim',
   'arena_spire',
@@ -1014,15 +1014,15 @@ async function createLobby(opts) {
   if (!db || !isCloudAuthenticated(currentUser)) {
     throw new Error('Sign in with Email, Google, or Private Guest to host a server.');
   }
-  const mode = opts && opts.mode === 'ffa_4p' ? 'ffa_4p' : 'demolition_5v5';
-  const defaultMap = mode === 'ffa_4p' ? 'arena_surf' : 'tac_citadel';
+  const mode = opts && opts.mode === 'ffa_4p' ? 'ffa_4p' : 'tdm_5v5';
+  const defaultMap = 'arena_nuketown';
   const rawMapId = opts && typeof opts.mapId === 'string' ? opts.mapId : defaultMap;
   const mapId = VALID_ARENA_IDS.has(rawMapId) ? rawMapId : defaultMap;
   const maxPlayers = 4;
   const isPrivate = Boolean(opts && opts.isPrivate);
   const hostName = sanitizeDisplayName(currentUser).slice(0, 32) || 'Host';
   const rawRoom = String((opts && opts.roomName) || '').replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 32);
-  const roomName = rawRoom || `${hostName}'s ${mode === 'ffa_4p' ? 'FFA' : 'Demolition 5v5'}`;
+  const roomName = rawRoom || `${hostName}'s ${mode === 'ffa_4p' ? 'FFA' : 'TDM 5v5'}`;
 
   let joinCode = isPrivate ? generateRoomCode() : '';
   let lobbyId = generateLobbyId(isPrivate, joinCode);
@@ -1088,7 +1088,7 @@ async function updateLobby(lobbyId, patch) {
   if (patch && typeof patch.status === 'string') body.status = patch.status;
   if (patch && typeof patch.mapId === 'string' && VALID_ARENA_IDS.has(patch.mapId)) body.mapId = patch.mapId;
   if (patch && typeof patch.mode === 'string') {
-    body.mode = patch.mode === 'ffa_4p' ? 'ffa_4p' : 'demolition_5v5';
+    body.mode = patch.mode === 'ffa_4p' ? 'ffa_4p' : 'tdm_5v5';
     body.maxPlayers = 4;
   }
   try {
@@ -1353,6 +1353,107 @@ function saveUserLoadouts(loadoutState) {
   return run;
 }
 
+async function loadCloudStats() {
+  await ready;
+  if (!db || !isOnline || !isCloudAuthenticated(currentUser) || !window.CareerStatsSystem) return null;
+  const uid = currentUser.uid;
+  const statsPath = `userStats/${uid}`;
+  const ref = doc(db, 'userStats', uid);
+  try {
+    const snap = await getDoc(ref);
+    isOnline = true;
+    if (!snap.exists()) return null;
+    return window.CareerStatsSystem.sanitizeStats(snap.data());
+  } catch (error) {
+    if (isOfflineError(error)) {
+      isOnline = false;
+      return null;
+    }
+    handleFirestoreError(error, OperationType.GET, statsPath);
+  }
+}
+
+async function writeCloudStatsLocked(stats) {
+  await ready;
+  if (!db || !isOnline || !isCloudAuthenticated(currentUser) || !window.CareerStatsSystem) return false;
+  const uid = currentUser.uid;
+  const statsPath = `userStats/${uid}`;
+  const payload = window.CareerStatsSystem.toCloudStatsPayload(stats, uid);
+  const ref = doc(db, 'userStats', uid);
+
+  let existing = null;
+  try {
+    existing = await getDoc(ref);
+    isOnline = true;
+  } catch (error) {
+    if (isOfflineError(error)) {
+      isOnline = false;
+      return false;
+    }
+    handleFirestoreError(error, OperationType.GET, statsPath);
+  }
+
+  if (existing && existing.exists()) {
+    try {
+      const existingData = existing.data() || {};
+      const safePrestige = Math.max(
+        Number(payload.prestige) || 0,
+        Number(existingData.prestige) || 0
+      );
+      await updateDoc(ref, {
+        xp: payload.xp,
+        level: payload.level,
+        prestige: safePrestige,
+        kills: payload.kills,
+        deaths: payload.deaths,
+        assists: payload.assists,
+        headshots: payload.headshots,
+        wins: payload.wins,
+        losses: payload.losses,
+        matchesPlayed: payload.matchesPlayed,
+        bestStreak: payload.bestStreak,
+        tdmWins: payload.tdmWins,
+        tdmKills: payload.tdmKills,
+        ffaWins: payload.ffaWins,
+        ffaKills: payload.ffaKills,
+        skillRating: payload.skillRating,
+        recentForm: payload.recentForm,
+        updatedAt: serverTimestamp()
+      });
+    } catch (error) {
+      if (isOfflineError(error)) {
+        isOnline = false;
+        return false;
+      }
+      handleFirestoreError(error, OperationType.UPDATE, statsPath);
+    }
+  } else {
+    try {
+      await setDoc(ref, {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp()
+      });
+    } catch (error) {
+      if (isOfflineError(error)) {
+        isOnline = false;
+        return false;
+      }
+      handleFirestoreError(error, OperationType.CREATE, statsPath);
+    }
+  }
+  return true;
+}
+
+function saveCloudStats(stats) {
+  const run = statsSaveChain.then(
+    () => writeCloudStatsLocked(stats),
+    () => writeCloudStatsLocked(stats)
+  );
+  statsSaveChain = run.catch(() => {});
+  return run;
+}
+
 function makeValidationError(message) {
   const err = new Error(message);
   err.isValidationError = true;
@@ -1507,6 +1608,8 @@ window.DailyBackend = {
   saveUserInventorySummary,
   loadUserLoadouts,
   saveUserLoadouts,
+  loadCloudStats,
+  saveCloudStats,
   saveCloudKnife,
   deleteCloudKnife,
   saveCloudGlove,

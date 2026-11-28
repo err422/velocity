@@ -113,8 +113,8 @@ let firingRangeReturnContext=null; // { screen: 'loadouts'|'gunsmith', slotCateg
 // Servers panel state
 let serversReturnTarget='menu';
 let serversFilterMode='all';
-let hostSelectedMap='tac_citadel';
-let hostSelectedMode='demolition_5v5';
+let hostSelectedMap='arena_nuketown';
+let hostSelectedMode='tdm_5v5';
 let hostSelectedVis='public';
 let livePublicLobbies=[];
 let unsubPublicLobbies=null;
@@ -172,15 +172,14 @@ function renderControlsLegend(){
     [moveStr,'Move'],
     [`${f(kb.fire)} / ${f(kb.altFire)}`,'Shoot / ADS / Katana Deflect'],
     [`${f(kb.slotRifle)}-${f(kb.slotDeagle)} / ${f(kb.slotKnife)}`,'Primary · Sec · Melee / Swap'],
-    ['B','Demolition Equipment Shop'],
-    ['5 / 6 / 7','Throwables · C4/Recon · Gadgets'],
-    ['E / G','Plant · Defuse · Grapple / Drop Bomb'],
-    ['Z / MMB','Tactical Radio / 3D Ping'],
+    ['L','Switch Loadout Mid-Match'],
+    ['5 / G','Activate Scorestreak (RPG · Minigun · Nuke)'],
+    ['E / Q','Grapple Hook / Kinetic Speed Burst'],
     [f(kb.reload),'Reload'],
-    [f(kb.jump),'Jump / wall jump'],
+    [f(kb.jump),'Jump / Wallrun / Walljump'],
     [f(kb.slide),'Slide / Crouch'],
     [f(kb.inspect),'Inspect weapon / knife'],
-    ['V (Dead)','Toggle Free-Roam Ghost Cam']
+    ['TAB','Live Scoreboard & Rank Badges']
   ];
   menuControlsEl.textContent='';
   for(const [k,desc] of rows){
@@ -261,9 +260,9 @@ function updateCombatHud(){
     hudReloadBar.style.display='none';
   }
 
-  // Scorestreak Meter (visible in FFA Arena & Sandbox; disabled in Demolition 5v5)
+  // Scorestreak Meter (active in TDM 5v5, FFA 4P, and Sandbox!)
   if(hudScorestreakEl&&cs.scorestreak){
-    const showStreak=Boolean((ns.isArena&&ns.mode!=='demolition_5v5')||(level&&level.id==='sandbox'));
+    const showStreak=Boolean(ns.isArena||(level&&level.id==='sandbox'));
     hudScorestreakEl.style.display=showStreak?'block':'none';
     if(showStreak){
       const ss=cs.scorestreak;
@@ -382,7 +381,7 @@ function updateCombatHud(){
   // Arena HP + Top Bar + Scoreboard
   if(ns.isArena){
     arenaHpWrapEl.style.display='block';
-    arenaTopBarEl.style.display=ns.mode==='demolition_5v5'?'none':'flex';
+    arenaTopBarEl.style.display=ns.mode==='tdm_5v5'?'none':'flex';
     if(ns.localHp!==lastHudHp){
       lastHudHp=ns.localHp;
       hpValEl.textContent=String(ns.localHp);
@@ -429,7 +428,7 @@ function renderArenaHudStatic(){
   }
   const pauseBotDiffBox=$('pauseBotDiffBox');
   if(pauseBotDiffBox){
-    const showBotDiff=Boolean(ns.mode!=='demolition_5v5'&&((level&&level.id==='sandbox')||ns.role==='warmup'||ns.role==='host'));
+    const showBotDiff=Boolean(level&&level.id==='sandbox');
     pauseBotDiffBox.style.display=showBotDiff?'':'none';
   }
   if(pauseReturnStudioBtn){
@@ -451,9 +450,11 @@ function renderArenaHudStatic(){
   const arenaLabel=(typeof ArenaCatalog!=='undefined'&&ns.mapId&&ArenaCatalog.isValidArenaId(ns.mapId))
     ?ArenaCatalog.getArenaName(ns.mapId).toUpperCase()
     :'ARENA';
-  if(ns.mode==='demolition_5v5'){
-    arenaScoreLineEl.textContent=`${arenaLabel} · DEMOLITION 5V5`;
-    arenaSubLineEl.textContent='FIRST TO 5 · HALFTIME SWAP AFTER R3 · [B] SHOP';
+  if(ns.mode==='tdm_5v5'){
+    const a=(ns.teamScores&&ns.teamScores.alpha)||0;
+    const b=(ns.teamScores&&ns.teamScores.bravo)||0;
+    arenaScoreLineEl.textContent=`${arenaLabel} · TDM 5V5 · ALPHA ${a} – ${b} BRAVO`;
+    arenaSubLineEl.textContent='FIRST TO 30 · [L] SWITCH LOADOUT · [TAB] SCOREBOARD';
   }else if(ns.role==='warmup'){
     const cs=CombatSystem.getState();
     arenaScoreLineEl.textContent=isSandboxSpar
@@ -461,17 +462,13 @@ function renderArenaHudStatic(){
       :`${arenaLabel} WARMUP · ${aiLabel} · ${cs.warmupKills} KILLS`;
     arenaSubLineEl.textContent=isSandboxSpar
       ?'LIVE AI COMBAT · ESC FOR DIFFICULTY & BOTS · KILLS GRANT GUN XP'
-      :'BOT KILLS GRANT GUN XP · ESC TO ADJUST DIFFICULTY · 1-3 WEAPONS';
-  }else if(ns.phase==='warmup'){
-    const codeTag=ns.lobby&&ns.lobby.isPrivate?` · PRIVATE CODE: ${ns.lobby.joinCode}`:' · LISTED ON PUBLIC BOARD';
-    arenaScoreLineEl.textContent=`${arenaLabel} · WAITING (${ns.players.length}/${ns.lobby?ns.lobby.maxPlayers:4})${codeTag}`;
-    arenaSubLineEl.textContent=`FIGHT ${aiLabel} BOTS WHILE WAITING · KILLS GRANT GUN XP`;
+      :'BOT KILLS GRANT GUN XP · 1-3 WEAPONS · [L] LOADOUT';
   }else{
     const lead=ns.players[0];
     arenaScoreLineEl.textContent=lead
       ?`FFA LEADER: ${lead.name} (${lead.kills}/${CombatSystem.FFA_WIN_KILLS}) · ${ns.players.length} PLAYERS`
       :`${arenaLabel} · FREE-FOR-ALL · FIRST TO ${CombatSystem.FFA_WIN_KILLS}`;
-    arenaSubLineEl.textContent=ns.phase==='match_over'?`${arenaLabel} · MATCH COMPLETE · VOTE NEXT ARENA`:`${arenaLabel} · HOLD TAB FOR SCOREBOARD · 2.5S RESPAWN`;
+    arenaSubLineEl.textContent=ns.phase==='match_over'?`${arenaLabel} · MATCH COMPLETE · VOTE NEXT ARENA`:`${arenaLabel} · [L] LOADOUT · HOLD TAB FOR SCOREBOARD`;
   }
 }
 
@@ -500,25 +497,46 @@ function getArenaThumbCached(meta){
   return url;
 }
 
+function buildScoreboardNameCell(pl){
+  const cell=document.createElement('span');
+  cell.className='sb-player-cell';
+  const CS=window.CareerStatsSystem;
+  const lvl=Number(pl.level)||1;
+  const prest=Number(pl.prestige)||0;
+  if(CS&&typeof CS.buildRankEmblemSvg==='function'){
+    const badge=document.createElement('span');
+    badge.className='sb-rank-icon';
+    badge.innerHTML=CS.buildRankEmblemSvg(lvl,prest,20);
+    cell.appendChild(badge);
+  }
+  const rankTag=document.createElement('span');
+  rankTag.className='sb-rank-tag'+(prest>0?' prestige':'');
+  rankTag.textContent=(CS&&typeof CS.formatRankLabel==='function')?CS.formatRankLabel(lvl,prest):`LV ${lvl}`;
+  cell.appendChild(rankTag);
+  const nameSpan=document.createElement('span');
+  nameSpan.className='sb-player-name';
+  nameSpan.textContent=pl.name+(pl.isBot?'':' ★');
+  cell.appendChild(nameSpan);
+  return cell;
+}
+
 function renderArenaScoreboard(ns){
   if(!sbTableEl)return;
   const arenaName=(typeof ArenaCatalog!=='undefined'&&ns.mapId&&ArenaCatalog.isValidArenaId(ns.mapId))
     ?ArenaCatalog.getArenaName(ns.mapId).toUpperCase()
     :'ARENA';
-  const isDemo=ns.mode==='demolition_5v5';
-  if(isDemo&&ns.demoMatch){
-    const dm=ns.demoMatch;
-    const atkSquad=(dm.sideSquads&&dm.sideSquads.atk)||'alpha';
-    const defSquad=(dm.sideSquads&&dm.sideSquads.def)||'bravo';
-    const atkScore=(dm.scores&&dm.scores[atkSquad])||0;
-    const defScore=(dm.scores&&dm.scores[defSquad])||0;
-    const winnerSide=dm.winnerSquad?(dm.winnerSquad===atkSquad?'atk':'def'):null;
-    const localWon=ns.phase==='match_over'&&winnerSide===ns.localTeam;
+  const isTdm=ns.mode==='tdm_5v5';
+  const srTag=ns.lobbyTargetSr?` · SBMM ${Math.round(ns.lobbyTargetSr)} SR`:'';
+  if(isTdm){
+    const alphaScore=(ns.teamScores&&ns.teamScores.alpha)||0;
+    const bravoScore=(ns.teamScores&&ns.teamScores.bravo)||0;
+    const winTeam=ns.matchWinnerTeam||(alphaScore>=bravoScore?'alpha':'bravo');
+    const localWon=ns.phase==='match_over'&&winTeam===ns.localTeam;
     sbTitleEl.textContent=ns.phase==='match_over'
-      ?(localWon?'VICTORY — DEMOLITION COMPLETE':`${winnerSide==='atk'?'ATTACKERS':'DEFENDERS'} WIN (${atkScore}–${defScore})`)
-      :(ns.lobby?ns.lobby.roomName.toUpperCase():`${arenaName} · DEMOLITION 5V5`);
-    sbSubEl.textContent=`${arenaName} · DEMOLITION 5V5 · ATK ${atkScore} – ${defScore} DEF · ROUND ${dm.round}`;
-    const tableSig='demo|'+atkScore+'|'+defScore+'|'+ns.players.map(pl=>`${pl.uid}:${pl.team}:${pl.alive?1:0}:${pl.kills}:${pl.deaths}:${pl.credits||0}:${pl.armor||0}:${pl.defuseKit?1:0}`).join('|');
+      ?(localWon?'VICTORY — TDM COMPLETE':`DEFEAT — ${winTeam==='alpha'?'ALPHA':'BRAVO'} WINS (${alphaScore}–${bravoScore})`)
+      :(ns.lobby?ns.lobby.roomName.toUpperCase():`${arenaName} · TEAM DEATHMATCH 5V5`);
+    sbSubEl.textContent=`${arenaName} · TDM 5V5 · ALPHA ${alphaScore} – ${bravoScore} BRAVO · FIRST TO ${ns.winTarget||30}${srTag}`;
+    const tableSig='tdm|'+alphaScore+'|'+bravoScore+'|'+ns.players.map(pl=>`${pl.uid}:${pl.team}:${pl.level||1}:${pl.prestige||0}:${pl.kills}:${pl.deaths}`).join('|');
     if(tableSig!==lastScoreboardTableSig){
       lastScoreboardTableSig=tableSig;
       sbTableEl.textContent='';
@@ -528,40 +546,34 @@ function renderArenaScoreboard(ns){
         grpHdr.innerHTML=`<span>${label}</span><strong>${scoreNum}</strong>`;
         sbTableEl.appendChild(grpHdr);
         const hdr=document.createElement('div');
-        hdr.className='sb-row sb-row-demo hdr';
-        hdr.innerHTML='<span>OPERATOR</span><span>STATUS</span><span>K / D</span><span>CASH</span><span>GEAR</span>';
+        hdr.className='sb-row sb-row-tdm hdr';
+        hdr.innerHTML='<span>OPERATOR</span><span>KILLS</span><span>DEATHS</span><span>K/D</span>';
         sbTableEl.appendChild(hdr);
         const list=ns.players.filter(p=>p.team===teamKey).sort((a,b)=>(b.kills-a.kills)||(a.deaths-b.deaths));
         for(const pl of list){
           const row=document.createElement('div');
-          row.className='sb-row sb-row-demo'+(pl.uid===ns.localUid?' me':'')+(pl.alive===false?' dead':'');
-          const c1=document.createElement('span');
-          c1.textContent=pl.name+(pl.isBot?'':' ★');
+          row.className='sb-row sb-row-tdm'+(pl.uid===ns.localUid?' me':'');
+          const c1=buildScoreboardNameCell(pl);
           const c2=document.createElement('span');
-          c2.textContent=pl.alive===false?'OUT':'ALIVE';
+          c2.textContent=String(pl.kills||0);
           const c3=document.createElement('span');
-          c3.textContent=`${pl.kills} / ${pl.deaths}`;
+          c3.textContent=String(pl.deaths||0);
+          const kdVal=(pl.deaths||0)>0?((pl.kills||0)/(pl.deaths||1)):(pl.kills||0);
           const c4=document.createElement('span');
-          c4.textContent=`$${pl.credits||0}`;
-          const gear=[];
-          if(pl.armor>0)gear.push(pl.helmet?`A${pl.armor}+H`:`A${pl.armor}`);
-          if(pl.defuseKit)gear.push('KIT');
-          if(dm.bomb&&dm.bomb.state==='carried'&&dm.bomb.carrierUid===pl.uid)gear.push('BOMB');
-          const c5=document.createElement('span');
-          c5.textContent=gear.length?gear.join(' '):'—';
-          row.append(c1,c2,c3,c4,c5);
+          c4.textContent=kdVal.toFixed(2);
+          row.append(c1,c2,c3,c4);
           sbTableEl.appendChild(row);
         }
       };
-      renderTeamBlock('atk','ATTACKERS (ATK)',atkScore);
-      renderTeamBlock('def','DEFENDERS (DEF)',defScore);
+      renderTeamBlock('alpha','ALPHA SQUAD',alphaScore);
+      renderTeamBlock('bravo','BRAVO SQUAD',bravoScore);
     }
   }else{
     sbTitleEl.textContent=ns.phase==='match_over'
-      ?(ns.matchWinnerUid===ns.localUid?'VICTORY — MATCH COMPLETE':`${ns.matchWinnerName.toUpperCase()} WINS`)
+      ?(ns.matchWinnerUid===ns.localUid?'VICTORY — MATCH COMPLETE':`${String(ns.matchWinnerName||'WINNER').toUpperCase()} WINS`)
       :(ns.lobby?ns.lobby.roomName.toUpperCase():`${arenaName} SCOREBOARD`);
-    sbSubEl.textContent=`${arenaName} · FREE-FOR-ALL · FIRST TO ${CombatSystem.FFA_WIN_KILLS}`;
-    const tableSig=ns.players.map(pl=>`${pl.uid}:${pl.name}:${pl.score}:${pl.kills}:${pl.deaths}`).join('|');
+    sbSubEl.textContent=`${arenaName} · FREE-FOR-ALL 4P · FIRST TO ${CombatSystem.FFA_WIN_KILLS}${srTag}`;
+    const tableSig='ffa|'+ns.players.map(pl=>`${pl.uid}:${pl.name}:${pl.level||1}:${pl.prestige||0}:${pl.score}:${pl.kills}:${pl.deaths}`).join('|');
     if(tableSig!==lastScoreboardTableSig){
       lastScoreboardTableSig=tableSig;
       sbTableEl.textContent='';
@@ -572,7 +584,7 @@ function renderArenaScoreboard(ns){
       for(const pl of ns.players){
         const row=document.createElement('div');
         row.className='sb-row'+(pl.uid===ns.localUid?' me':'');
-        const c1=document.createElement('span');c1.textContent=pl.name;
+        const c1=buildScoreboardNameCell(pl);
         const c2=document.createElement('span');c2.textContent=String(pl.score);
         const c3=document.createElement('span');c3.textContent=String(pl.kills);
         const c4=document.createElement('span');c4.textContent=String(pl.deaths);

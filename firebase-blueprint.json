@@ -633,8 +633,8 @@
         "hostUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 1, "maxLength": 128 },
         "hostName": { "type": "string", "minLength": 1, "maxLength": 32 },
         "roomName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "mapId": { "type": "string", "enum": ["tac_citadel", "tac_skyway", "tac_alpine", "arena_surf", "arena_aim", "arena_spire", "arena_cargo", "arena_skyline", "arena_canyon"] },
-        "mode": { "type": "string", "enum": ["demolition_5v5", "ffa_4p"] },
+        "mapId": { "type": "string", "enum": ["arena_nuketown", "arena_rust", "arena_surf", "arena_aim", "arena_spire", "arena_cargo", "arena_skyline", "arena_canyon"] },
+        "mode": { "type": "string", "enum": ["tdm_5v5", "ffa_4p"] },
         "maxPlayers": { "type": "integer" },
         "playerCount": { "type": "integer" },
         "status": { "type": "string", "enum": ["open", "in_progress", "closed"] },
@@ -712,6 +712,55 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "UserStats": {
+      "title": "UserStats",
+      "description": "Private owner-only CoD-style Career Level (Lv 1-55 + Prestige I-X), lifetime combat record counters, TDM/FFA splits, and SBMM Skill Rating.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 1, "maxLength": 128 },
+        "xp": { "type": "integer" },
+        "level": { "type": "integer" },
+        "prestige": { "type": "integer" },
+        "kills": { "type": "integer" },
+        "deaths": { "type": "integer" },
+        "assists": { "type": "integer" },
+        "headshots": { "type": "integer" },
+        "wins": { "type": "integer" },
+        "losses": { "type": "integer" },
+        "matchesPlayed": { "type": "integer" },
+        "bestStreak": { "type": "integer" },
+        "tdmWins": { "type": "integer" },
+        "tdmKills": { "type": "integer" },
+        "ffaWins": { "type": "integer" },
+        "ffaKills": { "type": "integer" },
+        "skillRating": { "type": "integer" },
+        "recentForm": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "uid",
+        "xp",
+        "level",
+        "prestige",
+        "kills",
+        "deaths",
+        "assists",
+        "headshots",
+        "wins",
+        "losses",
+        "matchesPlayed",
+        "bestStreak",
+        "tdmWins",
+        "tdmKills",
+        "ffaWins",
+        "ffaKills",
+        "skillRating",
+        "recentForm",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -747,9 +796,13 @@
       "schema": { "$ref": "#/entities/UserLoadouts" },
       "description": "Private owner-only 5 custom loadouts, Gunsmith attachment builds, and per-weapon XP."
     },
+    "/userStats/{uid}": {
+      "schema": { "$ref": "#/entities/UserStats" },
+      "description": "Private owner-only Career Levels (Lv 1-55 + Prestige I-X), Combat Record stats, and SBMM Skill Rating."
+    },
     "/lobbies/{lobbyId}": {
       "schema": { "$ref": "#/entities/Lobby" },
-      "description": "Serverless WebRTC arena lobby directory for 1v1 Duel and 4P FFA."
+      "description": "Serverless WebRTC arena lobby directory for Team Deathmatch 5v5 and 4P FFA."
     },
     "/lobbies/{lobbyId}/peers/{peerUid}": {
       "schema": { "$ref": "#/entities/LobbyPeer" },

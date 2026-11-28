@@ -970,9 +970,6 @@
 
   // ---------- Vision, Navigation & Grapple Ray Helpers ----------
   function hasLineOfSight(origin, targetPt, solidMeshes) {
-    if (root.UtilitySystem && typeof root.UtilitySystem.isRayBlockedBySmoke === 'function') {
-      if (root.UtilitySystem.isRayBlockedBySmoke(origin, targetPt)) return false;
-    }
     if (!_raySight || !solidMeshes || solidMeshes.length === 0) return true;
     _vDir.subVectors(targetPt, origin);
     const d = _vDir.length();
@@ -1527,10 +1524,6 @@
           : (pelletHead ? build.damageHead : build.damageBody);
         totalDamage += dmg;
       } else {
-        if (worldHitObj && worldHitObj.userData && worldHitObj.userData.destructiblePanelId &&
-            root.DestructionSystem && typeof root.DestructionSystem.damagePanel === 'function') {
-          root.DestructionSystem.damagePanel(worldHitObj.userData.destructiblePanelId, build.damageBody || 32, build.weaponId);
-        }
         if (callbacks && typeof callbacks.spawnBurst === 'function' && worldDist < maxRange && p < 2) {
           callbacks.spawnBurst(_vEndPt, 0xffe2a0, 3, 4.0);
         }
@@ -1559,19 +1552,45 @@
     return true;
   }
 
+  // Map an SBMM bot profile ({ sr, reaction, spreadMult, burstScale, moveSkill, hsChance, aimLerp, aggro })
+  // into the full BotAI skill parameter block so SBMM bots scale smoothly across every skill bracket.
+  function resolveBotSkillOverride(raw) {
+    if (!raw || typeof raw !== 'object') return getActiveSkill();
+    if (typeof raw.reactionSec === 'number' && typeof raw.aimTurnRate === 'number') return raw;
+    const sr = Number.isFinite(raw.sr) ? raw.sr : 1000;
+    const t = clamp((sr - 450) / (2300 - 450), 0, 1);
+    const spreadMult = Number.isFinite(raw.spreadMult) ? raw.spreadMult : (1.55 - t * 0.90);
+    return {
+      mode: 'sbmm',
+      sr,
+      scalar: Number((0.55 + t * 0.80).toFixed(3)),
+      tier: String(raw.bracket || 'contender').toUpperCase(),
+      reactionSec: Number.isFinite(raw.reaction) ? clamp(raw.reaction, 0.14, 0.65) : Number((0.52 - t * 0.32).toFixed(3)),
+      aimTurnRate: Number.isFinite(raw.aimLerp) ? clamp(raw.aimLerp * 0.56, 1.8, 7.2) : Number((2.2 + t * 4.5).toFixed(3)),
+      hsChance: Number.isFinite(raw.hsChance) ? clamp(raw.hsChance, 0.04, 0.28) : Number((0.06 + t * 0.16).toFixed(3)),
+      stationarySpread: Number(clamp(0.0085 * spreadMult, 0.0045, 0.022).toFixed(4)),
+      movingSlipPerSpeed: Number(clamp(0.0052 * spreadMult, 0.0028, 0.012).toFixed(4)),
+      aimSwayAmp: Number(clamp(0.018 * spreadMult, 0.009, 0.036).toFixed(4)),
+      leadFactor: Number(clamp(0.18 + t * 0.50, 0.10, 0.68).toFixed(3)),
+      abilityRate: Number.isFinite(raw.moveSkill) ? clamp(raw.moveSkill, 0.40, 1.0) : Number((0.50 + t * 0.48).toFixed(3)),
+      burstTempoMult: Number.isFinite(raw.burstScale) ? clamp(1.65 - raw.burstScale * 0.42, 0.95, 1.85) : Number((1.55 - t * 0.48).toFixed(3)),
+      chronoAggression: Number.isFinite(raw.aggro) ? clamp(raw.aggro, 0.35, 0.98) : Number((0.48 + t * 0.45).toFixed(3))
+    };
+  }
+
   // ---------- Main Per-Frame Bot Step ----------
   function stepBot(bot, dt, ctx) {
     if (!bot || !bot.alive) return;
     const clampedDt = clamp(Number(dt) || 0, 0, 0.05);
     if (clampedDt <= 0) return;
 
-    const skill = (ctx && ctx.skillOverride) ? ctx.skillOverride : getActiveSkill();
+    const skill = (ctx && ctx.skillOverride) ? resolveBotSkillOverride(ctx.skillOverride) : getActiveSkill();
     const solidMeshes = (ctx && ctx.solidMeshes) || [];
     const target = ctx && ctx.target;
     const targetPos = target && target.position;
     const targetAlive = Boolean(target && target.alive && targetPos);
     const abilitiesAllowed = !ctx || ctx.abilitiesAllowed !== false;
-    const isBlinded = Boolean(ctx && ctx.blinded);
+    const isBlinded = false;
     const holdMovement = Boolean(ctx && ctx.holdMovement);
     const tacticalGoalPos = (ctx && ctx.tacticalGoalPos) || null;
     const callbacks = (ctx && ctx.callbacks) || {};

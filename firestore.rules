@@ -787,13 +787,13 @@ service cloud.firestore {
         && data.mapId is string
         && data.mapId.size() >= 6
         && data.mapId.size() <= 20
-        && data.mapId in ['tac_citadel', 'tac_skyway', 'tac_alpine', 'arena_surf', 'arena_aim', 'arena_spire', 'arena_cargo', 'arena_skyline', 'arena_canyon']
+        && data.mapId in ['arena_nuketown', 'arena_rust', 'arena_surf', 'arena_aim', 'arena_spire', 'arena_cargo', 'arena_skyline', 'arena_canyon']
         && data.mode is string
         && data.mode.size() >= 6
         && data.mode.size() <= 16
-        && data.mode in ['demolition_5v5', 'ffa_4p']
+        && data.mode in ['tdm_5v5', 'ffa_4p']
         && data.maxPlayers is int
-        && ((data.mode == 'demolition_5v5' && data.maxPlayers == 4) || (data.mode == 'ffa_4p' && data.maxPlayers == 4))
+        && ((data.mode == 'tdm_5v5' && data.maxPlayers == 4) || (data.mode == 'ffa_4p' && data.maxPlayers == 4))
         && data.playerCount is int
         && data.playerCount >= 1
         && data.playerCount <= data.maxPlayers
@@ -1027,6 +1027,71 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidUserStatsShape(data, uid) {
+      let keys = [
+        'uid',
+        'xp',
+        'level',
+        'prestige',
+        'kills',
+        'deaths',
+        'assists',
+        'headshots',
+        'wins',
+        'losses',
+        'matchesPlayed',
+        'bestStreak',
+        'tdmWins',
+        'tdmKills',
+        'ffaWins',
+        'ffaKills',
+        'skillRating',
+        'recentForm',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(keys)
+        && data.keys().hasOnly(keys)
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.xp is int && data.xp >= 0 && data.xp <= 5000000
+        && data.level is int && data.level >= 1 && data.level <= 55
+        && data.prestige is int && data.prestige >= 0 && data.prestige <= 10
+        && data.kills is int && data.kills >= 0 && data.kills <= 9999999
+        && data.deaths is int && data.deaths >= 0 && data.deaths <= 9999999
+        && data.assists is int && data.assists >= 0 && data.assists <= 9999999
+        && data.headshots is int && data.headshots >= 0 && data.headshots <= 9999999
+        && data.wins is int && data.wins >= 0 && data.wins <= 9999999
+        && data.losses is int && data.losses >= 0 && data.losses <= 9999999
+        && data.matchesPlayed is int && data.matchesPlayed >= 0 && data.matchesPlayed <= 9999999
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 9999
+        && data.tdmWins is int && data.tdmWins >= 0 && data.tdmWins <= 9999999
+        && data.tdmKills is int && data.tdmKills >= 0 && data.tdmKills <= 9999999
+        && data.ffaWins is int && data.ffaWins >= 0 && data.ffaWins <= 9999999
+        && data.ffaKills is int && data.ffaKills >= 0 && data.ffaKills <= 9999999
+        && data.skillRating is int && data.skillRating >= 400 && data.skillRating <= 2400
+        && data.recentForm is list
+        && data.recentForm.size() >= 0
+        && data.recentForm.size() <= 10
+        && (data.recentForm.size() == 0 || (data.recentForm[0] is int && data.recentForm[0] >= 400 && data.recentForm[0] <= 2400))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserStatsCreate(data, uid) {
+      return isValidUserStatsShape(data, uid)
+        && data.createdAt == request.time
+        && data.updatedAt == request.time;
+    }
+
+    function isValidUserStatsUpdate(data, uid) {
+      return isValidUserStatsShape(data, uid)
+        && data.updatedAt == request.time;
+    }
+
     // ---------- Collection Rules: Private User Settings ----------
     match /userSettings/{uid} {
       allow get: if isSignedIn()
@@ -1219,6 +1284,52 @@ service cloud.firestore {
           'camoProgress',
           'equippedWeaponCamos',
           'createdAt',
+          'updatedAt'
+        ]);
+
+      allow delete: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && existing().uid == request.auth.uid;
+    }
+
+    // ---------- Collection Rules: Private User Career Stats & Prestige ----------
+    match /userStats/{uid} {
+      allow get: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid;
+      allow list: if false;
+
+      allow create: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserStatsCreate(incoming(), uid);
+
+      allow update: if isSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserStatsUpdate(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().prestige >= existing().prestige
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'xp',
+          'level',
+          'prestige',
+          'kills',
+          'deaths',
+          'assists',
+          'headshots',
+          'wins',
+          'losses',
+          'matchesPlayed',
+          'bestStreak',
+          'tdmWins',
+          'tdmKills',
+          'ffaWins',
+          'ffaKills',
+          'skillRating',
+          'recentForm',
           'updatedAt'
         ]);
 

@@ -1,4 +1,6 @@
 // Serverless WebRTC + Firestore Signaling & Arena Match Coordinator (Host-Authoritative Star Topology)
+// Supports CoD-style Team Deathmatch 5v5 (tdm_5v5) and 4-Player Free-For-All (ffa_4p)
+// with dynamic SBMM bot auto-fill, CoD spawn-flip logic, UAV minimap radar, and Career XP tracking.
 (function (root) {
   'use strict';
 
@@ -10,18 +12,35 @@
 
   const POSE_SEND_INTERVAL = 1 / 30;
   const HEARTBEAT_INTERVAL_MS = 10000;
-  const DUEL_WIN_ROUNDS = 5;
+  const TDM_WIN_KILLS = 30;
+  const TDM_TEAM_SIZE = 5;
+  const TDM_TARGET_PLAYERS = TDM_TEAM_SIZE * 2;
+  const TDM_MAX_HUMANS = 4;
+  const TDM_RESPAWN_SEC = 2.4;
   const FFA_WIN_KILLS = 15;
-  const FFA_RESPAWN_SEC = 2.5;
+  const FFA_TARGET_PLAYERS = 4;
+  const FFA_MAX_HUMANS = 4;
+  const FFA_RESPAWN_SEC = 2.4;
   const WARMUP_RESPAWN_SEC = 2.4;
-  const LOBBY_BOT_FILL_DELAY_MS = 5000;
-  const DUEL_FREEZE_SEC = 2.2;
-  const DUEL_POST_ROUND_SEC = 2.4;
+  const HP_REGEN_DELAY_MS = 4200;
+  const HP_REGEN_RATE = 26;
+  const UAV_SWEEP_INTERVAL_SEC = 6.0;
+  const UAV_SWEEP_DURATION_SEC = 1.6;
+  const RADAR_PING_TTL_MS = 3200;
   const MAP_VOTE_DURATION_SEC = 12;
   const VOID_ASSIST_WINDOW_MS = 5000;
   const CHAT_MAX_LENGTH = 160;
   const CHAT_RATE_LIMIT_MS = 650;
-  const FALLBACK_ARENA_IDS = ['arena_surf', 'arena_aim', 'arena_spire', 'arena_cargo', 'arena_skyline', 'arena_canyon'];
+  const FALLBACK_ARENA_IDS = [
+    'arena_nuketown',
+    'arena_rust',
+    'arena_surf',
+    'arena_aim',
+    'arena_spire',
+    'arena_cargo',
+    'arena_skyline',
+    'arena_canyon'
+  ];
 
   function getValidArenaIds() {
     if (root.ArenaCatalog && Array.isArray(root.ArenaCatalog.ARENA_IDS) && root.ArenaCatalog.ARENA_IDS.length) {
@@ -33,7 +52,11 @@
   function normalizeArenaMapId(mapId, allowSandbox) {
     if (allowSandbox && mapId === 'sandbox') return 'sandbox';
     const ids = getValidArenaIds();
-    return ids.includes(mapId) ? mapId : 'arena_surf';
+    return ids.includes(mapId) ? mapId : 'arena_nuketown';
+  }
+
+  function normalizeMode(mode) {
+    return mode === 'ffa_4p' ? 'ffa_4p' : 'tdm_5v5';
   }
 
   function computeVoteTally(options, votes, currentMapId) {
@@ -49,8 +72,6 @@
         totalVotes += 1;
       }
     }
-    // Deterministic tie-breaker: highest votes wins; ties prefer the first option
-    // (fresh arenas are placed before the current-map rematch option)
     let winnerMapId = opts[0] || normalizeArenaMapId(currentMapId, false);
     let bestCount = -1;
     for (const id of opts) {
@@ -62,19 +83,228 @@
     return { counts, totalVotes, winnerMapId };
   }
 
-  function normalizeMode(mode) {
-    return mode === 'ffa_4p' ? 'ffa_4p' : 'demolition_5v5';
+  // ---------- Pure Testable Helpers (SBMM Auto-Fill & CoD Spawn-Flip) ----------
+  function getCareerModule() {
+    if (root.CareerStatsSystem) return root.CareerStatsSystem;
+    if (typeof require === 'function') {
+      try { return require('../progression/careerStats.js'); } catch (_) { return null; }
+    }
+    return null;
   }
 
+  function planLobbyAutoFill(mode, currentPlayers, lobbyTargetSr, options) {
+    const cleanMode = normalizeMode(mode);
+    const list = Array.isArray(currentPlayers) ? currentPlayers.filter(Boolean) : [];
+    const opts = options || {};
+    const CS = getCareerModule();
+    const weapons = ['rifle', 'smg', 'awp', 'shotgun', 'scar', 'mp7', 'dmr'];
+
+    const humans = list.filter((p) => !p.isBot);
+    const bots = list.filter((p) => p.isBot);
+    const humanSrs = humans.map((h) => Number(h.skillRating) || 1000);
+    const targetSr = Number.isFinite(Number(lobbyTargetSr))
+      ? Number(lobbyTargetSr)
+      : (CS && typeof CS.computeLobbyTargetSr === 'function' ? CS.computeLobbyTargetSr(humanSrs) : 1000);
+
+    const usedNames = list.map((p) => String(p.name || ''));
+    const genName = typeof opts.nameGenerator === 'function'
+      ? opts.nameGenerator
+      : (used) => {
+          if (root.BotAISystem && typeof root.BotAISystem.generatePlayerName === 'function') {
+            return root.BotAISystem.generatePlayerName(used);
+          }
+          return 'bot_' + (used.length + 1);
+        };
+    const idPrefix = opts.idPrefix || 'ai_sbmm';
+    let idCounter = Number(opts.idStart) || 1;
+
+    const makeBotSpec = (team, slotIdx, totalToBuild) => {
+      const botName = genName(usedNames);
+      usedNames.push(botName);
+      const sbmm = CS && typeof CS.buildSbmmBotProfile === 'function'
+        ? CS.buildSbmmBotProfile(targetSr, slotIdx, Math.max(1, totalToBuild))
+        : {
+            skillRating: Math.round(targetSr),
+            tier: 'solid',
+            tierLabel: 'PEER',
+            level: 12,
+            prestige: 0,
+            reactionSec: 0.42,
+            aimTurnRate: 4.5,
+            hsChance: 0.14,
+            stationarySpread: 0.036,
+            movingSlipPerSpeed: 0.012,
+            aimSwayAmp: 0.016,
+            leadFactor: 0.50,
+            abilityRate: 0.42,
+            burstTempoMult: 1.0,
+            chronoAggression: 0.35
+          };
+      const botType = (slotIdx + idCounter) % 4;
+      const uid = `${idPrefix}_${Date.now()}_${idCounter++}_${Math.floor(Math.random() * 999)}`;
+      return {
+        uid,
+        name: botName,
+        isBot: true,
+        botType,
+        team: cleanMode === 'tdm_5v5' ? team : '',
+        slot: weapons[(slotIdx + botType) % weapons.length],
+        skillTier: sbmm.tier || 'solid',
+        skillRating: sbmm.skillRating,
+        level: sbmm.level,
+        prestige: sbmm.prestige,
+        skillProfile: sbmm
+      };
+    };
+
+    const removeBotUids = [];
+    const addBots = [];
+
+    if (cleanMode === 'ffa_4p') {
+      const targetTotal = FFA_TARGET_PLAYERS;
+      const desiredBots = Math.max(0, targetTotal - humans.length);
+      if (bots.length > desiredBots) {
+        const excess = bots.length - desiredBots;
+        for (let i = bots.length - 1; i >= bots.length - excess; i--) {
+          removeBotUids.push(bots[i].uid);
+        }
+      } else if (bots.length < desiredBots) {
+        const toAdd = desiredBots - bots.length;
+        for (let i = 0; i < toAdd; i++) {
+          addBots.push(makeBotSpec('', bots.length + i, desiredBots));
+        }
+      }
+      return {
+        mode: cleanMode,
+        targetTotal,
+        lobbyTargetSr: targetSr,
+        removeBotUids,
+        addBots,
+        teamCounts: { alpha: 0, bravo: 0 }
+      };
+    }
+
+    // TDM 5v5: maintain exactly 5 Alpha + 5 Bravo
+    const alphaHumans = humans.filter((h) => h.team === 'alpha');
+    const bravoHumans = humans.filter((h) => h.team === 'bravo');
+    const alphaBots = bots.filter((b) => b.team === 'alpha');
+    const bravoBots = bots.filter((b) => b.team === 'bravo');
+    const strayBots = bots.filter((b) => b.team !== 'alpha' && b.team !== 'bravo');
+    for (const sb of strayBots) removeBotUids.push(sb.uid);
+
+    const desiredAlphaBots = Math.max(0, TDM_TEAM_SIZE - alphaHumans.length);
+    const desiredBravoBots = Math.max(0, TDM_TEAM_SIZE - bravoHumans.length);
+    const totalDesiredBots = desiredAlphaBots + desiredBravoBots;
+
+    if (alphaBots.length > desiredAlphaBots) {
+      const ex = alphaBots.length - desiredAlphaBots;
+      for (let i = alphaBots.length - 1; i >= alphaBots.length - ex; i--) {
+        removeBotUids.push(alphaBots[i].uid);
+      }
+    }
+    if (bravoBots.length > desiredBravoBots) {
+      const ex = bravoBots.length - desiredBravoBots;
+      for (let i = bravoBots.length - 1; i >= bravoBots.length - ex; i--) {
+        removeBotUids.push(bravoBots[i].uid);
+      }
+    }
+
+    let buildIdx = Math.min(alphaBots.length, desiredAlphaBots) + Math.min(bravoBots.length, desiredBravoBots);
+    for (let i = alphaBots.length; i < desiredAlphaBots; i++) {
+      addBots.push(makeBotSpec('alpha', buildIdx++, totalDesiredBots));
+    }
+    for (let i = bravoBots.length; i < desiredBravoBots; i++) {
+      addBots.push(makeBotSpec('bravo', buildIdx++, totalDesiredBots));
+    }
+
+    return {
+      mode: cleanMode,
+      targetTotal: TDM_TARGET_PLAYERS,
+      lobbyTargetSr: targetSr,
+      removeBotUids,
+      addBots,
+      teamCounts: {
+        alpha: alphaHumans.length + desiredAlphaBots,
+        bravo: bravoHumans.length + desiredBravoBots
+      }
+    };
+  }
+
+  function resolveTdmSpawnPools(levelData, fallbackSpawns) {
+    if (levelData && levelData.tdmSpawns &&
+        Array.isArray(levelData.tdmSpawns.alpha) && levelData.tdmSpawns.alpha.length &&
+        Array.isArray(levelData.tdmSpawns.bravo) && levelData.tdmSpawns.bravo.length) {
+      return {
+        alpha: levelData.tdmSpawns.alpha,
+        bravo: levelData.tdmSpawns.bravo
+      };
+    }
+    const base = (levelData && Array.isArray(levelData.arenaSpawns) && levelData.arenaSpawns.length)
+      ? levelData.arenaSpawns
+      : (Array.isArray(fallbackSpawns) && fallbackSpawns.length ? fallbackSpawns : [{ x: -12, y: 0.4, z: 0, yaw: 0 }, { x: 12, y: 0.4, z: 0, yaw: Math.PI }]);
+    const mid = Math.max(1, Math.ceil(base.length / 2));
+    const alpha = base.slice(0, mid);
+    const bravo = base.slice(mid);
+    return {
+      alpha: alpha.length ? alpha : base,
+      bravo: bravo.length ? bravo : base
+    };
+  }
+
+  function pickTdmSpawn(team, levelData, playersList, rng) {
+    const rand = typeof rng === 'function' ? rng : Math.random;
+    const cleanTeam = team === 'bravo' ? 'bravo' : 'alpha';
+    const pools = resolveTdmSpawnPools(levelData, arenaSpawns);
+    const homePool = cleanTeam === 'bravo' ? pools.bravo : pools.alpha;
+    const awayPool = cleanTeam === 'bravo' ? pools.alpha : pools.bravo;
+    const list = Array.isArray(playersList) ? playersList : [];
+
+    const enemies = list.filter((p) => p && p.alive !== false && p.team && p.team !== cleanTeam && Number.isFinite(p.x) && Number.isFinite(p.z));
+    const scorePool = (pool) => {
+      const scored = pool.map((sp, idx) => {
+        let minEnemyDist = 999;
+        for (const e of enemies) {
+          const d = Math.hypot((sp.x || 0) - e.x, (sp.z || 0) - e.z);
+          if (d < minEnemyDist) minEnemyDist = d;
+        }
+        return { sp, idx, minEnemyDist };
+      });
+      scored.sort((a, b) => b.minEnemyDist - a.minEnemyDist);
+      const bestDist = scored.length ? scored[0].minEnemyDist : 999;
+      return { scored, bestDist };
+    };
+
+    const homeEval = scorePool(homePool);
+    const awayEval = scorePool(awayPool);
+
+    // Classic CoD Spawn-Flip: if enemies push deep into home spawn (< 18m from best home spot)
+    // and the opposite yard/corner is clearly safer, flip spawn cluster!
+    const shouldFlip = enemies.length > 0 && homeEval.bestDist < 18 && awayEval.bestDist > homeEval.bestDist + 4;
+    const chosenEval = shouldFlip ? awayEval : homeEval;
+    const topCount = Math.min(2, chosenEval.scored.length);
+    const pick = chosenEval.scored[Math.floor(rand() * topCount) % Math.max(1, topCount)] || { sp: { x: 0, y: 0.4, z: 0, yaw: 0 }, idx: 0 };
+
+    return {
+      x: pick.sp.x,
+      y: pick.sp.y,
+      z: pick.sp.z,
+      yaw: pick.sp.yaw || 0,
+      spawnIdx: pick.idx,
+      flipped: shouldFlip,
+      cluster: shouldFlip ? (cleanTeam === 'bravo' ? 'alpha' : 'bravo') : cleanTeam
+    };
+  }
+
+  // ---------- Session Runtime State ----------
   const state = {
     role: 'none', // 'none' | 'warmup' | 'host' | 'client'
-    mapId: 'tac_citadel',
-    mode: 'demolition_5v5', // 'demolition_5v5' | 'ffa_4p'
+    mapId: 'arena_nuketown',
+    mode: 'tdm_5v5', // 'tdm_5v5' | 'ffa_4p'
     lobby: null,
     localUid: '',
     localName: 'Runner',
     statusText: 'IDLE',
-    phase: 'warmup', // 'warmup' | 'buy' | 'countdown' | 'live' | 'post_round' | 'halftime' | 'round_over' | 'match_over'
+    phase: 'warmup', // 'warmup' | 'live' | 'match_over'
     round: 1,
     freezeTimer: 0,
     respawnTimer: 0,
@@ -82,7 +312,20 @@
     localAlive: true,
     matchWinnerUid: null,
     matchWinnerName: '',
-    lastWarmupAttacker: null, // { name, weapon, atMs }
+    matchWinnerTeam: '',
+    teamScores: { alpha: 0, bravo: 0 },
+    matchElapsedSec: 0,
+    lobbyTargetSr: 1000,
+    finalKill: null, // { killerUid, killerName, victimName, weapon, headshot, team }
+    lastMatchXpReport: null,
+    lastWarmupAttacker: null,
+    localMatchStats: {
+      kills: 0,
+      deaths: 0,
+      headshots: 0,
+      currentStreak: 0,
+      bestStreak: 0
+    },
     mapVote: {
       active: false,
       options: [],
@@ -90,19 +333,22 @@
       remainingSec: 0,
       resolvedMapId: null
     },
-    players: new Map(), // uid -> { uid, name, hp, alive, score, kills, deaths, spawnIdx, slot, team, squad, skillTier, econ, ... }
-    killFeed: [] // { id, killer, victim, weapon, headshot, ts }
+    players: new Map(), // uid -> { uid, name, hp, alive, score, kills, deaths, spawnIdx, slot, isBot, botType, team, skillTier, skillRating, level, prestige, skillProfile, x, y, z, yaw, ct, ... }
+    killFeed: []
   };
-  let demoMatch = null;
-  let tacticalLevelData = null;
-  let lastLocalDeathBreakdown = null;
-  let demoSyncAccum = 0;
-  let localBombHoldNetAccum = 0;
+
+  let arenaLevelData = null;
+  let hpSyncAccum = 0;
+  let scoreSyncAccum = 0;
+  let uavSweepTimer = 0;
+  let uavSweepPhase = 0;
+  let uavRevealActive = false;
+  const radarPings = new Map(); // uid -> { uid, x, z, team, atMs }
   const chatLastSentAt = new Map();
   let chatSeq = 1;
 
   // WebRTC handles
-  const hostPeers = new Map(); // peerUid -> { pc, poseCh, gameCh, displayName, offerApplied, candSet }
+  const hostPeers = new Map();
   let clientPc = null;
   let clientPoseCh = null;
   let clientGameCh = null;
@@ -116,14 +362,13 @@
   let unsubMyPeer = null;
   let heartbeatTimer = null;
   let roundTimeout = null;
-  let botFillTimer = null;
   let botVoteTimers = [];
   let pendingBotVotes = [];
   let poseAccum = 0;
   let feedSeq = 1;
   let arenaSpawns = [];
+  let lastLocalWarmupDamagedMs = 0;
 
-  // UI/Engine callbacks
   const callbacks = {
     onStateChange: null,
     onKillFeed: null,
@@ -170,17 +415,12 @@
     railcannon: 'RAIL',
     grenadelauncher: 'MGL-6',
     nuke: 'NUKE',
-    frag: 'FRAG HE',
-    molotov: 'MOLOTOV',
-    c4: 'C4 SATCHEL',
-    breach: 'BREACH',
-    bomb: 'C4 BOMB',
     melee: 'MELEE',
     knife: 'MELEE',
     void: 'VOID'
   };
 
-  function pushKillFeed(killer, victim, weapon, headshot) {
+  function pushKillFeed(killer, victim, weapon, headshot, killerTeam) {
     const rawWep = String(weapon || 'rifle').toLowerCase();
     const label = KILLFEED_WEAPON_NAMES[rawWep] || rawWep.toUpperCase();
     const entry = {
@@ -189,6 +429,7 @@
       victim: String(victim || 'Unknown').slice(0, 24),
       weapon: label,
       headshot: Boolean(headshot),
+      killerTeam: killerTeam || '',
       ts: performance.now()
     };
     state.killFeed.unshift(entry);
@@ -204,6 +445,19 @@
     }
   }
 
+  function getLocalCareerStatsObj() {
+    const CS = getCareerModule();
+    if (root.activeCareerStats && typeof root.activeCareerStats === 'object') {
+      return root.activeCareerStats;
+    }
+    if (CS && typeof CS.loadLocal === 'function') {
+      const loaded = CS.loadLocal();
+      root.activeCareerStats = loaded;
+      return loaded;
+    }
+    return { level: 1, prestige: 0, skillRating: 1000, xp: 0 };
+  }
+
   function getLocalIdentity() {
     const st = root.DailyBackend ? root.DailyBackend.getState() : { user: null };
     const user = st && st.user ? st.user : null;
@@ -211,7 +465,15 @@
     const name = root.VelocitySettings
       ? root.VelocitySettings.resolveEffectiveDisplayName(root.activeSettings, user)
       : ((user && user.displayName) || 'Runner');
-    return { uid, name: String(name || 'Runner').slice(0, 24), user };
+    const cs = getLocalCareerStatsObj();
+    return {
+      uid,
+      name: String(name || 'Runner').slice(0, 24),
+      user,
+      level: Number(cs.level) || 1,
+      prestige: Number(cs.prestige) || 0,
+      skillRating: Number(cs.skillRating) || 1000
+    };
   }
 
   function getSpawnForIndex(idx) {
@@ -225,6 +487,17 @@
     arenaSpawns = Array.isArray(spawns) ? spawns.slice() : [];
   }
 
+  function setArenaLevelData(built) {
+    arenaLevelData = built || null;
+    if (built && Array.isArray(built.arenaSpawns) && built.arenaSpawns.length) {
+      setArenaSpawns(built.arenaSpawns);
+    }
+  }
+
+  function getArenaLevelData() {
+    return arenaLevelData;
+  }
+
   function clearTimersAndSubs() {
     if (heartbeatTimer) {
       clearInterval(heartbeatTimer);
@@ -233,10 +506,6 @@
     if (roundTimeout) {
       clearTimeout(roundTimeout);
       roundTimeout = null;
-    }
-    if (botFillTimer) {
-      clearTimeout(botFillTimer);
-      botFillTimer = null;
     }
     if (unsubPeers) {
       try { unsubPeers(); } catch (_) {}
@@ -291,6 +560,18 @@
     };
   }
 
+  function resetLocalMatchStats() {
+    state.localMatchStats = {
+      kills: 0,
+      deaths: 0,
+      headshots: 0,
+      currentStreak: 0,
+      bestStreak: 0
+    };
+    state.lastMatchXpReport = null;
+    state.finalKill = null;
+  }
+
   function resetMatchStructures() {
     state.players.clear();
     state.killFeed = [];
@@ -301,17 +582,24 @@
     state.localAlive = true;
     state.matchWinnerUid = null;
     state.matchWinnerName = '';
+    state.matchWinnerTeam = '';
+    state.teamScores = { alpha: 0, bravo: 0 };
+    state.matchElapsedSec = 0;
     state.lastWarmupAttacker = null;
-    demoMatch = null;
-    lastLocalDeathBreakdown = null;
-    demoSyncAccum = 0;
+    radarPings.clear();
+    uavSweepTimer = 0;
+    uavSweepPhase = 0;
+    uavRevealActive = false;
+    hpSyncAccum = 0;
+    scoreSyncAccum = 0;
+    resetLocalMatchStats();
     resetMapVoteState();
   }
 
-  function ensurePlayerRecord(uid, name, spawnIdx) {
+  function ensurePlayerRecord(uid, name, spawnIdx, meta) {
     let rec = state.players.get(uid);
+    const m = meta || {};
     if (!rec) {
-      const DE = root.DemolitionEngine;
       rec = {
         uid,
         name: String(name || 'Player').slice(0, 24),
@@ -321,13 +609,15 @@
         kills: 0,
         deaths: 0,
         spawnIdx: typeof spawnIdx === 'number' ? spawnIdx : state.players.size,
-        slot: 'rifle',
-        isBot: false,
-        botType: null,
-        team: '',
-        squad: '',
-        skillTier: 'solid',
-        econ: DE && typeof DE.createPlayerEconomy === 'function' ? DE.createPlayerEconomy() : null,
+        slot: m.slot || 'rifle',
+        isBot: Boolean(m.isBot),
+        botType: Number.isFinite(m.botType) ? m.botType : null,
+        team: m.team || '',
+        skillTier: m.skillTier || 'solid',
+        skillRating: Number(m.skillRating) || 1000,
+        level: Number(m.level) || 1,
+        prestige: Number(m.prestige) || 0,
+        skillProfile: m.skillProfile || null,
         x: 0,
         y: 0,
         z: 0,
@@ -339,20 +629,25 @@
         lastDamagedAtMs: 0
       };
       state.players.set(uid, rec);
-    } else if (name) {
-      rec.name = String(name).slice(0, 24);
+    } else {
+      if (name) rec.name = String(name).slice(0, 24);
+      if (Number.isFinite(m.level)) rec.level = m.level;
+      if (Number.isFinite(m.prestige)) rec.prestige = m.prestige;
+      if (Number.isFinite(m.skillRating)) rec.skillRating = m.skillRating;
+      if (typeof m.team === 'string' && m.team) rec.team = m.team;
+      if (m.skillProfile) rec.skillProfile = m.skillProfile;
+      if (typeof m.skillTier === 'string' && m.skillTier) rec.skillTier = m.skillTier;
     }
     return rec;
   }
 
   function serializePlayersList() {
     const arr = [];
-    const carrierUid = demoMatch && demoMatch.bomb && demoMatch.bomb.state === 'carried' ? demoMatch.bomb.carrierUid : null;
     for (const [, p] of state.players) {
       arr.push({
         uid: p.uid,
         name: p.name,
-        hp: p.hp,
+        hp: Math.round(p.hp),
         alive: p.alive,
         score: p.score,
         kills: p.kills,
@@ -362,20 +657,11 @@
         isBot: Boolean(p.isBot),
         botType: Number.isFinite(p.botType) ? p.botType : null,
         team: p.team || '',
-        squad: p.squad || '',
         skillTier: p.skillTier || 'solid',
-        hasBomb: Boolean(carrierUid && carrierUid === p.uid),
-        econ: p.econ ? {
-          credits: p.econ.credits || 0,
-          armor: p.econ.armor || 0,
-          helmet: Boolean(p.econ.helmet),
-          defuseKit: Boolean(p.econ.defuseKit),
-          loadoutIndex: p.econ.loadoutIndex || 0,
-          plants: p.econ.plants || 0,
-          defuses: p.econ.defuses || 0,
-          assists: p.econ.assists || 0,
-          utility: p.econ.utility ? { ...p.econ.utility } : {}
-        } : null,
+        skillRating: Number(p.skillRating) || 1000,
+        level: Number(p.level) || 1,
+        prestige: Number(p.prestige) || 0,
+        skillProfile: p.isBot && p.skillProfile ? p.skillProfile : null,
         x: Number.isFinite(p.x) ? p.x : 0,
         y: Number.isFinite(p.y) ? p.y : 0,
         z: Number.isFinite(p.z) ? p.z : 0,
@@ -397,6 +683,32 @@
     }
   }
 
+  function broadcastPose(msg, excludeUid) {
+    if (state.role !== 'host') return;
+    const raw = JSON.stringify(msg);
+    for (const [uid, p] of hostPeers) {
+      if (uid === excludeUid) continue;
+      if (p.poseCh && p.poseCh.readyState === 'open') {
+        try { p.poseCh.send(raw); } catch (_) {}
+      }
+    }
+  }
+
+  function sendToHostGame(msg) {
+    if (state.role !== 'client') return;
+    if (clientGameCh && clientGameCh.readyState === 'open') {
+      try { clientGameCh.send(JSON.stringify(msg)); } catch (_) {}
+    }
+  }
+
+  function sendToHostPose(msg) {
+    if (state.role !== 'client') return;
+    if (clientPoseCh && clientPoseCh.readyState === 'open') {
+      try { clientPoseCh.send(JSON.stringify(msg)); } catch (_) {}
+    }
+  }
+
+  // ---------- Chat ----------
   function isChatEnabled() {
     return state.role !== 'none' && getValidArenaIds().includes(state.mapId);
   }
@@ -474,75 +786,145 @@
     return emitChatMessage(peerUid, player.name, text, false);
   }
 
-  function broadcastPose(msg, excludeUid) {
-    if (state.role !== 'host') return;
-    const raw = JSON.stringify(msg);
-    for (const [uid, p] of hostPeers) {
-      if (uid === excludeUid) continue;
-      if (p.poseCh && p.poseCh.readyState === 'open') {
-        try { p.poseCh.send(raw); } catch (_) {}
+  // ---------- UAV Minimap Radar ----------
+  function reportWeaponFire(uid, pos, team, suppressed) {
+    if (suppressed || !pos || !uid) return;
+    const x = Number(pos.x);
+    const z = Number(pos.z);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
+    const rec = state.players.get(uid);
+    const resolvedTeam = team || (rec && rec.team) || '';
+    radarPings.set(uid, { uid, x, z, team: resolvedTeam, atMs: Date.now() });
+    if (state.role === 'host') {
+      broadcastGame({ t: 'radar_ping', uid, x: Number(x.toFixed(1)), z: Number(z.toFixed(1)), team: resolvedTeam });
+    }
+  }
+
+  function getRadarState() {
+    const now = Date.now();
+    const pings = [];
+    for (const [uid, ping] of radarPings) {
+      const age = now - ping.atMs;
+      if (age > RADAR_PING_TTL_MS) {
+        radarPings.delete(uid);
+        continue;
       }
+      pings.push({
+        uid: ping.uid,
+        x: ping.x,
+        z: ping.z,
+        team: ping.team,
+        alpha: Math.max(0, 1 - age / RADAR_PING_TTL_MS)
+      });
     }
+    const localRec = state.players.get(state.localUid);
+    return {
+      pings,
+      uavSweepPhase,
+      uavRevealActive,
+      mode: state.mode,
+      localUid: state.localUid,
+      localTeam: (localRec && localRec.team) || '',
+      players: serializePlayersList()
+    };
   }
 
-  function sendToHostGame(msg) {
-    if (state.role !== 'client') return;
-    if (clientGameCh && clientGameCh.readyState === 'open') {
-      try { clientGameCh.send(JSON.stringify(msg)); } catch (_) {}
+  // ---------- Lobby Sync & Dynamic SBMM Bot Auto-Fill ----------
+  function countHumanPlayers() {
+    let total = 0;
+    for (const player of state.players.values()) {
+      if (!player.isBot) total += 1;
     }
+    return total;
   }
 
-  function sendToHostPose(msg) {
-    if (state.role !== 'client') return;
-    if (clientPoseCh && clientPoseCh.readyState === 'open') {
-      try { clientPoseCh.send(JSON.stringify(msg)); } catch (_) {}
+  function pickBalancedTeamForHuman() {
+    let alphaH = 0;
+    let bravoH = 0;
+    for (const p of state.players.values()) {
+      if (p.isBot) continue;
+      if (p.team === 'alpha') alphaH++;
+      else if (p.team === 'bravo') bravoH++;
     }
+    return bravoH < alphaH ? 'bravo' : 'alpha';
   }
 
   function syncLobbyMetaNow() {
     if (state.role !== 'host' || !state.lobby || !root.DailyBackend) return;
-    // AI opponents occupy match slots but should not make the public lobby
-    // appear full. A real player must still be able to join and replace one.
-    const humanCount = Array.from(state.players.values()).filter((p) => !p.isBot).length;
-    const count = Math.max(1, Math.min(state.lobby.maxPlayers || 4, humanCount));
-    const status = state.phase === 'live' || state.phase === 'countdown' ? 'in_progress' : 'open';
+    // Public lobby list reports ONLY human seats so other real players can always join and replace bots!
+    const humanCount = countHumanPlayers();
+    const maxHumans = state.mode === 'tdm_5v5' ? TDM_MAX_HUMANS : FFA_MAX_HUMANS;
+    const count = Math.max(1, Math.min(state.lobby.maxPlayers || maxHumans, humanCount));
+    const status = state.phase === 'live' ? 'in_progress' : 'open';
     const mapId = normalizeArenaMapId(state.mapId, false);
     state.lobby.mapId = mapId;
     root.DailyBackend.updateLobby(state.lobby.lobbyId, { playerCount: count, status, mapId }).catch(() => {});
   }
 
-  function serializeDemolitionSummary() {
-    if (!demoMatch) return null;
-    return {
-      round: demoMatch.round,
-      half: demoMatch.half,
-      swapped: Boolean(demoMatch.swapped),
-      phase: demoMatch.phase,
-      phaseTimer: Number((demoMatch.phaseTimer || 0).toFixed(2)),
-      scores: { alpha: demoMatch.scores.alpha || 0, bravo: demoMatch.scores.bravo || 0 },
-      lossStreak: { alpha: demoMatch.lossStreak.alpha || 0, bravo: demoMatch.lossStreak.bravo || 0 },
-      sideSquads: { atk: demoMatch.sideSquads.atk, def: demoMatch.sideSquads.def },
-      bomb: {
-        state: demoMatch.bomb.state,
-        carrierUid: demoMatch.bomb.carrierUid,
-        site: demoMatch.bomb.site,
-        pos: demoMatch.bomb.pos ? {
-          x: Number((demoMatch.bomb.pos.x || 0).toFixed(2)),
-          y: Number((demoMatch.bomb.pos.y || 0).toFixed(2)),
-          z: Number((demoMatch.bomb.pos.z || 0).toFixed(2))
-        } : { x: 0, y: 0, z: 0 },
-        fuseTimer: Number((demoMatch.bomb.fuseTimer || 0).toFixed(2)),
-        plantProgress: Number((demoMatch.bomb.plantProgress || 0).toFixed(2)),
-        planterUid: demoMatch.bomb.planterUid,
-        defuseProgress: Number((demoMatch.bomb.defuseProgress || 0).toFixed(2)),
-        defuserUid: demoMatch.bomb.defuserUid
-      },
-      lastRoundWinSide: demoMatch.lastRoundWinSide,
-      lastRoundWinReason: demoMatch.lastRoundWinReason,
-      winnerSquad: demoMatch.winnerSquad,
-      botPlanSite: demoMatch.botPlanSite || 'A',
-      teamOrders: demoMatch.teamOrders || {}
-    };
+  function reconcileLobbyBots(opts) {
+    if (state.role !== 'host') return { added: 0, removed: 0, lobbyTargetSr: state.lobbyTargetSr };
+    const options = opts || {};
+    const list = Array.from(state.players.values());
+    const plan = planLobbyAutoFill(state.mode, list, undefined, {
+      idPrefix: state.lobby ? `ai_${state.lobby.lobbyId}` : 'ai_solo'
+    });
+    state.lobbyTargetSr = plan.lobbyTargetSr;
+
+    let removed = 0;
+    for (const uid of plan.removeBotUids) {
+      if (state.players.has(uid)) {
+        state.players.delete(uid);
+        if (root.CombatSystem) root.CombatSystem.removeRemoteAvatar(uid);
+        removed++;
+      }
+    }
+
+    let added = 0;
+    for (const spec of plan.addBots) {
+      const sp = state.mode === 'tdm_5v5'
+        ? pickTdmSpawn(spec.team, arenaLevelData, Array.from(state.players.values()))
+        : getSpawnForIndex(Math.floor(Math.random() * Math.max(1, arenaSpawns.length)));
+      const rec = ensurePlayerRecord(spec.uid, spec.name, sp.spawnIdx != null ? sp.spawnIdx : state.players.size, {
+        isBot: true,
+        botType: spec.botType,
+        team: spec.team,
+        slot: spec.slot,
+        skillTier: spec.skillTier,
+        skillRating: spec.skillRating,
+        level: spec.level,
+        prestige: spec.prestige,
+        skillProfile: spec.skillProfile
+      });
+      rec.hp = 100;
+      rec.alive = true;
+      rec.x = sp.x;
+      rec.y = sp.y;
+      rec.z = sp.z;
+      rec.yaw = sp.yaw || 0;
+      if (root.CombatSystem) {
+        root.CombatSystem.upsertRemoteAvatar(rec.uid, {
+          name: rec.name,
+          isBot: true,
+          botType: rec.botType,
+          team: rec.team,
+          x: rec.x,
+          y: rec.y,
+          z: rec.z,
+          yaw: rec.yaw,
+          hp: 100,
+          alive: true,
+          slot: rec.slot,
+          snap: true
+        });
+      }
+      added++;
+    }
+
+    if ((added > 0 || removed > 0 || options.forceSync) && root.CombatSystem) {
+      root.CombatSystem.setWarmupBotsVisible(false);
+      root.CombatSystem.syncArenaBots(serializePlayersList(), Boolean(options.resetBrains));
+    }
+    return { added, removed, lobbyTargetSr: state.lobbyTargetSr };
   }
 
   function broadcastFullSnapshot() {
@@ -561,246 +943,78 @@
       phase: state.phase,
       round: state.round,
       freezeTimer: state.freezeTimer,
+      teamScores: { ...state.teamScores },
+      matchElapsedSec: Number(state.matchElapsedSec.toFixed(1)),
+      lobbyTargetSr: state.lobbyTargetSr,
       matchWinnerUid: state.matchWinnerUid,
       matchWinnerName: state.matchWinnerName,
+      matchWinnerTeam: state.matchWinnerTeam,
+      finalKill: state.finalKill,
       players: serializePlayersList(),
-      demo: serializeDemolitionSummary(),
       vote: votePayload
     });
   }
 
-  function countHumanPlayers() {
-    let total = 0;
-    for (const player of state.players.values()) {
-      if (!player.isBot) total += 1;
-    }
-    return total;
-  }
-
-  function findUnreservedBotUid() {
-    const reserved = new Set();
-    for (const peer of hostPeers.values()) {
-      if (peer.replacingBotUid) reserved.add(peer.replacingBotUid);
-    }
-    for (const [uid, player] of state.players) {
-      if (player.isBot && !reserved.has(uid)) return uid;
-    }
-    return null;
-  }
-
-  function findAvailableSpawnIndex() {
-    const used = new Set();
-    for (const player of state.players.values()) {
-      if (Number.isFinite(player.spawnIdx)) used.add(player.spawnIdx);
-    }
-    for (let i = 0; i < Math.max(2, arenaSpawns.length); i++) {
-      if (!used.has(i)) return i;
-    }
-    return 0;
-  }
-
-  function hostRemoveBotForReplacement(uid) {
-    const bot = state.players.get(uid);
-    if (!bot || !bot.isBot) return null;
-    const spawnIdx = bot.spawnIdx;
-    state.players.delete(uid);
-    if (root.CombatSystem) root.CombatSystem.removeRemoteAvatar(uid);
-    return spawnIdx;
-  }
-
-  function scheduleLobbyBotFill(delayMs) {
-    const allowed = !botFillTimer && state.role === 'host' && state.lobby && state.mode === 'ffa_4p';
-    if (!allowed) {
-      console.debug('[Velocity Bots] bot-fill timer not scheduled', {
-        timerAlreadyActive: Boolean(botFillTimer), role: state.role,
-        hasLobby: Boolean(state.lobby), mode: state.mode, phase: state.phase
-      });
-      return false;
-    }
-    const delay = Number.isFinite(delayMs) ? Math.max(0, delayMs) : LOBBY_BOT_FILL_DELAY_MS;
-    console.info('[Velocity Bots] scheduling lobby bot fill', { delayMs: delay, players: state.players.size, capacity: state.lobby.maxPlayers || 4 });
-    botFillTimer = setTimeout(() => {
-      botFillTimer = null;
-      console.info('[Velocity Bots] bot-fill timer fired', { role: state.role, mode: state.mode, phase: state.phase, players: state.players.size });
-      if (state.role === 'host' && state.lobby && state.mode === 'ffa_4p') {
-        const addedBots = hostFillLobbyWithBots();
-        console.info('[Velocity Bots] bot-fill result', {
-          addedBots, players: state.players.size,
-          roster: serializePlayersList().map((p) => ({ uid: p.uid, isBot: Boolean(p.isBot) }))
-        });
-        if (addedBots && state.phase === 'warmup' && state.players.size >= 2) hostStartRoundOrMatch(true);
-      }
-    }, delay);
-    return true;
-  }
-
-  function hostFillLobbyWithBots() {
-    console.info('[Velocity Bots] hostFillLobbyWithBots entered', {
-      role: state.role, mode: state.mode, phase: state.phase,
-      players: state.players.size, capacity: state.lobby && state.lobby.maxPlayers
-    });
-    if (state.role !== 'host' || !state.lobby || state.mode !== 'ffa_4p') return false;
-    if (!['warmup', 'countdown', 'live'].includes(state.phase)) return false;
-
-    // Pending human joins can claim a bot seat when their data channel opens.
-    // Filling now avoids leaving the match under-populated while a peer connects.
-    const capacity = Math.max(2, Math.min(4, state.lobby.maxPlayers || 4));
-    const openSlots = Math.max(0, capacity - state.players.size);
-    if (openSlots <= 0) return false;
-
-    const usedNames = Array.from(state.players.values()).map((player) => player.name);
-    const weapons = ['rifle', 'smg', 'awp', 'shotgun'];
-    let added = 0;
-    for (let i = 0; i < capacity && added < openSlots; i++) {
-      const uid = `ai_${state.lobby.lobbyId}_${i}`;
-      if (state.players.has(uid)) continue;
-      const botName = root.BotAISystem && typeof root.BotAISystem.generatePlayerName === 'function'
-        ? root.BotAISystem.generatePlayerName(usedNames)
-        : 'player' + (i + 1);
-      usedNames.push(botName);
-      const spawnIdx = findAvailableSpawnIndex();
-      const bot = ensurePlayerRecord(uid, botName, spawnIdx);
-      bot.isBot = true;
-      bot.botType = i % 4;
-      bot.hp = 100;
-      bot.alive = true;
-      bot.slot = weapons[i % weapons.length];
-      bot.spawnIdx = spawnIdx;
-      const spawn = getSpawnForIndex(spawnIdx);
-      bot.x = spawn.x;
-      bot.y = spawn.y;
-      bot.z = spawn.z;
-      bot.yaw = spawn.yaw || 0;
-      added++;
-    }
-    if (!added) return false;
-    if (root.CombatSystem) {
-      root.CombatSystem.setWarmupBotsVisible(false);
-      root.CombatSystem.syncArenaBots(serializePlayersList());
-    }
-    state.statusText = `AI OPPONENTS JOINED · ${added} BOT${added === 1 ? '' : 'S'}`;
-    showBanner('AI OPPONENTS JOINED', `${added} BOT${added === 1 ? '' : 'S'} ENTERED THE ARENA`, 2200);
-
-    // Replicate the completed roster so clients create the same bot avatars and AI.
-    broadcastFullSnapshot();
-    syncLobbyMetaNow();
-    emitState();
-    return true;
-  }
-
-  // ---------- Demolition 5v5 Host Lifecycle & Mechanics ----------
-  function getTacticalSpawn(team, idx) {
-    const tac = tacticalLevelData && tacticalLevelData.tactical;
-    const pool = tac
-      ? (team === 'atk' ? tac.atkSpawns : tac.defSpawns)
-      : arenaSpawns;
-    if (Array.isArray(pool) && pool.length > 0) {
-      return pool[((idx % pool.length) + pool.length) % pool.length];
-    }
-    return getSpawnForIndex(idx);
-  }
-
-  function hostInitDemolitionRoster(humans) {
-    const DE = root.DemolitionEngine;
-    if (!DE) return;
-    const nameGen = (used) => (root.BotAISystem && typeof root.BotAISystem.generatePlayerName === 'function'
-      ? root.BotAISystem.generatePlayerName(used)
-      : ('player_' + Math.floor(10 + Math.random() * 89)));
-    const roster = DE.buildDemolitionRoster(humans, { nameGenerator: nameGen });
-    state.players.clear();
-    let atkIdx = 0;
-    let defIdx = 0;
-    for (const p of roster.all) {
-      const slotIdx = p.team === 'atk' ? (atkIdx++) : (defIdx++);
-      const rec = ensurePlayerRecord(p.uid, p.name, slotIdx);
-      rec.isBot = Boolean(p.isBot);
-      rec.botType = p.botType;
-      rec.team = p.team;
-      rec.squad = p.team === 'atk' ? 'alpha' : 'bravo';
-      rec.skillTier = p.skillTier || 'solid';
-      rec.econ = p.econ || DE.createPlayerEconomy();
-      rec.slot = p.slot || 'rifle';
-      rec.hp = 100;
-      rec.alive = true;
-      rec.kills = 0;
-      rec.deaths = 0;
-      rec.score = 0;
-    }
-  }
-
-  function hostStartDemolitionRound(isNewMatch) {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5') return;
-    const DE = root.DemolitionEngine;
-    if (!DE) return;
-
+  // ---------- Host-Authoritative Match Loop ----------
+  function hostStartRoundOrMatch(resetScores) {
+    if (state.role !== 'host') return;
     if (roundTimeout) {
       clearTimeout(roundTimeout);
       roundTimeout = null;
     }
 
-    if (isNewMatch || !demoMatch) {
-      demoMatch = DE.createMatchState(state.mapId);
-      demoMatch.botPlanSite = Math.random() < 0.5 ? 'A' : 'B';
-      demoMatch.teamOrders = {};
+    // Always auto-fill lobby with SBMM bots up to target capacity (10 for TDM 5v5, 4 for FFA 4P)
+    reconcileLobbyBots({ resetBrains: Boolean(resetScores), forceSync: true });
+
+    if (resetScores) {
       state.round = 1;
       state.matchWinnerUid = null;
       state.matchWinnerName = '';
+      state.matchWinnerTeam = '';
+      state.teamScores = { alpha: 0, bravo: 0 };
+      state.matchElapsedSec = 0;
+      resetLocalMatchStats();
       resetMapVoteState();
-      // Reset player stats & economy cleanly on fresh match
+      radarPings.clear();
       for (const [, p] of state.players) {
+        p.score = 0;
         p.kills = 0;
         p.deaths = 0;
-        p.score = 0;
-        p.hp = 100;
-        p.alive = true;
-        p.team = p.squad === demoMatch.sideSquads.atk ? 'atk' : 'def';
-        p.econ = DE.createPlayerEconomy();
+        p.lastAttackerUid = null;
+        p.lastDamagedAtMs = 0;
       }
-      // Assign initial bomb carrier on Attackers (prefer human ATK)
-      const atkList = Array.from(state.players.values()).filter((p) => p.team === 'atk');
-      const carrier = atkList.find((p) => !p.isBot) || atkList[0] || null;
-      if (carrier) demoMatch.bomb.carrierUid = carrier.uid;
-    } else {
-      demoMatch.botPlanSite = Math.random() < 0.5 ? 'A' : 'B';
-      demoMatch.teamOrders = {};
-      state.round = demoMatch.round;
-    }
-
-    // Reset environmental destruction, tactical utility, and restore spawn Buy Barriers!
-    if (root.DestructionSystem && typeof root.DestructionSystem.resetRound === 'function') {
-      root.DestructionSystem.resetRound();
-    }
-    if (root.UtilitySystem && typeof root.UtilitySystem.clearRound === 'function') {
-      root.UtilitySystem.clearRound();
-    }
-    if (root.TacticalMapCatalog && typeof root.TacticalMapCatalog.setBuyBarriersActive === 'function') {
-      root.TacticalMapCatalog.setBuyBarriersActive(tacticalLevelData, true);
-    }
-    if (root.CombatSystem) root.CombatSystem.setWarmupBotsVisible(false);
-
-    // Run bot economy purchases for Buy Phase
-    const allPlayers = Array.from(state.players.values());
-    const atkAvg = allPlayers.filter((p) => p.team === 'atk').reduce((s, p) => s + ((p.econ && p.econ.credits) || 0), 0) / 5;
-    const defAvg = allPlayers.filter((p) => p.team === 'def').reduce((s, p) => s + ((p.econ && p.econ.credits) || 0), 0) / 5;
-    for (const p of allPlayers) {
-      if (p.isBot) {
-        DE.computeBotBuyPlan(p, p.team, demoMatch.round, p.team === 'atk' ? atkAvg : defAvg);
+      if (root.CombatSystem && typeof root.CombatSystem.resetMatchStreaks === 'function') {
+        root.CombatSystem.resetMatchStreaks();
       }
     }
 
-    // Place ATK & DEF teams on their side spawns
-    let atkIdx = 0;
-    let defIdx = 0;
+    if (root.CombatSystem) {
+      root.CombatSystem.setWarmupBotsVisible(false);
+      root.CombatSystem.resetAmmo();
+    }
+
+    const pools = resolveTdmSpawnPools(arenaLevelData, arenaSpawns);
+    let alphaIdx = 0;
+    let bravoIdx = 0;
+    let ffaIdx = 0;
     const spawnAssignments = {};
+
     for (const [uid, p] of state.players) {
       p.hp = 100;
       p.alive = true;
       p.lastAttackerUid = null;
       p.lastDamagedAtMs = 0;
-      const idx = p.team === 'atk' ? (atkIdx++) : (defIdx++);
-      p.spawnIdx = idx;
-      const sp = getTacticalSpawn(p.team, idx);
-      spawnAssignments[uid] = sp;
+      let sp;
+      if (state.mode === 'tdm_5v5') {
+        const pool = p.team === 'bravo' ? pools.bravo : pools.alpha;
+        const idx = p.team === 'bravo' ? (bravoIdx++) : (alphaIdx++);
+        p.spawnIdx = idx % Math.max(1, pool.length);
+        sp = pool[p.spawnIdx] || getSpawnForIndex(idx);
+      } else {
+        p.spawnIdx = (ffaIdx++) % Math.max(2, arenaSpawns.length);
+        sp = getSpawnForIndex(p.spawnIdx);
+      }
+      spawnAssignments[uid] = { x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw || 0, spawnIdx: p.spawnIdx };
       p.x = sp.x;
       p.y = sp.y;
       p.z = sp.z;
@@ -811,232 +1025,6 @@
           isBot: Boolean(p.isBot),
           botType: p.botType,
           team: p.team,
-          hasBomb: demoMatch.bomb.carrierUid === uid,
-          x: sp.x, y: sp.y, z: sp.z, yaw: p.yaw,
-          hp: 100, alive: true, slot: p.slot, snap: true
-        });
-      }
-    }
-    if (root.CombatSystem) {
-      root.CombatSystem.syncArenaBots(serializePlayersList(), true);
-      root.CombatSystem.resetAmmo();
-    }
-
-    lastLocalDeathBreakdown = null;
-    state.localHp = 100;
-    state.localAlive = true;
-    state.respawnTimer = 0;
-    state.phase = 'buy';
-    state.freezeTimer = 0;
-    demoMatch.phase = 'buy';
-    demoMatch.phaseTimer = DE.RULES.BUY_SEC;
-
-    const myRec = state.players.get(state.localUid);
-    const mySideLabel = myRec && myRec.team === 'atk' ? 'ATTACKERS · PLANT THE BOMB' : 'DEFENDERS · HOLD THE SITES';
-    state.statusText = `DEMOLITION 5v5 · ROUND ${demoMatch.round} · BUY PHASE`;
-    const mySpawn = spawnAssignments[state.localUid] || getTacticalSpawn(myRec ? myRec.team : 'atk', 0);
-    if (typeof callbacks.onLocalRespawn === 'function') {
-      callbacks.onLocalRespawn(mySpawn, false);
-    }
-    showBanner(`ROUND ${demoMatch.round} · BUY PHASE`, `${mySideLabel} · PRESS B TO BUY`, 2600);
-    if (root.WeaponAudio) root.WeaponAudio.roundHorn(false);
-
-    broadcastGame({
-      t: 'demo_round_start',
-      round: demoMatch.round,
-      spawns: spawnAssignments,
-      demo: serializeDemolitionSummary(),
-      players: serializePlayersList()
-    });
-    syncLobbyMetaNow();
-    emitState();
-  }
-
-  function hostConcludeDemolitionRound(winSide, reason) {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5' || !demoMatch) return;
-    if (demoMatch.phase !== 'live') return;
-    const DE = root.DemolitionEngine;
-    if (!DE) return;
-
-    const allPlayers = Array.from(state.players.values());
-    const outcome = DE.resolveRoundWin(demoMatch, winSide, reason, allPlayers);
-    state.phase = demoMatch.phase;
-
-    const winLabel = winSide === 'atk' ? 'ATTACKERS' : 'DEFENDERS';
-    const reasonMap = {
-      elimination: 'TEAM ELIMINATED',
-      bomb_detonated: 'TARGET DETONATED',
-      bomb_defused: 'BOMB DEFUSED',
-      time_expired: 'TIME EXPIRED'
-    };
-    const reasonText = reasonMap[reason] || 'ROUND COMPLETE';
-
-    if (outcome.matchOver) {
-      const winSquad = outcome.winnerSquad;
-      const localRec = state.players.get(state.localUid);
-      const localWon = Boolean(localRec && localRec.squad === winSquad);
-      const winTeamName = localWon ? 'YOUR SQUAD' : (winSquad === 'alpha' ? 'ALPHA SQUAD' : 'BRAVO SQUAD');
-      hostBeginMapVote(localWon ? state.localUid : ('squad_' + winSquad), winTeamName);
-      return;
-    }
-
-    if (outcome.halftime) {
-      showBanner('HALFTIME · SWITCHING SIDES', `${winLabel} TAKE R${demoMatch.round} · ${reasonText} · $800 RESET`, 4200);
-    } else {
-      showBanner(`${winLabel} WIN ROUND ${demoMatch.round}`, reasonText, 3000);
-    }
-    if (root.WeaponAudio) root.WeaponAudio.roundHorn(true);
-
-    broadcastGame({
-      t: 'demo_round_end',
-      winSide,
-      reason,
-      halftime: outcome.halftime,
-      demo: serializeDemolitionSummary(),
-      players: serializePlayersList()
-    });
-    emitState();
-  }
-
-  function hostCheckDemolitionWin() {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5' || !demoMatch || demoMatch.phase !== 'live') return;
-    let aliveAtk = 0;
-    let aliveDef = 0;
-    for (const p of state.players.values()) {
-      if (!p.alive) continue;
-      if (p.team === 'atk') aliveAtk++;
-      else if (p.team === 'def') aliveDef++;
-    }
-    if (aliveDef === 0) {
-      hostConcludeDemolitionRound('atk', 'elimination');
-    } else if (aliveAtk === 0 && demoMatch.bomb.state !== 'planted') {
-      hostConcludeDemolitionRound('def', 'elimination');
-    }
-  }
-
-  function hostAssignJoiningHumanInDemolition(peerUid, displayName) {
-    const DE = root.DemolitionEngine;
-    let humanAtk = 0;
-    let humanDef = 0;
-    for (const p of state.players.values()) {
-      if (p.isBot) continue;
-      if (p.team === 'atk') humanAtk++;
-      else if (p.team === 'def') humanDef++;
-    }
-    // Auto-balance humans across ATK & DEF (e.g. 2v2 + 3 bots each!)
-    const targetTeam = humanDef < humanAtk ? 'def' : 'atk';
-    let replacedBot = null;
-    for (const p of state.players.values()) {
-      if (p.isBot && p.team === targetTeam) {
-        replacedBot = p;
-        break;
-      }
-    }
-    if (!replacedBot) {
-      for (const p of state.players.values()) {
-        if (p.isBot) { replacedBot = p; break; }
-      }
-    }
-    let inheritedSpawnIdx = 0;
-    let inheritedTeam = targetTeam;
-    let inheritedSquad = demoMatch ? (targetTeam === 'atk' ? demoMatch.sideSquads.atk : demoMatch.sideSquads.def) : (targetTeam === 'atk' ? 'alpha' : 'bravo');
-    let inheritedEcon = DE ? DE.createPlayerEconomy() : null;
-    if (replacedBot) {
-      inheritedSpawnIdx = replacedBot.spawnIdx || 0;
-      inheritedTeam = replacedBot.team;
-      inheritedSquad = replacedBot.squad || inheritedSquad;
-      if (replacedBot.econ) inheritedEcon = { ...replacedBot.econ, utility: { ...(replacedBot.econ.utility || {}) } };
-      if (demoMatch && demoMatch.bomb && demoMatch.bomb.carrierUid === replacedBot.uid) {
-        demoMatch.bomb.carrierUid = peerUid;
-      }
-      state.players.delete(replacedBot.uid);
-      if (root.CombatSystem) root.CombatSystem.removeRemoteAvatar(replacedBot.uid);
-    }
-    const rec = ensurePlayerRecord(peerUid, displayName, inheritedSpawnIdx);
-    rec.isBot = false;
-    rec.botType = null;
-    rec.team = inheritedTeam;
-    rec.squad = inheritedSquad;
-    rec.econ = inheritedEcon;
-    const isBuy = Boolean(demoMatch && demoMatch.phase === 'buy');
-    rec.hp = isBuy ? 100 : 0;
-    rec.alive = isBuy;
-    const sp = getTacticalSpawn(rec.team, rec.spawnIdx);
-    rec.x = sp.x;
-    rec.y = sp.y;
-    rec.z = sp.z;
-    rec.yaw = sp.yaw || 0;
-    return rec;
-  }
-
-  // ---------- Host-Authoritative Match Loop ----------
-  function hostStartRoundOrMatch(resetScores) {
-    if (state.role !== 'host') return;
-    // Fill the remaining FFA seats exactly when the warmup lobby transitions
-    // into a match, rather than relying on a delayed lobby timer.
-    if (state.mode === 'ffa_4p' && state.phase === 'warmup' && state.lobby) {
-      hostFillLobbyWithBots();
-    }
-    if (state.mode === 'demolition_5v5') {
-      hostStartDemolitionRound(Boolean(resetScores) || !demoMatch);
-      return;
-    }
-    if (roundTimeout) {
-      clearTimeout(roundTimeout);
-      roundTimeout = null;
-    }
-    if (resetScores) {
-      state.round = 1;
-      state.matchWinnerUid = null;
-      state.matchWinnerName = '';
-      resetMapVoteState();
-      for (const [, p] of state.players) {
-        p.score = 0;
-        p.kills = 0;
-        p.deaths = 0;
-        p.lastAttackerUid = null;
-        p.lastDamagedAtMs = 0;
-      }
-    }
-
-    // Check if at least 2 live players are in the arena
-    if (state.players.size < 2) {
-      state.phase = 'warmup';
-      state.freezeTimer = 0;
-      state.localHp = 100;
-      state.localAlive = true;
-      state.statusText = state.lobby && state.lobby.isPrivate
-        ? `WAITING FOR PLAYERS · CODE ${state.lobby.joinCode}`
-        : 'WAITING FOR PLAYERS · WARMUP ACTIVE';
-      if (root.CombatSystem) root.CombatSystem.setWarmupBotsVisible(true);
-      syncLobbyMetaNow();
-      emitState();
-      return;
-    }
-
-    if (root.CombatSystem) root.CombatSystem.setWarmupBotsVisible(false);
-
-    // Assign fresh spawns & full HP
-    let idx = 0;
-    const spawnAssignments = {};
-    for (const [uid, p] of state.players) {
-      p.hp = 100;
-      p.alive = true;
-      p.lastAttackerUid = null;
-      p.lastDamagedAtMs = 0;
-      p.spawnIdx = (idx + (state.round - 1)) % Math.max(2, arenaSpawns.length);
-      spawnAssignments[uid] = p.spawnIdx;
-      idx++;
-      const sp = getSpawnForIndex(p.spawnIdx);
-      p.x = sp.x;
-      p.y = sp.y;
-      p.z = sp.z;
-      p.yaw = sp.yaw || 0;
-      if (uid !== state.localUid && root.CombatSystem) {
-        root.CombatSystem.upsertRemoteAvatar(uid, {
-          name: p.name,
-          isBot: Boolean(p.isBot),
-          botType: p.botType,
           x: sp.x,
           y: sp.y,
           z: sp.z,
@@ -1050,19 +1038,27 @@
     }
     if (root.CombatSystem) root.CombatSystem.syncArenaBots(serializePlayersList(), true);
 
-    const myRec = state.players.get(state.localUid);
+    const mySpawn = spawnAssignments[state.localUid] || getSpawnForIndex(0);
     state.localHp = 100;
     state.localAlive = true;
     state.respawnTimer = 0;
-    const mySpawn = getSpawnForIndex(myRec ? myRec.spawnIdx : 0);
-
     state.phase = 'live';
     state.freezeTimer = 0;
-    state.statusText = `FFA ARENA · FIRST TO ${FFA_WIN_KILLS}`;
+    state.statusText = state.mode === 'tdm_5v5'
+      ? `TEAM DEATHMATCH 5V5 · FIRST TO ${TDM_WIN_KILLS}`
+      : `FFA ARENA · FIRST TO ${FFA_WIN_KILLS}`;
+
     if (typeof callbacks.onLocalRespawn === 'function') {
       callbacks.onLocalRespawn(mySpawn, false);
     }
-    showBanner('FREE-FOR-ALL LIVE', `FIRST TO ${FFA_WIN_KILLS} KILLS WINS`, 2200);
+
+    if (state.mode === 'tdm_5v5') {
+      const localRec = state.players.get(state.localUid);
+      const teamLabel = localRec && localRec.team === 'bravo' ? 'BRAVO SQUAD' : 'ALPHA SQUAD';
+      showBanner('TEAM DEATHMATCH', `${teamLabel} · FIRST TO ${TDM_WIN_KILLS} KILLS`, 2200);
+    } else {
+      showBanner('FREE-FOR-ALL LIVE', `FIRST TO ${FFA_WIN_KILLS} KILLS WINS`, 2200);
+    }
     if (root.WeaponAudio) root.WeaponAudio.roundHorn(false);
 
     broadcastGame({
@@ -1070,7 +1066,9 @@
       mode: state.mode,
       round: state.round,
       phase: state.phase,
-      freezeTimer: state.freezeTimer,
+      freezeTimer: 0,
+      teamScores: { ...state.teamScores },
+      lobbyTargetSr: state.lobbyTargetSr,
       spawns: spawnAssignments,
       players: serializePlayersList()
     });
@@ -1087,6 +1085,7 @@
     emitState();
   }
 
+  // ---------- Warmup / Sandbox Damage ----------
   function applyWarmupDamage(damage, botName, weapon, isHeadshot) {
     const isWarmup = state.role === 'warmup' ||
       ((state.role === 'host' || state.role === 'client') && state.phase === 'warmup');
@@ -1097,10 +1096,11 @@
 
     const previousHp = state.localHp;
     const cleanDmg = Math.max(1, Math.min(260, Math.round(Number(damage) || 0)));
+    lastLocalWarmupDamagedMs = Date.now();
     state.lastWarmupAttacker = {
       name: String(botName || 'AI BOT').slice(0, 24),
       weapon: weapon || 'rifle',
-      atMs: Date.now()
+      atMs: lastLocalWarmupDamagedMs
     };
     state.localHp = Math.max(0, state.localHp - cleanDmg);
     const killed = state.localHp <= 0;
@@ -1159,6 +1159,7 @@
     return true;
   }
 
+  // ---------- Map Voting ----------
   function pickBotVoteChoice(bot, options, winnerUid) {
     const opts = Array.isArray(options) && options.length ? options : getValidArenaIds().slice(0, 3);
     const engine = root.BotBanterEngine || (typeof require === 'function' ? (() => {
@@ -1205,14 +1206,14 @@
     if (state.role !== 'host' || state.phase !== 'match_over' || !state.mapVote.active) return;
     const bots = Array.from(state.players.values()).filter((p) => p && p.isBot);
     if (!bots.length) return;
-    // Shuffle bot voting order so it feels organic
     for (let i = bots.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = bots[i];
       bots[i] = bots[j];
       bots[j] = tmp;
     }
-    bots.forEach((bot, idx) => {
+    // Cap active bot voters to 4 so chat & tally updates feel snappy
+    bots.slice(0, 4).forEach((bot, idx) => {
       const entry = {
         botUid: bot.uid,
         botName: bot.name,
@@ -1221,7 +1222,7 @@
         voted: false,
         timerId: null
       };
-      const delayMs = Math.round(1350 + idx * 1450 + Math.random() * 850);
+      const delayMs = Math.round(1350 + idx * 1250 + Math.random() * 650);
       entry.timerId = setTimeout(() => {
         executeBotMapVote(entry);
       }, delayMs);
@@ -1236,7 +1237,7 @@
     for (const id of botVoteTimers) clearTimeout(id);
     botVoteTimers = [];
     remaining.forEach((entry, idx) => {
-      const fastDelayMs = Math.round(520 + idx * 440 + Math.random() * 240);
+      const fastDelayMs = Math.round(480 + idx * 380 + Math.random() * 200);
       entry.timerId = setTimeout(() => {
         executeBotMapVote(entry);
       }, fastDelayMs);
@@ -1244,7 +1245,7 @@
     });
   }
 
-  function hostBeginMapVote(winnerUid, winnerName) {
+  function hostBeginMapVote(winnerUid, winnerName, winnerTeam) {
     clearBotVoteTimers();
     const options = (root.ArenaCatalog && typeof root.ArenaCatalog.pickVoteOptions === 'function')
       ? root.ArenaCatalog.pickVoteOptions(state.mapId, Math.random, state.mode)
@@ -1255,6 +1256,7 @@
     state.phase = 'match_over';
     state.matchWinnerUid = winnerUid;
     state.matchWinnerName = winnerName;
+    state.matchWinnerTeam = winnerTeam || '';
     state.mapVote = {
       active: true,
       options: options.slice(),
@@ -1266,7 +1268,10 @@
       t: 'match_over',
       winnerUid,
       winnerName,
+      winnerTeam: state.matchWinnerTeam,
       mode: state.mode,
+      teamScores: { ...state.teamScores },
+      finalKill: state.finalKill,
       vote: {
         options: state.mapVote.options.slice(),
         votes: {},
@@ -1274,12 +1279,13 @@
       },
       players: serializePlayersList()
     });
-    handleMatchOverLocally(winnerUid, winnerName, state.mapVote);
+    handleMatchOverLocally(winnerUid, winnerName, state.mapVote, state.matchWinnerTeam, state.finalKill);
     if (typeof callbacks.onBotEvent === 'function') {
       callbacks.onBotEvent({
         type: 'match_over',
         winnerUid,
         winnerName,
+        winnerTeam: state.matchWinnerTeam,
         mapId: state.mapId,
         mode: state.mode,
         options: state.mapVote.options.slice(),
@@ -1314,16 +1320,12 @@
     const humanUids = Array.from(state.players.values())
       .filter((p) => !p.isBot)
       .map((p) => p.uid);
-    const botUids = Array.from(state.players.values())
-      .filter((p) => p.isBot)
-      .map((p) => p.uid);
+    const pendingBotsLeft = pendingBotVotes.some((e) => e && !e.voted);
     const allHumansVoted = humanUids.length > 0 && humanUids.every((uid) => Boolean(state.mapVote.votes[uid]));
-    const allBotsVoted = botUids.every((uid) => Boolean(state.mapVote.votes[uid]));
 
-    if (allHumansVoted && allBotsVoted) {
+    if (allHumansVoted && !pendingBotsLeft) {
       if (state.mapVote.remainingSec > 2.2) state.mapVote.remainingSec = 2.2;
-    } else if (allHumansVoted && !allBotsVoted) {
-      // Tighten remaining bot votes into a quick organic burst so players see bots vote & react before launch
+    } else if (allHumansVoted && pendingBotsLeft) {
       if (!isBotVoter) acceleratePendingBotVotes();
       if (state.mapVote.remainingSec > 3.8) state.mapVote.remainingSec = 3.8;
     }
@@ -1343,7 +1345,6 @@
     const nextMapId = forcedMapId && getValidArenaIds().includes(forcedMapId)
       ? forcedMapId
       : tally.winnerMapId;
-    const mapChanged = nextMapId !== state.mapId;
     state.mapId = nextMapId;
     if (state.lobby) state.lobby.mapId = nextMapId;
     resetMapVoteState();
@@ -1352,13 +1353,10 @@
       t: 'map_change',
       mapId: nextMapId
     });
-    if (mapChanged && typeof callbacks.onMapChange === 'function') {
-      callbacks.onMapChange(nextMapId);
-    } else if (typeof callbacks.onMapChange === 'function') {
+    if (typeof callbacks.onMapChange === 'function') {
       callbacks.onMapChange(nextMapId);
     }
     syncLobbyMetaNow();
-    // Brief tick so clients load the new arena spawns before round_begin snaps positions
     setTimeout(() => {
       if (state.role === 'host') {
         hostStartRoundOrMatch(true);
@@ -1385,144 +1383,150 @@
     }
   }
 
+  // ---------- Host Damage, Scoring, Respawns & Spawn-Flip ----------
   function canBotDamageTarget(role, phase, botUid, attacker, victim) {
-    return role === 'host' && phase === 'live' &&
-      Boolean(attacker && attacker.isBot && victim && victim.alive &&
-        attacker.uid === botUid && botUid !== victim.uid);
+    if (role !== 'host' || phase !== 'live') return false;
+    if (!attacker || !attacker.isBot || !victim || !victim.alive) return false;
+    if (attacker.uid !== botUid || botUid === victim.uid) return false;
+    if (state.mode === 'tdm_5v5' && attacker.team && victim.team && attacker.team === victim.team) return false;
+    return true;
   }
 
-  function hostAdvanceAfterKill(roundWinnerUid, victimUid) {
-    if (state.mode === 'demolition_5v5') {
-      hostCheckDemolitionWin();
+  function hostScheduleRespawn(victimUid) {
+    const delaySec = state.mode === 'tdm_5v5' ? TDM_RESPAWN_SEC : FFA_RESPAWN_SEC;
+    setTimeout(() => {
+      if (state.role !== 'host' || state.phase !== 'live') return;
+      const v = state.players.get(victimUid);
+      if (!v || v.alive) return;
+      v.hp = 100;
+      v.alive = true;
+      v.lastAttackerUid = null;
+      v.lastDamagedAtMs = 0;
+
+      let sp;
+      if (state.mode === 'tdm_5v5') {
+        sp = pickTdmSpawn(v.team, arenaLevelData, Array.from(state.players.values()));
+        v.spawnIdx = sp.spawnIdx || 0;
+      } else {
+        v.spawnIdx = Math.floor(Math.random() * Math.max(1, arenaSpawns.length));
+        sp = getSpawnForIndex(v.spawnIdx);
+      }
+      v.x = sp.x;
+      v.y = sp.y;
+      v.z = sp.z;
+      v.yaw = sp.yaw || 0;
+
+      broadcastGame({
+        t: 'respawn_player',
+        uid: victimUid,
+        spawnIdx: v.spawnIdx,
+        spawnPos: { x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw || 0 },
+        players: serializePlayersList()
+      });
+      if (victimUid === state.localUid) {
+        state.localHp = 100;
+        state.localAlive = true;
+        state.respawnTimer = 0;
+        if (typeof callbacks.onLocalRespawn === 'function') callbacks.onLocalRespawn(sp, false);
+        if (sp.flipped) {
+          showBanner('SPAWNS FLIPPED', 'ENGAGING FROM OPPOSITE SIDE', 1500);
+        }
+      } else if (root.CombatSystem) {
+        root.CombatSystem.upsertRemoteAvatar(victimUid, {
+          isBot: Boolean(v.isBot),
+          botType: v.botType,
+          team: v.team,
+          x: sp.x,
+          y: sp.y,
+          z: sp.z,
+          yaw: sp.yaw || 0,
+          hp: 100,
+          alive: true,
+          slot: v.slot,
+          snap: true
+        });
+      }
+      if (v.isBot && root.CombatSystem) root.CombatSystem.syncArenaBots(serializePlayersList());
+      emitState();
+    }, delaySec * 1000);
+  }
+
+  function hostAdvanceAfterKill(roundWinnerUid, victimUid, killInfo) {
+    const roundWinner = roundWinnerUid ? state.players.get(roundWinnerUid) : null;
+    if (state.mode === 'tdm_5v5') {
+      const alphaScore = state.teamScores.alpha || 0;
+      const bravoScore = state.teamScores.bravo || 0;
+      if (alphaScore >= TDM_WIN_KILLS || bravoScore >= TDM_WIN_KILLS) {
+        const winTeam = alphaScore >= TDM_WIN_KILLS ? 'alpha' : 'bravo';
+        state.finalKill = killInfo || state.finalKill;
+        const winLabel = winTeam === 'alpha' ? 'ALPHA SQUAD' : 'BRAVO SQUAD';
+        hostBeginMapVote(roundWinner ? roundWinner.uid : ('team_' + winTeam), winLabel, winTeam);
+        return;
+      }
+      hostScheduleRespawn(victimUid);
       return;
     }
-    const roundWinner = state.players.get(roundWinnerUid);
-    // FFA: check win threshold (15 kills) or schedule victim respawn
+
+    // FFA 4P: first to 15 kills
     const ffaEval = root.CombatSystem
       ? root.CombatSystem.evaluateFfaScoreboard(Object.fromEntries(state.players), FFA_WIN_KILLS)
       : { isMatchOver: Boolean(roundWinner && roundWinner.kills >= FFA_WIN_KILLS) };
     if (ffaEval.isMatchOver && roundWinner) {
-      hostBeginMapVote(roundWinner.uid, roundWinner.name);
+      state.finalKill = killInfo || state.finalKill;
+      hostBeginMapVote(roundWinner.uid, roundWinner.name, '');
     } else {
-      setTimeout(() => {
-        if (state.role !== 'host' || state.phase !== 'live') return;
-        const v = state.players.get(victimUid);
-        if (!v || v.alive) return;
-        v.hp = 100;
-        v.alive = true;
-        v.lastAttackerUid = null;
-        v.lastDamagedAtMs = 0;
-        v.spawnIdx = Math.floor(Math.random() * Math.max(1, arenaSpawns.length));
-        const sp = getSpawnForIndex(v.spawnIdx);
-        v.x = sp.x;
-        v.y = sp.y;
-        v.z = sp.z;
-        v.yaw = sp.yaw || 0;
-        broadcastGame({
-          t: 'respawn_player',
-          uid: victimUid,
-          spawnIdx: v.spawnIdx,
-          players: serializePlayersList()
-        });
-        if (victimUid === state.localUid) {
-          state.localHp = 100;
-          state.localAlive = true;
-          state.respawnTimer = 0;
-          if (typeof callbacks.onLocalRespawn === 'function') callbacks.onLocalRespawn(sp, false);
-        } else if (root.CombatSystem) {
-          root.CombatSystem.upsertRemoteAvatar(victimUid, {
-            isBot: Boolean(v.isBot),
-            botType: v.botType,
-            x: sp.x, y: sp.y, z: sp.z, yaw: sp.yaw || 0,
-            hp: 100, alive: true, slot: v.slot, snap: true
-          });
-        }
-        if (v.isBot && root.CombatSystem) root.CombatSystem.syncArenaBots(serializePlayersList());
-        emitState();
-      }, FFA_RESPAWN_SEC * 1000);
+      hostScheduleRespawn(victimUid);
     }
   }
 
   function hostResolveDamage(attackerUid, victimUid, damage, slot, isHeadshot, allowSelf) {
-    if (state.role !== 'host') return;
-    if (state.phase !== 'live') return;
+    if (state.role !== 'host' || state.phase !== 'live') return;
     const attacker = state.players.get(attackerUid);
     const victim = state.players.get(victimUid);
     if (!victim || !victim.alive) return;
     if (!allowSelf && (!attacker || attackerUid === victimUid)) return;
-    // No friendly fire in Demolition 5v5 (except self-explosives/molotov when allowSelf is true)
-    if (state.mode === 'demolition_5v5' && attacker && attackerUid !== victimUid && attacker.team && victim.team && attacker.team === victim.team) {
+    // No friendly fire in Team Deathmatch 5v5
+    if (state.mode === 'tdm_5v5' && attacker && attackerUid !== victimUid && attacker.team && victim.team && attacker.team === victim.team) {
       return;
     }
-    // If local host player is actively deflecting with Katana, reflect bullet straight back!
-    if (victimUid === state.localUid && slot !== 'frag' && slot !== 'molotov' && slot !== 'c4' && slot !== 'breach' &&
+    // Katana deflect reflection for local host player
+    if (victimUid === state.localUid &&
         root.CombatSystem && typeof root.CombatSystem.isLocalKatanaDeflecting === 'function' && root.CombatSystem.isLocalKatanaDeflecting()) {
       root.CombatSystem.tryInterceptDeflect(null, null, null, null);
       return;
     }
 
     const cleanDmg = Math.max(1, Math.min(260, Math.round(Number(damage) || 0)));
+    const now = Date.now();
+    victim.lastDamagedAtMs = now;
     if (attacker && attackerUid !== victimUid) {
       victim.lastAttackerUid = attackerUid;
       victim.lastAttackerName = attacker.name;
       victim.lastAttackerSlot = slot || 'rifle';
-      victim.lastDamagedAtMs = Date.now();
     }
+
     const previousHp = victim.hp;
-    let appliedHpDmg = cleanDmg;
-    let appliedArmorDmg = 0;
-
-    if (state.mode === 'demolition_5v5' && root.DemolitionEngine && demoMatch) {
-      const DE = root.DemolitionEngine;
-      const vArmor = victim.econ ? (victim.econ.armor || 0) : 0;
-      const vHelm = Boolean(victim.econ && victim.econ.helmet);
-      const armorRes = DE.applyTacticalDamage(victim.hp, vArmor, vHelm, cleanDmg, Boolean(isHeadshot), slot || 'rifle');
-      victim.hp = armorRes.hp;
-      if (victim.econ) victim.econ.armor = armorRes.armor;
-      appliedHpDmg = armorRes.hpDamage;
-      appliedArmorDmg = armorRes.armorDamage;
-      if (attacker && attacker.econ && attackerUid !== victimUid) {
-        attacker.econ.damageDealt = (attacker.econ.damageDealt || 0) + appliedHpDmg;
-      }
-      DE.recordDamageHit(demoMatch, {
-        attackerUid: attacker ? attacker.uid : 'env',
-        attackerName: attacker ? attacker.name : 'HAZARD',
-        victimUid,
-        victimName: victim.name,
-        dmg: appliedHpDmg,
-        armorDmg: appliedArmorDmg,
-        hs: Boolean(isHeadshot),
-        weapon: slot || 'rifle',
-        killed: victim.hp <= 0
-      });
-    } else {
-      victim.hp = Math.max(0, victim.hp - cleanDmg);
-    }
-
+    victim.hp = Math.max(0, victim.hp - cleanDmg);
     const killed = victim.hp <= 0;
+    let killInfo = null;
 
     if (killed) {
       victim.alive = false;
       victim.deaths += 1;
       if (attacker && attackerUid !== victimUid) {
         attacker.kills += 1;
-        if (state.mode === 'ffa_4p') {
-          attacker.score = attacker.kills;
-        } else if (state.mode === 'demolition_5v5' && root.DemolitionEngine && attacker.econ) {
-          const reward = root.DemolitionEngine.getKillReward(slot || 'rifle');
-          attacker.econ.credits = Math.min(root.DemolitionEngine.RULES.MAX_CREDITS, (attacker.econ.credits || 0) + reward);
-          attacker.score = attacker.kills;
+        attacker.score = attacker.kills;
+        if (state.mode === 'tdm_5v5' && (attacker.team === 'alpha' || attacker.team === 'bravo')) {
+          state.teamScores[attacker.team] = (state.teamScores[attacker.team] || 0) + 1;
         }
-      }
-      if (state.mode === 'demolition_5v5' && demoMatch && root.DemolitionEngine) {
-        // Auto-drop bomb if the carrier was eliminated!
-        if (demoMatch.bomb.state === 'carried' && demoMatch.bomb.carrierUid === victimUid) {
-          root.DemolitionEngine.dropBomb(demoMatch.bomb, victimUid, { x: victim.x, y: victim.y, z: victim.z });
-          showBanner('BOMB DROPPED', 'ATTACKERS MUST RECOVER THE C4', 2000);
-        }
-        if (victimUid === state.localUid) {
-          lastLocalDeathBreakdown = root.DemolitionEngine.buildDeathBreakdown(demoMatch, state.localUid);
-        }
+        killInfo = {
+          killerUid: attacker.uid,
+          killerName: attacker.name,
+          victimName: victim.name,
+          weapon: KILLFEED_WEAPON_NAMES[String(slot || 'rifle').toLowerCase()] || String(slot || 'RIFLE').toUpperCase(),
+          headshot: Boolean(isHeadshot),
+          team: attacker.team || ''
+        };
       }
       if (root.BotAISystem && attacker) {
         if (!attacker.isBot && victim.isBot && typeof root.BotAISystem.recordPlayerKill === 'function') {
@@ -1533,43 +1537,39 @@
       }
     }
 
-    // Notify everyone of damage/kill
-    const deathSummary = (killed && state.mode === 'demolition_5v5' && demoMatch && root.DemolitionEngine)
-      ? root.DemolitionEngine.buildDeathBreakdown(demoMatch, victimUid)
-      : null;
     const dmgPacket = {
       t: 'damage_event',
       attackerUid: attacker ? attacker.uid : 'env',
       attackerName: attacker ? attacker.name : 'HAZARD',
+      attackerTeam: attacker ? (attacker.team || '') : '',
       victimUid,
       victimName: victim.name,
-      damage: appliedHpDmg,
-      armorDamage: appliedArmorDmg,
-      hp: victim.hp,
+      damage: cleanDmg,
+      hp: Math.round(victim.hp),
       alive: victim.alive,
       killed,
       slot: slot || 'rifle',
       headshot: Boolean(isHeadshot),
       attackerIsBot: Boolean(attacker && attacker.isBot),
       victimIsBot: Boolean(victim.isBot),
-      deathBreakdown: deathSummary,
-      demo: state.mode === 'demolition_5v5' ? serializeDemolitionSummary() : null,
+      teamScores: { ...state.teamScores },
       players: serializePlayersList()
     };
     broadcastGame(dmgPacket);
     applyDamageEventLocally(dmgPacket, true);
+
     if (!killed && !victim.isBot && previousHp > 35 && victim.hp <= 35 && typeof callbacks.onBotEvent === 'function') {
       callbacks.onBotEvent({
         type: 'player_low_health',
-        botUid: attacker.isBot ? attacker.uid : null,
-        botName: attacker.isBot ? attacker.name : '',
-        botType: attacker.isBot ? attacker.botType : null,
+        botUid: attacker && attacker.isBot ? attacker.uid : null,
+        botName: attacker && attacker.isBot ? attacker.name : '',
+        botType: attacker && attacker.isBot ? attacker.botType : null,
         playerName: victim.name,
         mapId: state.mapId,
         mode: state.mode
       });
     }
-    if (killed && typeof callbacks.onBotEvent === 'function') {
+    if (killed && attacker && typeof callbacks.onBotEvent === 'function') {
       if (!attacker.isBot && attacker.kills >= 3 && attacker.kills % 3 === 0) {
         callbacks.onBotEvent({
           type: 'player_kill_streak',
@@ -1624,16 +1624,14 @@
         });
       }
     }
-    if (killed && victim.isBot && root.CombatSystem &&
-        typeof root.CombatSystem.syncArenaBots === 'function') {
+    if (killed && victim.isBot && root.CombatSystem && typeof root.CombatSystem.syncArenaBots === 'function') {
       root.CombatSystem.syncArenaBots(serializePlayersList());
     }
 
     if (!killed) return;
-    hostAdvanceAfterKill(attackerUid, victimUid);
+    hostAdvanceAfterKill(attackerUid, victimUid, killInfo);
   }
 
-  // Host-authoritative void hazard elimination with 5s last-attacker kill credit!
   function hostResolveVoidFall(victimUid) {
     if (state.role !== 'host' || state.phase !== 'live') return;
     const victim = state.players.get(victimUid);
@@ -1652,6 +1650,7 @@
     let creditName = 'VOID';
     let creditSlot = 'void';
     let attackerIsBot = false;
+    let killInfo = null;
 
     if (recentAttacker && recentAttacker.uid !== victimUid) {
       creditUid = recentAttacker.uid;
@@ -1659,16 +1658,25 @@
       creditSlot = victim.lastAttackerSlot || 'void';
       attackerIsBot = Boolean(recentAttacker.isBot);
       recentAttacker.kills += 1;
-      if (state.mode === 'ffa_4p') recentAttacker.score = recentAttacker.kills;
-    }
-    if (state.mode === 'demolition_5v5' && demoMatch && root.DemolitionEngine && demoMatch.bomb.state === 'carried' && demoMatch.bomb.carrierUid === victimUid) {
-      root.DemolitionEngine.dropBomb(demoMatch.bomb, victimUid, { x: victim.x, y: Math.max(0.2, victim.y), z: victim.z });
+      recentAttacker.score = recentAttacker.kills;
+      if (state.mode === 'tdm_5v5' && (recentAttacker.team === 'alpha' || recentAttacker.team === 'bravo')) {
+        state.teamScores[recentAttacker.team] = (state.teamScores[recentAttacker.team] || 0) + 1;
+      }
+      killInfo = {
+        killerUid: recentAttacker.uid,
+        killerName: recentAttacker.name,
+        victimName: victim.name,
+        weapon: 'VOID',
+        headshot: false,
+        team: recentAttacker.team || ''
+      };
     }
 
     const dmgPacket = {
       t: 'damage_event',
       attackerUid: recentAttacker ? recentAttacker.uid : 'void',
       attackerName: creditName,
+      attackerTeam: recentAttacker ? (recentAttacker.team || '') : '',
       victimUid,
       victimName: victim.name,
       damage: 100,
@@ -1679,6 +1687,7 @@
       headshot: false,
       attackerIsBot,
       victimIsBot: Boolean(victim.isBot),
+      teamScores: { ...state.teamScores },
       players: serializePlayersList()
     };
     broadcastGame(dmgPacket);
@@ -1699,7 +1708,7 @@
     if (victim.isBot && root.CombatSystem && typeof root.CombatSystem.syncArenaBots === 'function') {
       root.CombatSystem.syncArenaBots(serializePlayersList());
     }
-    hostAdvanceAfterKill(creditUid, victimUid);
+    hostAdvanceAfterKill(creditUid, victimUid, killInfo);
   }
 
   function reportVoidFall() {
@@ -1718,25 +1727,11 @@
       if (localRecord) { localRecord.hp = 0; localRecord.alive = false; }
       pushKillFeed(recent ? recent.name : 'VOID', state.localName || 'Runner', 'void', false);
       showBanner('VOID ELIMINATION', recent ? `KNOCKED OFF BY ${recent.name.toUpperCase()} · RESPAWNING` : 'FELL INTO THE ABYSS · RESPAWNING', 1700);
-      if (typeof callbacks.onBotEvent === 'function') {
-        callbacks.onBotEvent({
-          type: 'void_fall',
-          victimUid: state.localUid,
-          victimName: state.localName || 'Runner',
-          victimIsBot: false,
-          attackerName: recent ? recent.name : '',
-          attackerIsBot: Boolean(recent),
-          mapId: state.mapId,
-          mode: state.mode
-        });
-      }
       if (root.CombatSystem) root.CombatSystem.triggerDamageFlash();
       emitState();
       return true;
     }
-    if (state.phase !== 'live') {
-      return false;
-    }
+    if (state.phase !== 'live') return false;
     if (state.role === 'host') {
       hostResolveVoidFall(state.localUid);
       return true;
@@ -1755,24 +1750,32 @@
     if (!skipPlayersSnapshot && Array.isArray(pkt.players)) {
       applyPlayersSnapshot(pkt.players);
     }
-    if (pkt.demo && state.role === 'client') {
-      demoMatch = pkt.demo;
+    if (pkt.teamScores && typeof pkt.teamScores === 'object') {
+      state.teamScores.alpha = Number(pkt.teamScores.alpha) || 0;
+      state.teamScores.bravo = Number(pkt.teamScores.bravo) || 0;
     }
+
+    const CS = getCareerModule();
+
     if (pkt.victimUid === state.localUid) {
       state.localHp = pkt.hp;
       state.localAlive = pkt.alive;
-      if (pkt.killed && pkt.deathBreakdown) {
-        lastLocalDeathBreakdown = pkt.deathBreakdown;
-      }
-      if (pkt.killed && root.CombatSystem && typeof root.CombatSystem.resetLifeStreak === 'function') {
-        root.CombatSystem.resetLifeStreak();
+      if (pkt.killed) {
+        state.localMatchStats.deaths += 1;
+        state.localMatchStats.currentStreak = 0;
+        if (CS && typeof CS.recordLiveDeathDelta === 'function') {
+          const stats = getLocalCareerStatsObj();
+          CS.recordLiveDeathDelta(stats);
+          CS.saveLocal(stats);
+        }
+        if (root.CombatSystem && typeof root.CombatSystem.resetLifeStreak === 'function') {
+          root.CombatSystem.resetLifeStreak();
+        }
+        state.respawnTimer = state.mode === 'tdm_5v5' ? TDM_RESPAWN_SEC : FFA_RESPAWN_SEC;
       }
       if (root.CombatSystem) root.CombatSystem.triggerDamageFlash();
       if (typeof callbacks.onLocalDamage === 'function') {
         callbacks.onLocalDamage(pkt);
-      }
-      if (pkt.killed && state.mode === 'ffa_4p') {
-        state.respawnTimer = FFA_RESPAWN_SEC;
       }
     } else if (root.CombatSystem) {
       root.CombatSystem.upsertRemoteAvatar(pkt.victimUid, {
@@ -1780,10 +1783,43 @@
         alive: pkt.alive
       });
     }
-    if (pkt.attackerUid === state.localUid && pkt.killed) {
+
+    if (pkt.attackerUid === state.localUid && pkt.killed && pkt.victimUid !== state.localUid) {
+      state.localMatchStats.kills += 1;
+      if (pkt.headshot) state.localMatchStats.headshots += 1;
+      state.localMatchStats.currentStreak += 1;
+      if (state.localMatchStats.currentStreak > state.localMatchStats.bestStreak) {
+        state.localMatchStats.bestStreak = state.localMatchStats.currentStreak;
+      }
+
+      if (CS && typeof CS.recordLiveKillDelta === 'function') {
+        const stats = getLocalCareerStatsObj();
+        const isStreak3 = state.localMatchStats.currentStreak > 0 && state.localMatchStats.currentStreak % 3 === 0;
+        const delta = CS.recordLiveKillDelta(stats, {
+          mode: state.mode,
+          isHeadshot: Boolean(pkt.headshot),
+          isStreak3
+        });
+        CS.saveLocal(stats);
+        const localRec = state.players.get(state.localUid);
+        if (localRec) {
+          localRec.level = stats.level;
+          localRec.prestige = stats.prestige;
+          localRec.skillRating = stats.skillRating;
+        }
+        if (delta && delta.leveledUp) {
+          const rankName = CS.getRankTitle ? CS.getRankTitle(delta.newLevel) : `LEVEL ${delta.newLevel}`;
+          showBanner(`RANK UP · LV ${delta.newLevel}`, rankName.toUpperCase(), 2600);
+          if (root.WeaponAudio) root.WeaponAudio.roundHorn(true);
+        }
+        if (root.CombatRecordUI && typeof root.CombatRecordUI.refreshMenuRankBadge === 'function') {
+          root.CombatRecordUI.refreshMenuRankBadge();
+        }
+      }
+
       if (root.CombatSystem) {
         root.CombatSystem.triggerHitmarker(pkt.headshot, true);
-        if (pkt.victimUid !== state.localUid && typeof root.CombatSystem.recordPvpKill === 'function') {
+        if (typeof root.CombatSystem.recordPvpKill === 'function') {
           root.CombatSystem.recordPvpKill({
             weaponId: pkt.slot,
             isHeadshot: Boolean(pkt.headshot),
@@ -1792,7 +1828,7 @@
         }
       }
       const isOnline = state.role === 'host' || state.role === 'client';
-      if (isOnline && pkt.victimUid !== state.localUid && typeof callbacks.onLocalKill === 'function') {
+      if (isOnline && typeof callbacks.onLocalKill === 'function') {
         callbacks.onLocalKill({
           victimUid: pkt.victimUid,
           victimName: pkt.victimName,
@@ -1805,16 +1841,19 @@
         });
       }
     }
+
     if (pkt.killed) {
-      pushKillFeed(pkt.attackerName, pkt.victimName, pkt.slot, pkt.headshot);
+      pushKillFeed(pkt.attackerName, pkt.victimName, pkt.slot, pkt.headshot, pkt.attackerTeam);
     }
     emitState();
   }
 
-  function handleMatchOverLocally(winnerUid, winnerName, votePayload) {
+  function handleMatchOverLocally(winnerUid, winnerName, votePayload, winnerTeam, finalKill) {
     state.phase = 'match_over';
     state.matchWinnerUid = winnerUid;
     state.matchWinnerName = winnerName;
+    state.matchWinnerTeam = winnerTeam || state.matchWinnerTeam || '';
+    if (finalKill) state.finalKill = finalKill;
     if (votePayload && Array.isArray(votePayload.options) && votePayload.options.length) {
       state.mapVote = {
         active: true,
@@ -1824,20 +1863,59 @@
         resolvedMapId: null
       };
     }
-    const isLocalWinner = winnerUid === state.localUid;
-    showBanner(
-      isLocalWinner ? 'VICTORY' : `${winnerName.toUpperCase()} WINS`,
-      'VOTE FOR THE NEXT ARENA',
-      4500
-    );
+
+    const localRec = state.players.get(state.localUid);
+    const isLocalWinner = state.mode === 'tdm_5v5'
+      ? Boolean(localRec && state.matchWinnerTeam && localRec.team === state.matchWinnerTeam)
+      : winnerUid === state.localUid;
+
+    // Record match completion XP + W/L + Skill Rating update (without double-counting live kills)
+    const CS = getCareerModule();
+    if (CS && typeof CS.recordMatchResult === 'function') {
+      const stats = getLocalCareerStatsObj();
+      const report = CS.recordMatchResult(stats, {
+        mode: state.mode,
+        won: isLocalWinner,
+        kills: state.localMatchStats.kills,
+        deaths: state.localMatchStats.deaths,
+        headshots: state.localMatchStats.headshots,
+        bestStreak: state.localMatchStats.bestStreak,
+        alreadyCreditedLive: true
+      });
+      CS.saveLocal(stats);
+      state.lastMatchXpReport = report;
+      if (localRec) {
+        localRec.level = stats.level;
+        localRec.prestige = stats.prestige;
+        localRec.skillRating = stats.skillRating;
+      }
+      if (root.DailyBackend && typeof root.DailyBackend.saveCloudStats === 'function') {
+        root.DailyBackend.saveCloudStats(stats).catch(() => {});
+      }
+      if (root.CombatRecordUI && typeof root.CombatRecordUI.refreshMenuRankBadge === 'function') {
+        root.CombatRecordUI.refreshMenuRankBadge();
+      }
+    }
+
+    const title = isLocalWinner
+      ? 'VICTORY'
+      : (state.mode === 'tdm_5v5' ? 'DEFEAT' : `${String(winnerName || 'WINNER').toUpperCase()} WINS`);
+    const sub = state.mode === 'tdm_5v5'
+      ? `ALPHA ${state.teamScores.alpha} — ${state.teamScores.bravo} BRAVO · VOTE FOR NEXT ARENA`
+      : 'VOTE FOR THE NEXT ARENA';
+    showBanner(title, sub, 4500);
     if (root.WeaponAudio) root.WeaponAudio.roundHorn(true);
     if (typeof callbacks.onMatchEnd === 'function') {
       callbacks.onMatchEnd({
         winnerUid,
         winnerName,
+        winnerTeam: state.matchWinnerTeam,
         isLocalWinner,
         mode: state.mode,
         mapId: state.mapId,
+        teamScores: { ...state.teamScores },
+        finalKill: state.finalKill,
+        xpReport: state.lastMatchXpReport,
         players: serializePlayersList()
       });
     }
@@ -1848,7 +1926,16 @@
     const incomingIds = new Set();
     for (const item of list) {
       incomingIds.add(item.uid);
-      const rec = ensurePlayerRecord(item.uid, item.name, item.spawnIdx);
+      const rec = ensurePlayerRecord(item.uid, item.name, item.spawnIdx, {
+        isBot: Boolean(item.isBot),
+        botType: Number.isFinite(item.botType) ? item.botType : null,
+        team: item.team || '',
+        skillTier: item.skillTier || 'solid',
+        skillRating: Number(item.skillRating) || 1000,
+        level: Number(item.level) || 1,
+        prestige: Number(item.prestige) || 0,
+        skillProfile: item.skillProfile || null
+      });
       rec.hp = item.hp;
       rec.alive = item.alive;
       rec.score = item.score;
@@ -1859,20 +1946,12 @@
       rec.isBot = Boolean(item.isBot);
       rec.botType = Number.isFinite(item.botType) ? item.botType : null;
       if (typeof item.team === 'string') rec.team = item.team;
-      if (typeof item.squad === 'string') rec.squad = item.squad;
-      if (typeof item.skillTier === 'string') rec.skillTier = item.skillTier;
-      if (item.econ && typeof item.econ === 'object') {
-        rec.econ = {
-          ...(rec.econ || {}),
-          ...item.econ,
-          utility: { ...((item.econ && item.econ.utility) || {}) }
-        };
-      }
       if (Number.isFinite(item.x)) rec.x = item.x;
       if (Number.isFinite(item.y)) rec.y = item.y;
       if (Number.isFinite(item.z)) rec.z = item.z;
       if (Number.isFinite(item.yaw)) rec.yaw = item.yaw;
       rec.ct = Number(item.ct) || 0;
+
       if (item.uid === state.localUid) {
         state.localHp = item.hp;
         state.localAlive = item.alive;
@@ -1882,7 +1961,6 @@
           isBot: Boolean(item.isBot),
           botType: item.botType,
           team: rec.team,
-          hasBomb: Boolean(item.hasBomb),
           x: item.x,
           y: item.y,
           z: item.z,
@@ -1904,6 +1982,81 @@
   }
 
   // ---------- Host Handling of Incoming Peer Messages ----------
+  function hostAdmitHumanPeer(peerUid, displayName, meta) {
+    const peerEntry = hostPeers.get(peerUid);
+    const maxHumans = state.mode === 'tdm_5v5' ? TDM_MAX_HUMANS : FFA_MAX_HUMANS;
+    if (!state.players.has(peerUid) && countHumanPlayers() >= maxHumans) {
+      hostRemovePeer(peerUid);
+      return null;
+    }
+    const existing = state.players.get(peerUid);
+    const assignedTeam = state.mode === 'tdm_5v5'
+      ? ((existing && existing.team) || pickBalancedTeamForHuman())
+      : '';
+    const sp = state.mode === 'tdm_5v5'
+      ? pickTdmSpawn(assignedTeam, arenaLevelData, Array.from(state.players.values()))
+      : getSpawnForIndex(Math.floor(Math.random() * Math.max(1, arenaSpawns.length)));
+
+    const rec = ensurePlayerRecord(peerUid, displayName || 'Runner', sp.spawnIdx || 0, {
+      isBot: false,
+      botType: null,
+      team: assignedTeam,
+      level: meta && Number.isFinite(meta.level) ? meta.level : 1,
+      prestige: meta && Number.isFinite(meta.prestige) ? meta.prestige : 0,
+      skillRating: meta && Number.isFinite(meta.skillRating) ? meta.skillRating : 1000
+    });
+    rec.isBot = false;
+    rec.team = assignedTeam;
+    if (!existing) {
+      rec.hp = 100;
+      rec.alive = true;
+      rec.x = sp.x;
+      rec.y = sp.y;
+      rec.z = sp.z;
+      rec.yaw = sp.yaw || 0;
+    }
+    if (peerEntry) peerEntry.joined = true;
+
+    // Auto-reconcile bots so the joining human seamlessly replaces 1 bot on their team (or in FFA)
+    reconcileLobbyBots({ forceSync: true });
+
+    if (root.CombatSystem) {
+      root.CombatSystem.upsertRemoteAvatar(peerUid, {
+        name: rec.name,
+        isBot: false,
+        team: rec.team,
+        x: rec.x,
+        y: rec.y,
+        z: rec.z,
+        yaw: rec.yaw,
+        hp: rec.hp,
+        alive: rec.alive,
+        snap: true
+      });
+    }
+    if (state.phase === 'warmup') {
+      hostStartRoundOrMatch(true);
+    } else {
+      broadcastGame({
+        t: 'player_joined',
+        uid: peerUid,
+        name: rec.name,
+        team: rec.team,
+        spawnIdx: rec.spawnIdx,
+        spawnPos: { x: rec.x, y: rec.y, z: rec.z, yaw: rec.yaw },
+        phase: state.phase,
+        round: state.round,
+        teamScores: { ...state.teamScores },
+        lobbyTargetSr: state.lobbyTargetSr,
+        players: serializePlayersList()
+      });
+      broadcastFullSnapshot();
+      syncLobbyMetaNow();
+      emitState();
+    }
+    return rec;
+  }
+
   function onHostGameMessage(peerUid, raw) {
     let msg;
     try { msg = JSON.parse(raw); } catch (_) { return; }
@@ -1915,64 +2068,23 @@
     }
 
     if (msg.t === 'hello') {
-      const peerEntry = hostPeers.get(peerUid);
-      if (peerEntry && peerEntry.joined) {
+      const rec = state.players.get(peerUid);
+      if (rec) {
+        if (msg.name) rec.name = String(msg.name).slice(0, 24);
+        if (Number.isFinite(msg.level)) rec.level = Math.max(1, Math.min(55, Math.floor(msg.level)));
+        if (Number.isFinite(msg.prestige)) rec.prestige = Math.max(0, Math.min(10, Math.floor(msg.prestige)));
+        if (Number.isFinite(msg.skillRating)) rec.skillRating = Math.max(400, Math.min(2400, Math.round(msg.skillRating)));
+        reconcileLobbyBots({ forceSync: true });
         broadcastFullSnapshot();
-        return;
-      }
-      let replacementSpawnIdx = null;
-      if (peerEntry && peerEntry.replacingBotUid) {
-        replacementSpawnIdx = hostRemoveBotForReplacement(peerEntry.replacingBotUid);
-        peerEntry.replacingBotUid = null;
-      }
-      const rec = ensurePlayerRecord(peerUid, msg.name || 'Runner');
-      if (replacementSpawnIdx != null) rec.spawnIdx = replacementSpawnIdx;
-      else rec.spawnIdx = findAvailableSpawnIndex();
-      rec.hp = 100;
-      rec.alive = true;
-      const spawn = getSpawnForIndex(rec.spawnIdx);
-      rec.x = spawn.x;
-      rec.y = spawn.y;
-      rec.z = spawn.z;
-      rec.yaw = spawn.yaw || 0;
-
-      if (state.phase === 'warmup' && state.players.size >= 2) {
-        hostStartRoundOrMatch(true);
-      } else {
-        if (root.CombatSystem) {
-          root.CombatSystem.upsertRemoteAvatar(peerUid, {
-            name: rec.name,
-            x: spawn.x,
-            y: spawn.y,
-            z: spawn.z,
-            yaw: rec.yaw,
-            hp: 100,
-            alive: true,
-            snap: true
-          });
-        }
-        if (state.phase === 'live' || state.phase === 'countdown') {
-          broadcastGame({
-            t: 'player_joined',
-            uid: peerUid,
-            name: rec.name,
-            spawnIdx: rec.spawnIdx,
-            phase: state.phase,
-            round: state.round,
-            freezeTimer: state.freezeTimer,
-            players: serializePlayersList()
-          });
-        } else {
-          broadcastFullSnapshot();
-        }
-        syncLobbyMetaNow();
         emitState();
+      } else {
+        hostAdmitHumanPeer(peerUid, msg.name || 'Runner', msg);
       }
       return;
     }
 
     if (msg.t === 'shot') {
-      // Relay visual tracer to other peers + local host view
+      const shooter = state.players.get(peerUid);
       const tracerMsg = {
         t: 'remote_tracer',
         fromUid: peerUid,
@@ -1982,6 +2094,9 @@
       };
       broadcastGame(tracerMsg, peerUid);
       if (typeof callbacks.onRemoteTracer === 'function') callbacks.onRemoteTracer(tracerMsg);
+      if (!msg.suppressed && shooter) {
+        reportWeaponFire(peerUid, { x: msg.sx, z: msg.sz }, shooter.team, false);
+      }
       if (msg.hitKind === 'player' && msg.hitId && msg.damage > 0) {
         hostResolveDamage(peerUid, msg.hitId, msg.damage, msg.slot, msg.isHeadshot);
       }
@@ -2014,39 +2129,6 @@
       return;
     }
 
-    if (msg.t === 'demo_buy' && typeof msg.itemId === 'string') {
-      hostHandleDemolitionBuy(peerUid, msg.itemId);
-      return;
-    }
-
-    if (msg.t === 'demo_panel_dmg' && msg.panelId) {
-      if (root.DestructionSystem && typeof root.DestructionSystem.damagePanel === 'function') {
-        root.DestructionSystem.damagePanel(msg.panelId, Number(msg.damage) || 25, msg.weaponId || 'rifle');
-      }
-      broadcastGame(msg, peerUid);
-      return;
-    }
-
-    if (msg.t === 'demo_util') {
-      hostHandleDemolitionUtility(peerUid, msg);
-      return;
-    }
-
-    if (msg.t === 'demo_bomb_drop') {
-      hostHandleBombDrop(peerUid, msg.pos);
-      return;
-    }
-
-    if (msg.t === 'demo_bomb_step') {
-      hostStepBombForPlayer(peerUid, Boolean(msg.holding), msg.pos, Number(msg.dt) || 0.05);
-      return;
-    }
-
-    if (msg.t === 'demo_comm') {
-      hostHandleTacticalComm(peerUid, msg.commId, msg.pos);
-      return;
-    }
-
     if (msg.t === 'rematch_request' && state.phase === 'match_over') {
       if (state.mapVote.active) {
         hostFinalizeMapVote();
@@ -2061,27 +2143,23 @@
     try { msg = JSON.parse(raw); } catch (_) { return; }
     if (!msg || typeof msg.x !== 'number') return;
     const rec = state.players.get(peerUid);
-    // Pose channels can open just before the reliable game channel; wait for
-    // the authoritative player record instead of creating an untyped avatar.
     if (!rec) return;
     const ct = Number(msg.ct) || 0;
-    if (rec) {
-      if (msg.slot) rec.slot = msg.slot;
-      rec.x = msg.x;
-      rec.y = msg.y;
-      rec.z = msg.z;
-      rec.yaw = msg.yaw || 0;
-      rec.ct = ct;
-    }
+    if (msg.slot) rec.slot = msg.slot;
+    rec.x = msg.x;
+    rec.y = msg.y;
+    rec.z = msg.z;
+    rec.yaw = msg.yaw || 0;
+    rec.ct = ct;
     if (root.CombatSystem) {
       root.CombatSystem.upsertRemoteAvatar(peerUid, {
-        name: rec ? rec.name : 'Player',
-        isBot: Boolean(rec && rec.isBot),
-        botType: rec ? rec.botType : null,
+        name: rec.name,
+        isBot: Boolean(rec.isBot),
+        botType: rec.botType,
+        team: rec.team,
         x: msg.x, y: msg.y, z: msg.z, yaw: msg.yaw || 0, slot: msg.slot || 'rifle', ct
       });
     }
-    // Fan out pose to all other peers in star topology
     broadcastPose({
       t: 'p',
       uid: peerUid,
@@ -2101,12 +2179,20 @@
         if (state.lobby) state.lobby.mapId = msg.mapId;
         if (typeof callbacks.onMapChange === 'function') callbacks.onMapChange(msg.mapId);
       }
-      state.mode = msg.mode || state.mode;
-      state.phase = msg.phase || 'warmup';
+      state.mode = normalizeMode(msg.mode || state.mode);
+      state.phase = msg.phase || 'live';
       state.round = msg.round || 1;
       state.freezeTimer = msg.freezeTimer || 0;
+      if (msg.teamScores) {
+        state.teamScores.alpha = Number(msg.teamScores.alpha) || 0;
+        state.teamScores.bravo = Number(msg.teamScores.bravo) || 0;
+      }
+      if (Number.isFinite(msg.matchElapsedSec)) state.matchElapsedSec = msg.matchElapsedSec;
+      if (Number.isFinite(msg.lobbyTargetSr)) state.lobbyTargetSr = msg.lobbyTargetSr;
       state.matchWinnerUid = msg.matchWinnerUid || null;
       state.matchWinnerName = msg.matchWinnerName || '';
+      state.matchWinnerTeam = msg.matchWinnerTeam || '';
+      if (msg.finalKill) state.finalKill = msg.finalKill;
       if (msg.vote && Array.isArray(msg.vote.options)) {
         state.mapVote = {
           active: true,
@@ -2118,96 +2204,9 @@
       } else {
         resetMapVoteState();
       }
-      if (msg.demo) {
-        demoMatch = msg.demo;
-        if (root.TacticalMapCatalog && typeof root.TacticalMapCatalog.setBuyBarriersActive === 'function') {
-          root.TacticalMapCatalog.setBuyBarriersActive(tacticalLevelData, demoMatch.phase === 'buy');
-        }
-      }
       if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
-      if (root.CombatSystem) root.CombatSystem.setWarmupBotsVisible(state.phase === 'warmup');
+      if (root.CombatSystem) root.CombatSystem.setWarmupBotsVisible(false);
       emitState();
-      return;
-    }
-
-    if (msg.t === 'demo_round_start') {
-      demoMatch = msg.demo || demoMatch;
-      state.mode = 'demolition_5v5';
-      state.round = msg.round || 1;
-      state.phase = 'buy';
-      state.localHp = 100;
-      state.localAlive = true;
-      state.respawnTimer = 0;
-      lastLocalDeathBreakdown = null;
-      resetMapVoteState();
-      if (root.DestructionSystem && typeof root.DestructionSystem.resetRound === 'function') root.DestructionSystem.resetRound();
-      if (root.UtilitySystem && typeof root.UtilitySystem.clearRound === 'function') root.UtilitySystem.clearRound();
-      if (root.TacticalMapCatalog && typeof root.TacticalMapCatalog.setBuyBarriersActive === 'function') {
-        root.TacticalMapCatalog.setBuyBarriersActive(tacticalLevelData, true);
-      }
-      if (root.CombatSystem) {
-        root.CombatSystem.setWarmupBotsVisible(false);
-        root.CombatSystem.resetAmmo();
-      }
-      if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
-      const mySp = msg.spawns && msg.spawns[state.localUid];
-      const localRec = state.players.get(state.localUid);
-      const sp = mySp || getTacticalSpawn(localRec ? localRec.team : 'atk', 0);
-      if (typeof callbacks.onLocalRespawn === 'function') callbacks.onLocalRespawn(sp, false);
-      const sideLabel = localRec && localRec.team === 'atk' ? 'ATTACKERS · PLANT THE BOMB' : 'DEFENDERS · HOLD THE SITES';
-      showBanner(`ROUND ${state.round} · BUY PHASE`, `${sideLabel} · PRESS B TO BUY`, 2600);
-      if (root.WeaponAudio) root.WeaponAudio.roundHorn(false);
-      emitState();
-      return;
-    }
-
-    if (msg.t === 'demo_live') {
-      if (msg.demo) demoMatch = msg.demo;
-      state.phase = 'live';
-      if (root.TacticalMapCatalog && typeof root.TacticalMapCatalog.setBuyBarriersActive === 'function') {
-        root.TacticalMapCatalog.setBuyBarriersActive(tacticalLevelData, false);
-      }
-      showBanner(`ROUND ${state.round} LIVE`, 'ELIMINATE HOSTILES OR COMPLETE OBJECTIVE', 1600);
-      if (root.WeaponAudio) root.WeaponAudio.roundHorn(false);
-      emitState();
-      return;
-    }
-
-    if (msg.t === 'demo_round_end') {
-      if (msg.demo) demoMatch = msg.demo;
-      state.phase = demoMatch ? demoMatch.phase : 'post_round';
-      if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
-      const winLabel = msg.winSide === 'atk' ? 'ATTACKERS' : 'DEFENDERS';
-      showBanner(msg.halftime ? 'HALFTIME · SWITCHING SIDES' : `${winLabel} WIN ROUND ${state.round}`, String(msg.reason || '').toUpperCase().replace(/_/g, ' '), 3000);
-      if (root.WeaponAudio) root.WeaponAudio.roundHorn(true);
-      emitState();
-      return;
-    }
-
-    if (msg.t === 'demo_sync') {
-      if (msg.demo) demoMatch = msg.demo;
-      if (msg.phase) state.phase = msg.phase;
-      if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
-      emitState();
-      return;
-    }
-
-    if (msg.t === 'demo_panel_dmg' && msg.panelId) {
-      if (root.DestructionSystem && typeof root.DestructionSystem.damagePanel === 'function') {
-        root.DestructionSystem.damagePanel(msg.panelId, Number(msg.damage) || 25, msg.weaponId || 'rifle');
-      }
-      return;
-    }
-
-    if (msg.t === 'demo_util_fx') {
-      applyDemolitionUtilityVisuals(msg);
-      return;
-    }
-
-    if (msg.t === 'demo_ping' && msg.pos) {
-      if (root.UtilitySystem && typeof root.UtilitySystem.addTacticalPing === 'function') {
-        root.UtilitySystem.addTacticalPing(msg.pos, msg.label || 'PING', msg.team || 'atk', msg.senderName || 'TEAM');
-      }
       return;
     }
 
@@ -2215,19 +2214,34 @@
       state.mode = normalizeMode(msg.mode || state.mode);
       state.round = msg.round || 1;
       state.phase = msg.phase || 'live';
-      state.freezeTimer = msg.freezeTimer || 0;
+      state.freezeTimer = 0;
       state.localHp = 100;
       state.localAlive = true;
       state.respawnTimer = 0;
+      state.teamScores = msg.teamScores ? { alpha: Number(msg.teamScores.alpha) || 0, bravo: Number(msg.teamScores.bravo) || 0 } : { alpha: 0, bravo: 0 };
+      state.matchElapsedSec = 0;
+      if (Number.isFinite(msg.lobbyTargetSr)) state.lobbyTargetSr = msg.lobbyTargetSr;
+      resetLocalMatchStats();
       resetMapVoteState();
-      if (root.CombatSystem) root.CombatSystem.setWarmupBotsVisible(false);
-      if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
-      const myIdx = (msg.spawns && typeof msg.spawns[state.localUid] === 'number') ? msg.spawns[state.localUid] : 1;
-      const sp = getSpawnForIndex(myIdx);
-      if (typeof callbacks.onLocalRespawn === 'function') {
-        callbacks.onLocalRespawn(sp, state.phase === 'countdown');
+      radarPings.clear();
+      if (root.CombatSystem) {
+        root.CombatSystem.setWarmupBotsVisible(false);
+        root.CombatSystem.resetAmmo();
+        if (typeof root.CombatSystem.resetMatchStreaks === 'function') root.CombatSystem.resetMatchStreaks();
       }
-      showBanner('FREE-FOR-ALL LIVE', `FIRST TO ${FFA_WIN_KILLS} KILLS WINS`, 2200);
+      if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
+      const mySp = msg.spawns && msg.spawns[state.localUid];
+      const sp = mySp && typeof mySp === 'object' ? mySp : getSpawnForIndex(typeof mySp === 'number' ? mySp : 0);
+      if (typeof callbacks.onLocalRespawn === 'function') {
+        callbacks.onLocalRespawn(sp, false);
+      }
+      if (state.mode === 'tdm_5v5') {
+        const localRec = state.players.get(state.localUid);
+        const teamLabel = localRec && localRec.team === 'bravo' ? 'BRAVO SQUAD' : 'ALPHA SQUAD';
+        showBanner('TEAM DEATHMATCH', `${teamLabel} · FIRST TO ${TDM_WIN_KILLS} KILLS`, 2200);
+      } else {
+        showBanner('FREE-FOR-ALL LIVE', `FIRST TO ${FFA_WIN_KILLS} KILLS WINS`, 2200);
+      }
       if (root.WeaponAudio) root.WeaponAudio.roundHorn(false);
       emitState();
       return;
@@ -2236,17 +2250,50 @@
     if (msg.t === 'player_joined') {
       state.phase = msg.phase || state.phase;
       state.round = msg.round || state.round;
-      state.freezeTimer = Number(msg.freezeTimer) || 0;
+      if (msg.teamScores) {
+        state.teamScores.alpha = Number(msg.teamScores.alpha) || 0;
+        state.teamScores.bravo = Number(msg.teamScores.bravo) || 0;
+      }
+      if (Number.isFinite(msg.lobbyTargetSr)) state.lobbyTargetSr = msg.lobbyTargetSr;
       if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
       if (msg.uid === state.localUid) {
         state.localHp = 100;
         state.localAlive = true;
         state.respawnTimer = 0;
-        const spawn = getSpawnForIndex(msg.spawnIdx || 0);
-        if (typeof callbacks.onLocalRespawn === 'function') callbacks.onLocalRespawn(spawn, true);
-        showBanner('JOINED THE MATCH', 'A HUMAN PLAYER REPLACED AN AI OPPONENT', 1800);
+        const sp = msg.spawnPos || getSpawnForIndex(msg.spawnIdx || 0);
+        if (typeof callbacks.onLocalRespawn === 'function') callbacks.onLocalRespawn(sp, false);
+        const teamSub = state.mode === 'tdm_5v5'
+          ? (msg.team === 'bravo' ? 'ASSIGNED TO BRAVO SQUAD' : 'ASSIGNED TO ALPHA SQUAD')
+          : 'REPLACED AN AI OPPONENT';
+        showBanner('JOINED THE MATCH', teamSub, 1800);
       }
       emitState();
+      return;
+    }
+
+    if (msg.t === 'radar_ping') {
+      if (msg.uid && Number.isFinite(msg.x) && Number.isFinite(msg.z)) {
+        radarPings.set(msg.uid, { uid: msg.uid, x: msg.x, z: msg.z, team: msg.team || '', atMs: Date.now() });
+      }
+      return;
+    }
+
+    if (msg.t === 'hp_sync') {
+      if (msg.teamScores) {
+        state.teamScores.alpha = Number(msg.teamScores.alpha) || 0;
+        state.teamScores.bravo = Number(msg.teamScores.bravo) || 0;
+      }
+      if (Number.isFinite(msg.matchElapsedSec)) state.matchElapsedSec = msg.matchElapsedSec;
+      if (Array.isArray(msg.hpList)) {
+        for (const row of msg.hpList) {
+          const rec = state.players.get(row.uid);
+          if (rec && rec.alive) {
+            rec.hp = row.hp;
+            if (row.uid === state.localUid) state.localHp = row.hp;
+            else if (root.CombatSystem) root.CombatSystem.upsertRemoteAvatar(row.uid, { hp: row.hp });
+          }
+        }
+      }
       return;
     }
 
@@ -2260,18 +2307,9 @@
       return;
     }
 
-    if (msg.t === 'round_won') {
-      state.phase = 'round_over';
-      if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
-      showBanner(`${msg.winnerName} WINS ROUND`, `ROUND ${msg.round} COMPLETE`, 2200);
-      if (root.WeaponAudio) root.WeaponAudio.roundHorn(true);
-      emitState();
-      return;
-    }
-
     if (msg.t === 'respawn_player') {
       if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
-      const sp = getSpawnForIndex(msg.spawnIdx || 0);
+      const sp = msg.spawnPos || getSpawnForIndex(msg.spawnIdx || 0);
       if (msg.uid === state.localUid) {
         state.localHp = 100;
         state.localAlive = true;
@@ -2287,8 +2325,12 @@
     }
 
     if (msg.t === 'match_over') {
+      if (msg.teamScores) {
+        state.teamScores.alpha = Number(msg.teamScores.alpha) || 0;
+        state.teamScores.bravo = Number(msg.teamScores.bravo) || 0;
+      }
       if (Array.isArray(msg.players)) applyPlayersSnapshot(msg.players);
-      handleMatchOverLocally(msg.winnerUid, msg.winnerName, msg.vote || null);
+      handleMatchOverLocally(msg.winnerUid, msg.winnerName, msg.vote || null, msg.winnerTeam || '', msg.finalKill || null);
       return;
     }
 
@@ -2330,12 +2372,17 @@
     const rec = state.players.get(msg.uid);
     if (!rec) return;
     const ct = Number(msg.ct) || 0;
+    rec.x = msg.x;
+    rec.y = msg.y;
+    rec.z = msg.z;
+    rec.yaw = msg.yaw || 0;
     rec.ct = ct;
     if (root.CombatSystem) {
       const payload = {
-        name: rec ? rec.name : 'Player',
-        isBot: Boolean(rec && rec.isBot),
-        botType: rec ? rec.botType : null,
+        name: rec.name,
+        isBot: Boolean(rec.isBot),
+        botType: rec.botType,
+        team: rec.team,
         x: msg.x, y: msg.y, z: msg.z, yaw: msg.yaw || 0, slot: msg.slot || 'rifle', ct
       };
       if (typeof msg.gx === 'number' && typeof msg.gy === 'number' && typeof msg.gz === 'number') {
@@ -2355,19 +2402,9 @@
 
     let entry = hostPeers.get(peerUid);
     if (!entry) {
-      console.info('[Velocity Netcode] discovered joining peer', {
-        peerUid, displayName: peerDoc.displayName, phase: state.phase,
-        players: Array.from(state.players.values()).map((p) => ({ uid: p.uid, name: p.name, isBot: Boolean(p.isBot) }))
-      });
-      let replacingBotUid = null;
-      const capacity = state.lobby.maxPlayers || 2;
-      if (!state.players.has(peerUid) && state.players.size >= capacity) {
-        replacingBotUid = findUnreservedBotUid();
-        console.info('[Velocity Netcode] peer needs a seat', { peerUid, capacity, currentPlayers: state.players.size, replacingBotUid });
-        if (!replacingBotUid) {
-          console.warn('[Velocity Netcode] rejecting peer: lobby full and no replaceable bot', { peerUid });
-          return;
-        }
+      const maxHumans = state.mode === 'tdm_5v5' ? TDM_MAX_HUMANS : FFA_MAX_HUMANS;
+      if (!state.players.has(peerUid) && countHumanPlayers() >= maxHumans) {
+        return;
       }
 
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
@@ -2376,7 +2413,6 @@
         poseCh: null,
         gameCh: null,
         displayName: peerDoc.displayName || 'Player',
-        replacingBotUid,
         joined: false,
         offerApplied: false,
         candSet: new Set(),
@@ -2396,96 +2432,7 @@
         } else if (ch.label === 'game') {
           entry.gameCh = ch;
           ch.onopen = () => {
-            console.info('[Velocity Netcode] peer game channel opened', {
-              peerUid, joined: entry.joined, reservedBotUid: entry.replacingBotUid,
-              role: state.role, phase: state.phase, playerCount: state.players.size
-            });
-            if (state.mode === 'demolition_5v5') {
-              const humanCountNow = countHumanPlayers();
-              if (humanCountNow >= (state.lobby.maxPlayers || 4)) {
-                hostRemovePeer(peerUid);
-                return;
-              }
-              const rec = hostAssignJoiningHumanInDemolition(peerUid, entry.displayName);
-              entry.joined = true;
-              if (root.CombatSystem) {
-                root.CombatSystem.upsertRemoteAvatar(peerUid, {
-                  name: rec.name,
-                  team: rec.team,
-                  hasBomb: Boolean(demoMatch && demoMatch.bomb && demoMatch.bomb.carrierUid === peerUid),
-                  x: rec.x, y: rec.y, z: rec.z, yaw: rec.yaw,
-                  hp: rec.hp, alive: rec.alive, snap: true
-                });
-                root.CombatSystem.syncArenaBots(serializePlayersList());
-              }
-              broadcastFullSnapshot();
-              syncLobbyMetaNow();
-              emitState();
-              return;
-            }
-            // Re-check seats at the moment the data channel opens. A pending
-            // join can overlap the 60-second bot timer or another join.
-            if (!entry.replacingBotUid && state.players.size >= (state.lobby.maxPlayers || 4)) {
-              entry.replacingBotUid = findUnreservedBotUid();
-            }
-            if (state.players.size >= (state.lobby.maxPlayers || 4) && !entry.replacingBotUid) {
-              hostRemovePeer(peerUid);
-              return;
-            }
-
-            let replacementSpawnIdx = null;
-            if (entry.replacingBotUid) {
-              const replacedUid = entry.replacingBotUid;
-              replacementSpawnIdx = hostRemoveBotForReplacement(replacedUid);
-              console.info('[Velocity Netcode] bot seat replacement', {
-                peerUid, replacedUid, replacementSucceeded: replacementSpawnIdx != null,
-                remainingBotUids: Array.from(state.players.values()).filter((p) => p.isBot).map((p) => p.uid)
-              });
-              entry.replacingBotUid = null;
-            }
-            const rec = ensurePlayerRecord(peerUid, entry.displayName);
-            if (replacementSpawnIdx != null) rec.spawnIdx = replacementSpawnIdx;
-            else rec.spawnIdx = findAvailableSpawnIndex();
-            rec.hp = 100;
-            rec.alive = true;
-            const spawn = getSpawnForIndex(rec.spawnIdx);
-            rec.x = spawn.x;
-            rec.y = spawn.y;
-            rec.z = spawn.z;
-            rec.yaw = spawn.yaw || 0;
-            entry.joined = true;
-            console.info('[Velocity Netcode] peer assigned to match', {
-              peerUid, phase: state.phase, playerCount: state.players.size,
-              roster: serializePlayersList().map((p) => ({ uid: p.uid, isBot: Boolean(p.isBot), alive: p.alive }))
-            });
-
-            if (state.phase === 'warmup' && state.players.size >= 2) {
-              hostStartRoundOrMatch(true);
-            } else {
-              if (root.CombatSystem) {
-                root.CombatSystem.upsertRemoteAvatar(peerUid, {
-                  name: rec.name,
-                  x: spawn.x, y: spawn.y, z: spawn.z, yaw: rec.yaw,
-                  hp: 100, alive: true, snap: true
-                });
-              }
-              if (state.phase === 'live' || state.phase === 'countdown') {
-                broadcastGame({
-                  t: 'player_joined',
-                  uid: peerUid,
-                  name: rec.name,
-                  spawnIdx: rec.spawnIdx,
-                  phase: state.phase,
-                  round: state.round,
-                  freezeTimer: state.freezeTimer,
-                  players: serializePlayersList()
-                });
-              } else {
-                broadcastFullSnapshot();
-              }
-              syncLobbyMetaNow();
-              emitState();
-            }
+            hostAdmitHumanPeer(peerUid, entry.displayName, {});
           };
           ch.onmessage = (m) => onHostGameMessage(peerUid, m.data);
           ch.onclose = () => hostRemovePeer(peerUid);
@@ -2493,8 +2440,6 @@
       };
 
       pc.onconnectionstatechange = () => {
-        // "disconnected" is often a temporary ICE state while browsers gather
-        // candidates or switch network routes. Don't destroy a viable join yet.
         if (pc.connectionState === 'connected' || pc.connectionState === 'completed') {
           if (entry.disconnectTimer) {
             clearTimeout(entry.disconnectTimer);
@@ -2519,8 +2464,6 @@
       pc.onicecandidate = (ev) => {
         if (!ev.candidate || entry.answerCandidates.length >= 30) return;
         entry.answerCandidates.push(JSON.stringify(ev.candidate.toJSON()));
-        // Keep trickling host ICE candidates after the initial answer is written.
-        // Serialize writes so an older candidate list cannot overwrite a newer one.
         if (entry.answerStarted) {
           entry.answerWriteChain = entry.answerWriteChain.then(() =>
             root.DailyBackend.writePeerAnswer(
@@ -2534,7 +2477,6 @@
       };
     }
 
-    // Apply offer SDP once
     if (!entry.offerApplied && peerDoc.offerSdp) {
       entry.offerApplied = true;
       try {
@@ -2542,7 +2484,6 @@
         const answer = await entry.pc.createAnswer();
         await entry.pc.setLocalDescription(answer);
 
-        // Wait briefly for initial STUN ICE candidates so answer writes cleanly in 1 shot
         await new Promise((resolve) => {
           let done = false;
           const finish = () => { if (!done) { done = true; resolve(); } };
@@ -2555,7 +2496,6 @@
           };
         });
 
-        // Queue the initial answer before any later trickle-candidate updates.
         entry.answerStarted = true;
         entry.answerWriteChain = entry.answerWriteChain.then(() =>
           root.DailyBackend.writePeerAnswer(
@@ -2574,7 +2514,6 @@
       }
     }
 
-    // Apply any newly received offer ICE candidates
     if (entry.offerApplied && entry.remoteDescriptionSet && Array.isArray(peerDoc.offerCandidates)) {
       for (const rawC of peerDoc.offerCandidates) {
         if (entry.candSet.has(rawC)) continue;
@@ -2582,7 +2521,6 @@
         try {
           await entry.pc.addIceCandidate(new RTCIceCandidate(JSON.parse(rawC)));
         } catch (err) {
-          // Permit a later snapshot to retry candidates that arrived out of order.
           entry.candSet.delete(rawC);
           console.warn('Host ICE candidate error:', err);
         }
@@ -2592,7 +2530,6 @@
 
   function hostRemovePeer(peerUid) {
     const entry = hostPeers.get(peerUid);
-    // Multiple close/state-change events can fire for the same peer.
     if (!entry) return;
     if (entry.disconnectTimer) {
       clearTimeout(entry.disconnectTimer);
@@ -2602,90 +2539,81 @@
     try { entry.gameCh && entry.gameCh.close(); } catch (_) {}
     try { entry.pc && entry.pc.close(); } catch (_) {}
     hostPeers.delete(peerUid);
-    const departing = state.players.get(peerUid);
     state.players.delete(peerUid);
     if (root.CombatSystem) root.CombatSystem.removeRemoteAvatar(peerUid);
     if (state.lobby && root.DailyBackend) {
       root.DailyBackend.deletePeerDoc(state.lobby.lobbyId, peerUid).catch(() => {});
     }
-    if (state.mode === 'demolition_5v5' && departing && state.role === 'host') {
-      // Refill departed human seat with a solo-queue bot on the same team so 5v5 stays balanced!
-      const usedNames = Array.from(state.players.values()).map((p) => p.name);
-      const botName = root.BotAISystem && typeof root.BotAISystem.generatePlayerName === 'function'
-        ? root.BotAISystem.generatePlayerName(usedNames)
-        : 'sub_bot';
-      const botUid = `ai_sub_${Date.now()}_${Math.floor(Math.random() * 999)}`;
-      const sub = ensurePlayerRecord(botUid, botName, departing.spawnIdx || 0);
-      sub.isBot = true;
-      sub.botType = Math.floor(Math.random() * 4);
-      sub.team = departing.team || 'def';
-      sub.squad = departing.squad || 'bravo';
-      sub.skillTier = 'solid';
-      sub.hp = departing.alive ? departing.hp : 0;
-      sub.alive = Boolean(departing.alive);
-      sub.x = departing.x;
-      sub.y = departing.y;
-      sub.z = departing.z;
-      sub.yaw = departing.yaw || 0;
-      if (demoMatch && demoMatch.bomb && demoMatch.bomb.carrierUid === peerUid) {
-        demoMatch.bomb.carrierUid = botUid;
-      }
-      if (root.CombatSystem) root.CombatSystem.syncArenaBots(serializePlayersList());
-      broadcastFullSnapshot();
-      syncLobbyMetaNow();
-      emitState();
-      return;
-    }
-    if (state.players.size < 2 && state.role === 'host') {
-      hostStartRoundOrMatch(false);
-    } else {
+    if (state.role === 'host') {
+      // Backfill the vacated human seat with an SBMM bot immediately so TDM stays 5v5 and FFA stays 4P!
+      reconcileLobbyBots({ forceSync: true });
       broadcastFullSnapshot();
       syncLobbyMetaNow();
       emitState();
     }
-    // Refill a vacated FFA seat without resetting an already-running lobby timer.
-    scheduleLobbyBotFill();
   }
 
   // ---------- Public Session Starters ----------
-  function startSoloWarmup(mapId, mode) {
+  function startSoloArena(mapId, mode) {
     const cleanMode = normalizeMode(mode);
-    const isTacMap = root.TacticalMapCatalog && typeof root.TacticalMapCatalog.isTacticalMapId === 'function' && root.TacticalMapCatalog.isTacticalMapId(mapId);
-    if (cleanMode === 'demolition_5v5' && isTacMap) {
-      return startSoloDemolition(mapId);
+    const cleanMap = normalizeArenaMapId(mapId, true);
+    if (cleanMap === 'sandbox') {
+      return startSandboxWarmup();
     }
     leaveSession(true);
     const id = getLocalIdentity();
+    state.role = 'host';
+    state.mapId = cleanMap;
+    state.mode = cleanMode;
+    state.lobby = null;
+    state.localUid = id.uid;
+    state.localName = id.name;
+    resetMatchStructures();
+
+    ensurePlayerRecord(id.uid, id.name, 0, {
+      isBot: false,
+      team: cleanMode === 'tdm_5v5' ? 'alpha' : '',
+      level: id.level,
+      prestige: id.prestige,
+      skillRating: id.skillRating
+    });
+    hostStartRoundOrMatch(true);
+    return getPublicState();
+  }
+
+  function startSandboxWarmup() {
+    leaveSession(true);
+    const id = getLocalIdentity();
     state.role = 'warmup';
-    state.mapId = normalizeArenaMapId(mapId, true);
+    state.mapId = 'sandbox';
     state.mode = 'ffa_4p';
     state.lobby = null;
     state.localUid = id.uid;
     state.localName = id.name;
     state.phase = 'warmup';
-    state.statusText = state.mapId === 'sandbox' ? 'SANDBOX SPARRING · ADAPTIVE AI' : 'SOLO WARMUP · ADAPTIVE AI';
+    state.statusText = 'SANDBOX SPARRING · ADAPTIVE AI';
     resetMatchStructures();
-    ensurePlayerRecord(id.uid, id.name, 0);
+    ensurePlayerRecord(id.uid, id.name, 0, {
+      isBot: false,
+      level: id.level,
+      prestige: id.prestige,
+      skillRating: id.skillRating
+    });
     emitState();
     return getPublicState();
   }
 
-  function startSoloDemolition(mapId) {
-    leaveSession(true);
-    const id = getLocalIdentity();
-    const targetMap = (root.TacticalMapCatalog && root.TacticalMapCatalog.isTacticalMapId(mapId))
-      ? mapId
-      : 'tac_citadel';
-    state.role = 'host';
-    state.mapId = targetMap;
-    state.mode = 'demolition_5v5';
-    state.lobby = null;
-    state.localUid = id.uid;
-    state.localName = id.name;
-    resetMatchStructures();
-    hostInitDemolitionRoster([{ uid: id.uid, name: id.name }]);
-    hostStartDemolitionRound(true);
-    return getPublicState();
+  function startSoloTdm(mapId) {
+    return startSoloArena(mapId || 'arena_nuketown', 'tdm_5v5');
+  }
+
+  function startSoloFfa(mapId) {
+    return startSoloArena(mapId || 'arena_nuketown', 'ffa_4p');
+  }
+
+  function startSoloWarmup(mapId, mode) {
+    if (mapId === 'sandbox') return startSandboxWarmup();
+    return startSoloArena(mapId || 'arena_nuketown', mode || 'tdm_5v5');
   }
 
   async function hostLobby(opts) {
@@ -2693,9 +2621,10 @@
     leaveSession(true);
     const id = getLocalIdentity();
     const lobby = await root.DailyBackend.createLobby(opts);
+    const cleanMode = normalizeMode(lobby.mode);
     state.role = 'host';
-    state.mapId = lobby.mapId;
-    state.mode = normalizeMode(lobby.mode);
+    state.mapId = normalizeArenaMapId(lobby.mapId, false);
+    state.mode = cleanMode;
     state.lobby = lobby;
     state.localUid = id.uid;
     state.localName = id.name;
@@ -2705,11 +2634,13 @@
       : `HOSTING PUBLIC · ${lobby.roomName.toUpperCase()}`;
     resetMatchStructures();
 
-    if (state.mode === 'demolition_5v5') {
-      hostInitDemolitionRoster([{ uid: id.uid, name: id.name }]);
-    } else {
-      ensurePlayerRecord(id.uid, id.name, 0);
-    }
+    ensurePlayerRecord(id.uid, id.name, 0, {
+      isBot: false,
+      team: cleanMode === 'tdm_5v5' ? 'alpha' : '',
+      level: id.level,
+      prestige: id.prestige,
+      skillRating: id.skillRating
+    });
 
     unsubPeers = root.DailyBackend.subscribeLobbyPeers(lobby.lobbyId, (peers) => {
       for (const pDoc of peers) {
@@ -2721,16 +2652,13 @@
       syncLobbyMetaNow();
     }, HEARTBEAT_INTERVAL_MS);
 
-    if (state.mode === 'demolition_5v5') {
-      // Demolition 5v5 starts immediately with 9 solo-queue bots; up to 3 joining humans replace bots auto-balanced!
-      setTimeout(() => {
-        if (state.role === 'host' && state.mode === 'demolition_5v5') {
-          hostStartDemolitionRound(true);
-        }
-      }, 150);
-    } else {
-      scheduleLobbyBotFill();
-    }
+    // Immediately auto-populate empty seats with SBMM bots & launch live match!
+    // Joining real humans seamlessly replace bots via reconcileLobbyBots().
+    setTimeout(() => {
+      if (state.role === 'host' && state.lobby && state.lobby.lobbyId === lobby.lobbyId) {
+        hostStartRoundOrMatch(true);
+      }
+    }, 140);
 
     emitState();
     return lobby;
@@ -2744,7 +2672,6 @@
       throw new Error('You are already the host of this server.');
     }
 
-    // Never let a failed P2P connection quietly turn into a solo bot match.
     leaveSession(true);
     state.role = 'client';
     state.mapId = normalizeArenaMapId(lobby.mapId, false);
@@ -2755,7 +2682,12 @@
     state.phase = 'warmup';
     state.statusText = `CONNECTING TO ${lobby.roomName.toUpperCase()}...`;
     resetMatchStructures();
-    ensurePlayerRecord(id.uid, id.name, 1);
+    ensurePlayerRecord(id.uid, id.name, 1, {
+      isBot: false,
+      level: id.level,
+      prestige: id.prestige,
+      skillRating: id.skillRating
+    });
     emitState();
 
     const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
@@ -2791,7 +2723,15 @@
       if (state.role !== 'client' || clientGameCh !== gameChannel) return;
       clientConnected = true;
       state.statusText = `CONNECTED · ${lobby.roomName.toUpperCase()}`;
-      sendToHostGame({ t: 'hello', uid: state.localUid, name: state.localName });
+      const me = getLocalIdentity();
+      sendToHostGame({
+        t: 'hello',
+        uid: state.localUid,
+        name: state.localName,
+        level: me.level,
+        prestige: me.prestige,
+        skillRating: me.skillRating
+      });
       emitState();
       settleConnection();
     };
@@ -2816,7 +2756,6 @@
     pc.onicecandidate = (ev) => {
       if (!ev.candidate || offerCandidates.length >= 30) return;
       offerCandidates.push(JSON.stringify(ev.candidate.toJSON()));
-      // Candidates gathered after the initial offer are trickled to Firestore.
       if (clientOfferWritten && !clientAnswerApplied) {
         root.DailyBackend.updatePeerOfferCandidates(lobby.lobbyId, offerCandidates.slice()).catch((err) => {
           console.warn('Client ICE candidate update failed:', err);
@@ -2825,7 +2764,6 @@
     };
 
     try {
-      // Listen before writing the offer so the answer cannot race the subscription.
       unsubMyPeer = root.DailyBackend.subscribePeerDoc(lobby.lobbyId, state.localUid, async (peerDoc) => {
         if (!peerDoc || state.role !== 'client' || !clientPc) return;
         if (!clientAnswerApplied && peerDoc.answerSdp) {
@@ -2861,7 +2799,6 @@
         offerCandidates.slice()
       );
       clientOfferWritten = true;
-      // Cover candidates gathered while the initial Firestore write was in flight.
       await root.DailyBackend.updatePeerOfferCandidates(lobby.lobbyId, offerCandidates.slice());
 
       await connectionPromise;
@@ -2925,7 +2862,7 @@
     }
   }
 
-  // ---------- Gameplay Hooks Called From Player/Main ----------
+  // ---------- Gameplay Hooks ----------
   function applyBotDamage(botUid, victimUid, damage, weapon, isHeadshot) {
     if (state.role !== 'host' || state.phase !== 'live') return false;
     const attacker = state.players.get(botUid);
@@ -2965,6 +2902,8 @@
 
   function reportBotShot(uid, origin, endPoint, weapon) {
     if (state.role !== 'host' || !origin || !endPoint) return;
+    const bot = state.players.get(uid);
+    reportWeaponFire(uid, origin, bot ? bot.team : '', false);
     broadcastGame({
       t: 'remote_tracer',
       fromUid: uid,
@@ -2982,6 +2921,12 @@
     if (!shotResult || !shotResult.fired) return;
     if (state.role !== 'host' && state.role !== 'client') return;
 
+    const localRec = state.players.get(state.localUid);
+    const suppressed = Boolean(shotResult.suppressed);
+    if (!suppressed && shotResult.slot !== 'knife' && shotResult.slot !== 'melee' && shotResult.slot !== 'katana') {
+      reportWeaponFire(state.localUid, shotResult.origin, localRec ? localRec.team : '', false);
+    }
+
     const pkt = {
       t: 'shot',
       sx: Number(shotResult.origin.x.toFixed(2)),
@@ -2991,6 +2936,7 @@
       ey: Number(shotResult.endPoint.y.toFixed(2)),
       ez: Number(shotResult.endPoint.z.toFixed(2)),
       slot: shotResult.weaponId || shotResult.slot,
+      suppressed,
       hitKind: shotResult.hitKind,
       hitId: shotResult.hitId,
       damage: shotResult.damage,
@@ -3011,340 +2957,6 @@
     } else {
       sendToHostGame(pkt);
     }
-
-    // Sync any environmental destruction panel hits across peers
-    if (Array.isArray(shotResult.panelHits) && shotResult.panelHits.length > 0) {
-      for (const ph of shotResult.panelHits) {
-        reportPanelDamage(ph.panelId, ph.damage, ph.weaponId);
-      }
-    }
-  }
-
-  // ---------- Demolition 5v5 Interactive Actions (Shop, Bomb, Utility, Pings, Destruction Sync) ----------
-  function reportPanelDamage(panelId, damage, weaponId) {
-    if (!panelId) return;
-    const pkt = { t: 'demo_panel_dmg', panelId, damage: Number(damage) || 25, weaponId: weaponId || 'rifle' };
-    if (state.role === 'host') broadcastGame(pkt);
-    else if (state.role === 'client') sendToHostGame(pkt);
-  }
-
-  function hostHandleDemolitionBuy(uid, itemId) {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5' || !demoMatch) return { ok: false, reason: 'inactive' };
-    const DE = root.DemolitionEngine;
-    const p = state.players.get(uid);
-    if (!DE || !p || !p.econ) return { ok: false, reason: 'no_player' };
-    const res = DE.buyItem(p.econ, p.team, itemId, demoMatch.phase);
-    if (res.ok) {
-      broadcastGame({ t: 'demo_sync', phase: state.phase, demo: serializeDemolitionSummary(), players: serializePlayersList() });
-      emitState();
-    }
-    return res;
-  }
-
-  function buyDemolitionItem(itemId) {
-    if (state.mode !== 'demolition_5v5' || !demoMatch) return { ok: false, reason: 'inactive' };
-    if (state.role === 'host') {
-      return hostHandleDemolitionBuy(state.localUid, itemId);
-    }
-    if (state.role === 'client') {
-      const DE = root.DemolitionEngine;
-      const p = state.players.get(state.localUid);
-      if (DE && p && p.econ) {
-        const chk = DE.canBuyItem(p.econ, p.team, itemId, demoMatch.phase);
-        if (!chk.ok) return chk;
-        DE.buyItem(p.econ, p.team, itemId, demoMatch.phase);
-        sendToHostGame({ t: 'demo_buy', itemId });
-        emitState();
-        return { ok: true };
-      }
-    }
-    return { ok: false, reason: 'not_connected' };
-  }
-
-  function selectDemolitionLoadout(loadoutIndex) {
-    if (state.mode !== 'demolition_5v5' || !demoMatch || demoMatch.phase !== 'buy') return false;
-    const p = state.players.get(state.localUid);
-    if (p && p.econ) p.econ.loadoutIndex = Math.max(0, Math.min(4, Math.floor(Number(loadoutIndex) || 0)));
-    if (typeof callbacks.onSelectLoadout === 'function') {
-      callbacks.onSelectLoadout(p && p.econ ? p.econ.loadoutIndex : 0);
-    }
-    emitState();
-    return true;
-  }
-
-  function hostHandleBombDrop(uid, pos) {
-    if (state.role !== 'host' || !demoMatch || !root.DemolitionEngine) return false;
-    const ok = root.DemolitionEngine.dropBomb(demoMatch.bomb, uid, pos);
-    if (ok) {
-      showBanner('BOMB DROPPED', 'PICK UP WITH AN ATTACKER', 1600);
-      broadcastGame({ t: 'demo_sync', phase: state.phase, demo: serializeDemolitionSummary(), players: serializePlayersList() });
-      emitState();
-    }
-    return ok;
-  }
-
-  function dropLocalBomb(pos) {
-    if (state.mode !== 'demolition_5v5' || !demoMatch || !state.localAlive) return false;
-    if (demoMatch.bomb.state !== 'carried' || demoMatch.bomb.carrierUid !== state.localUid) return false;
-    if (state.role === 'host') return hostHandleBombDrop(state.localUid, pos);
-    if (state.role === 'client') {
-      sendToHostGame({ t: 'demo_bomb_drop', pos: { x: pos.x, y: pos.y, z: pos.z } });
-      return true;
-    }
-    return false;
-  }
-
-  function hostStepBombForPlayer(uid, holding, pos, dt) {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5' || !demoMatch || demoMatch.phase !== 'live') return null;
-    const DE = root.DemolitionEngine;
-    const p = state.players.get(uid);
-    if (!DE || !p || !p.alive) return null;
-    const bomb = demoMatch.bomb;
-
-    if (p.team === 'atk' && bomb.state === 'carried' && bomb.carrierUid === uid) {
-      const siteObj = tacticalLevelData && root.TacticalMapCatalog && pos
-        ? root.TacticalMapCatalog.findPlantSiteAt(tacticalLevelData, pos.x, pos.y, pos.z)
-        : null;
-      const res = DE.stepBombPlant(bomb, holding, siteObj ? siteObj.id : null, uid, dt);
-      if (res.planted) {
-        bomb.pos = { x: Number(pos.x) || 0, y: Math.max(0.05, Number(pos.y) || 0), z: Number(pos.z) || 0 };
-        if (p.econ) {
-          p.econ.credits = Math.min(DE.RULES.MAX_CREDITS, (p.econ.credits || 0) + DE.RULES.PLANT_BONUS_PLAYER);
-          p.econ.plants = (p.econ.plants || 0) + 1;
-        }
-        showBanner(`BOMB PLANTED AT SITE ${res.site}`, '40 SECONDS TO DETONATION', 2800);
-        if (root.WeaponAudio) root.WeaponAudio.roundHorn(true);
-        broadcastGame({ t: 'demo_sync', phase: state.phase, demo: serializeDemolitionSummary(), players: serializePlayersList() });
-        emitState();
-      }
-      return { action: 'plant', ...res };
-    }
-
-    if (p.team === 'def' && bomb.state === 'planted' && bomb.pos) {
-      const dist = pos ? Math.hypot((pos.x || 0) - bomb.pos.x, (pos.z || 0) - bomb.pos.z) : 999;
-      const nearBomb = dist <= 2.9 && Math.abs((pos.y || 0) - bomb.pos.y) <= 2.4;
-      const hasKit = Boolean(p.econ && p.econ.defuseKit);
-      const res = DE.stepBombDefuse(bomb, holding, nearBomb, uid, hasKit, dt);
-      if (res.defused) {
-        if (p.econ) {
-          p.econ.credits = Math.min(DE.RULES.MAX_CREDITS, (p.econ.credits || 0) + DE.RULES.DEFUSE_BONUS_PLAYER);
-          p.econ.defuses = (p.econ.defuses || 0) + 1;
-        }
-        hostConcludeDemolitionRound('def', 'bomb_defused');
-      }
-      return { action: 'defuse', ...res };
-    }
-    return null;
-  }
-
-  function stepLocalBombAction(holding, pos, dt) {
-    if (state.mode !== 'demolition_5v5' || !demoMatch || demoMatch.phase !== 'live' || !state.localAlive) return null;
-    if (state.role === 'host') {
-      return hostStepBombForPlayer(state.localUid, holding, pos, dt);
-    }
-    if (state.role === 'client') {
-      localBombHoldNetAccum += dt;
-      if (holding || localBombHoldNetAccum >= 0.08) {
-        localBombHoldNetAccum = 0;
-        sendToHostGame({ t: 'demo_bomb_step', holding: Boolean(holding), pos: { x: pos.x, y: pos.y, z: pos.z }, dt });
-      }
-    }
-    return null;
-  }
-
-  function botPickupBomb(botUid, pos) {
-    if (state.role !== 'host' || !demoMatch || !root.DemolitionEngine) return false;
-    const bot = state.players.get(botUid);
-    if (!bot || !bot.alive || bot.team !== 'atk') return false;
-    const ok = root.DemolitionEngine.tryPickupBomb(demoMatch.bomb, botUid, 'atk', pos, 2.5);
-    if (ok) {
-      broadcastGame({ t: 'demo_sync', phase: state.phase, demo: serializeDemolitionSummary(), players: serializePlayersList() });
-      emitState();
-    }
-    return ok;
-  }
-
-  function stepBotBombAction(botUid, dt, _siteId, pos) {
-    return hostStepBombForPlayer(botUid, true, pos, dt);
-  }
-
-  function applyDemolitionAreaDamage(ownerUid, _ownerTeam, pos, radius, maxDmg, weaponId) {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5' || !pos) return;
-    if (root.DestructionSystem && typeof root.DestructionSystem.applyExplosion === 'function' && weaponId !== 'molotov') {
-      root.DestructionSystem.applyExplosion(pos, radius * 0.9, maxDmg * 1.4);
-    }
-    for (const [uid, p] of state.players) {
-      if (!p.alive) continue;
-      const dist = Math.hypot((p.x || 0) - pos.x, ((p.y || 0) + 0.9) - pos.y, (p.z || 0) - pos.z);
-      if (dist <= radius) {
-        const falloff = weaponId === 'molotov' ? 1.0 : Math.max(0.25, 1 - (dist / radius) * 0.72);
-        const dmg = Math.round(maxDmg * falloff);
-        const isSelf = uid === ownerUid;
-        hostResolveDamage(ownerUid, uid, isSelf ? Math.round(dmg * 0.55) : dmg, weaponId, false, isSelf);
-      }
-    }
-  }
-
-  function applyDemolitionUtilityVisuals(msg) {
-    const US = root.UtilitySystem;
-    if (!US || !msg) return;
-    if (msg.kind === 'throw') {
-      US.throwUtility(msg.utilType, msg.origin, msg.dir, { ownerUid: msg.ownerUid, ownerTeam: msg.ownerTeam });
-    } else if (msg.kind === 'detonate_c4') {
-      US.detonateC4(msg.ownerUid, { onExplosion: (ev) => applyDemolitionAreaDamage(ev.ownerUid, ev.ownerTeam, ev, ev.radius, ev.maxDamage, 'c4') });
-    } else if (msg.kind === 'breach') {
-      US.placeBreachCharge(msg.pos, msg.normal, msg.panelId, { ownerUid: msg.ownerUid, ownerTeam: msg.ownerTeam });
-    } else if (msg.kind === 'jump_pad') {
-      US.deployJumpPad(msg.pos);
-    } else if (msg.kind === 'barricade' && root.DestructionSystem) {
-      if (msg.panelId) root.DestructionSystem.reinforcePanel(msg.panelId);
-      else if (msg.pos) root.DestructionSystem.deployBarricade(msg.pos, msg.yaw || 0);
-    }
-  }
-
-  function hostHandleDemolitionUtility(uid, req) {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5' || !demoMatch || demoMatch.phase !== 'live') return { ok: false };
-    const p = state.players.get(uid);
-    if (!p || !p.alive || !p.econ || !p.econ.utility) return { ok: false };
-    const u = p.econ.utility;
-    const US = root.UtilitySystem;
-
-    const kind = req.kind;
-    const panelId = req.panelId || req.targetPanelId || null;
-
-    if (kind === 'detonate_c4' || kind === 'c4_detonate') {
-      const det = US && US.detonateC4(uid, {
-        onExplosion: (ev) => applyDemolitionAreaDamage(ev.ownerUid, ev.ownerTeam, ev, ev.radius, ev.maxDamage, 'c4')
-      });
-      if (det && det.length > 0) {
-        broadcastGame({ t: 'demo_util_fx', kind: 'detonate_c4', ownerUid: uid });
-        return { ok: true, action: 'detonate_c4' };
-      }
-      return { ok: false };
-    }
-
-    const throwTypes = ['frag', 'smoke', 'flash', 'molotov', 'c4', 'recon'];
-    const throwType = kind === 'throw' ? req.utilType : (throwTypes.includes(kind) ? kind : null);
-    if (throwType && u[throwType] > 0) {
-      u[throwType] -= 1;
-      const fxMsg = { t: 'demo_util_fx', kind: 'throw', utilType: throwType, origin: req.origin, dir: req.dir, ownerUid: uid, ownerTeam: p.team };
-      applyDemolitionUtilityVisuals(fxMsg);
-      broadcastGame(fxMsg);
-      emitState();
-      return { ok: true, action: throwType };
-    }
-
-    if (kind === 'breach' && u.breach > 0) {
-      u.breach -= 1;
-      const fxMsg = { t: 'demo_util_fx', kind: 'breach', pos: req.pos, normal: req.normal, panelId, ownerUid: uid, ownerTeam: p.team };
-      applyDemolitionUtilityVisuals(fxMsg);
-      broadcastGame(fxMsg);
-      emitState();
-      return { ok: true, action: 'breach' };
-    }
-
-    if (kind === 'barricade' && u.barricade > 0) {
-      u.barricade -= 1;
-      const fxMsg = { t: 'demo_util_fx', kind: 'barricade', pos: req.pos, yaw: req.yaw || 0, panelId };
-      applyDemolitionUtilityVisuals(fxMsg);
-      broadcastGame(fxMsg);
-      emitState();
-      return { ok: true, action: 'barricade' };
-    }
-
-    if ((kind === 'jump_pad' || kind === 'jumpPad') && u.jumpPad > 0) {
-      u.jumpPad -= 1;
-      const fxMsg = { t: 'demo_util_fx', kind: 'jump_pad', pos: req.pos };
-      applyDemolitionUtilityVisuals(fxMsg);
-      broadcastGame(fxMsg);
-      emitState();
-      return { ok: true, action: 'jump_pad' };
-    }
-
-    if (kind === 'grapple' && u.grapple > 0) {
-      u.grapple -= 1;
-      emitState();
-      return { ok: true, action: 'grapple', remaining: u.grapple };
-    }
-
-    return { ok: false };
-  }
-
-  function useDemolitionUtility(req) {
-    if (state.mode !== 'demolition_5v5' || !demoMatch || demoMatch.phase !== 'live' || !state.localAlive) return { ok: false };
-    if (state.role === 'host') return hostHandleDemolitionUtility(state.localUid, req);
-    if (state.role === 'client') {
-      sendToHostGame({ t: 'demo_util', ...req });
-      return { ok: true };
-    }
-    return { ok: false };
-  }
-
-  function botTryUseUtility(botUid, botPos, targetPos) {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5' || !demoMatch || demoMatch.phase !== 'live') return false;
-    const p = state.players.get(botUid);
-    if (!p || !p.alive || !p.econ || !p.econ.utility) return false;
-    const u = p.econ.utility;
-    const order = ['smoke', 'flash', 'frag', 'molotov', 'recon'];
-    const pick = order.find((k) => (u[k] || 0) > 0);
-    if (!pick) return false;
-    const dx = targetPos.x - botPos.x;
-    const dy = (targetPos.y + 0.8) - (botPos.y + 1.5);
-    const dz = targetPos.z - botPos.z;
-    const len = Math.max(0.01, Math.hypot(dx, dy, dz));
-    const origin = { x: botPos.x, y: botPos.y + 1.5, z: botPos.z };
-    const dir = { x: dx / len, y: Math.min(0.45, dy / len + 0.16), z: dz / len };
-    hostHandleDemolitionUtility(botUid, { kind: 'throw', utilType: pick, origin, dir });
-    return true;
-  }
-
-  function hostHandleTacticalComm(uid, commId, pos) {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5' || !demoMatch) return false;
-    const p = state.players.get(uid);
-    const DE = root.DemolitionEngine;
-    if (!p || !DE) return false;
-    const comm = (DE.TACTICAL_COMMS || []).find((c) => c.id === commId) || { id: commId || 'ping', label: 'PING', chat: 'Eyes here!' };
-    demoMatch.teamOrders = demoMatch.teamOrders || {};
-    demoMatch.teamOrders[p.team] = {
-      commId: comm.id,
-      pos: pos ? { x: pos.x, y: pos.y, z: pos.z } : null,
-      atSec: performance.now() * 0.001,
-      senderName: p.name
-    };
-    if (pos && root.UtilitySystem && typeof root.UtilitySystem.addTacticalPing === 'function') {
-      root.UtilitySystem.addTacticalPing(pos, comm.label, p.team, p.name);
-      broadcastGame({ t: 'demo_ping', pos, label: comm.label, team: p.team, senderName: p.name });
-    }
-    const sideTag = p.team === 'atk' ? '[ATK]' : '[DEF]';
-    emitChatMessage(p.uid, `${sideTag} ${p.name}`, comm.chat, Boolean(p.isBot));
-    return true;
-  }
-
-  function sendTacticalComm(commId, pos) {
-    if (state.mode !== 'demolition_5v5' || !demoMatch) return false;
-    if (state.role === 'host') return hostHandleTacticalComm(state.localUid, commId, pos);
-    if (state.role === 'client') {
-      sendToHostGame({ t: 'demo_comm', commId, pos });
-      return true;
-    }
-    return false;
-  }
-
-  function botTacticalCallout(botUid, team, locName) {
-    if (state.role !== 'host' || state.mode !== 'demolition_5v5') return;
-    const bot = state.players.get(botUid);
-    if (!bot || !bot.isBot) return;
-    const localRec = state.players.get(state.localUid);
-    // Only show teammate tactical callouts in chat so bots feel like real squad comms
-    if (localRec && localRec.team !== team) return;
-    const lines = [
-      `one pushing ${locName}!`,
-      `contact ${locName}, watch cross`,
-      `spotted enemy ${locName}`,
-      `heading ${locName}, back me up`
-    ];
-    const line = lines[Math.floor(Math.random() * lines.length)];
-    emitChatMessage(bot.uid, `[TEAM] ${bot.name}`, line, true);
   }
 
   function sendLocalPose(pose) {
@@ -3369,81 +2981,57 @@
   function update(dt, playerPose) {
     if (state.role === 'none') return;
 
-    // Demolition 5v5 round/buy/bomb/halftime timer loop
-    if (state.mode === 'demolition_5v5' && demoMatch) {
-      if (state.role === 'host') {
-        const DE = root.DemolitionEngine;
-        if (demoMatch.phase === 'buy') {
-          demoMatch.phaseTimer = Math.max(0, demoMatch.phaseTimer - dt);
-          if (demoMatch.phaseTimer === 0) {
-            demoMatch.phase = 'live';
-            demoMatch.phaseTimer = DE ? DE.RULES.ROUND_SEC : 115;
-            state.phase = 'live';
-            state.statusText = `DEMOLITION 5v5 · ROUND ${demoMatch.round} · LIVE`;
-            if (root.TacticalMapCatalog && typeof root.TacticalMapCatalog.setBuyBarriersActive === 'function') {
-              root.TacticalMapCatalog.setBuyBarriersActive(tacticalLevelData, false);
-            }
-            showBanner(`ROUND ${demoMatch.round} LIVE`, 'FIGHT!', 1300);
-            if (root.WeaponAudio) root.WeaponAudio.roundHorn(false);
-            broadcastGame({ t: 'demo_live', demo: serializeDemolitionSummary() });
-            emitState();
-          }
-        } else if (demoMatch.phase === 'live') {
-          // Local host attacker auto-picks up dropped bomb when walking near it
-          const localRec = state.players.get(state.localUid);
-          if (localRec && localRec.alive && localRec.team === 'atk' && demoMatch.bomb.state === 'dropped' && playerPose && DE) {
-            if (DE.tryPickupBomb(demoMatch.bomb, state.localUid, 'atk', playerPose, 2.2)) {
-              showBanner('BOMB ACQUIRED', 'HOLD E IN SITE A OR B TO PLANT', 1600);
-              broadcastGame({ t: 'demo_sync', phase: state.phase, demo: serializeDemolitionSummary(), players: serializePlayersList() });
-              emitState();
-            }
-          }
-          if (demoMatch.bomb.state === 'planted') {
-            demoMatch.bomb.fuseTimer = Math.max(0, (demoMatch.bomb.fuseTimer || 0) - dt);
-            if (demoMatch.bomb.fuseTimer === 0) {
-              demoMatch.bomb.state = 'detonated';
-              if (root.WeaponAudio && typeof root.WeaponAudio.playExplosion === 'function') root.WeaponAudio.playExplosion(true);
-              if (root.DestructionSystem && typeof root.DestructionSystem.applyExplosion === 'function') {
-                root.DestructionSystem.applyExplosion(demoMatch.bomb.pos, 16, 400);
-              }
-              hostConcludeDemolitionRound('atk', 'bomb_detonated');
-            }
-          } else {
-            demoMatch.phaseTimer = Math.max(0, demoMatch.phaseTimer - dt);
-            if (demoMatch.phaseTimer === 0) {
-              hostConcludeDemolitionRound('def', 'time_expired');
-            }
-          }
-        } else if (demoMatch.phase === 'post_round' || demoMatch.phase === 'halftime') {
-          demoMatch.phaseTimer = Math.max(0, demoMatch.phaseTimer - dt);
-          if (demoMatch.phaseTimer === 0 && DE) {
-            DE.advanceToNextRound(demoMatch, Array.from(state.players.values()));
-            hostStartDemolitionRound(false);
-          }
-        }
-
-        // Compact 4Hz Demolition state sync to WebRTC peers
-        demoSyncAccum += dt;
-        if (demoSyncAccum >= 0.25 && hostPeers.size > 0) {
-          demoSyncAccum = 0;
-          broadcastGame({ t: 'demo_sync', phase: state.phase, demo: serializeDemolitionSummary(), players: serializePlayersList() });
-        }
-      } else if (state.role === 'client') {
-        // Smooth local countdown interpolation between host sync ticks
-        if (demoMatch.phase === 'buy' || (demoMatch.phase === 'live' && demoMatch.bomb.state !== 'planted') || demoMatch.phase === 'post_round' || demoMatch.phase === 'halftime') {
-          demoMatch.phaseTimer = Math.max(0, (demoMatch.phaseTimer || 0) - dt);
-        } else if (demoMatch.phase === 'live' && demoMatch.bomb.state === 'planted') {
-          demoMatch.bomb.fuseTimer = Math.max(0, (demoMatch.bomb.fuseTimer || 0) - dt);
-        }
-      }
+    // Match clock & periodic UAV radar sweep
+    if (state.phase === 'live') {
+      state.matchElapsedSec += dt;
+      uavSweepTimer = (uavSweepTimer + dt) % UAV_SWEEP_INTERVAL_SEC;
+      uavSweepPhase = uavSweepTimer / UAV_SWEEP_INTERVAL_SEC;
+      uavRevealActive = uavSweepTimer < UAV_SWEEP_DURATION_SEC;
+    } else {
+      uavRevealActive = false;
     }
 
-    if (state.freezeTimer > 0) {
-      state.freezeTimer = Math.max(0, state.freezeTimer - dt);
-      if (state.freezeTimer === 0 && state.phase === 'countdown') {
-        state.phase = 'live';
-        showBanner('FIGHT!', '', 900);
-        emitState();
+    // Standard CoD Health Regeneration (after 4.2s out of combat)
+    const now = Date.now();
+    if (state.role === 'warmup' && state.localAlive && state.localHp > 0 && state.localHp < 100) {
+      if (now - lastLocalWarmupDamagedMs >= HP_REGEN_DELAY_MS) {
+        state.localHp = Math.min(100, state.localHp + HP_REGEN_RATE * dt);
+        const localRec = state.players.get(state.localUid);
+        if (localRec) localRec.hp = state.localHp;
+      }
+    } else if (state.role === 'host' && state.phase === 'live') {
+      const hpList = [];
+      for (const [uid, p] of state.players) {
+        if (!p.alive || p.hp <= 0 || p.hp >= 100) continue;
+        if (now - (p.lastDamagedAtMs || 0) >= HP_REGEN_DELAY_MS) {
+          p.hp = Math.min(100, p.hp + HP_REGEN_RATE * dt);
+          if (uid === state.localUid) {
+            state.localHp = Math.round(p.hp);
+          } else if (root.CombatSystem) {
+            root.CombatSystem.upsertRemoteAvatar(uid, { hp: Math.round(p.hp) });
+          }
+          hpList.push({ uid, hp: Math.round(p.hp) });
+        }
+      }
+      hpSyncAccum += dt;
+      if (hpSyncAccum >= 0.35 && hostPeers.size > 0 && hpList.length > 0) {
+        hpSyncAccum = 0;
+        broadcastGame({
+          t: 'hp_sync',
+          hpList,
+          teamScores: { ...state.teamScores },
+          matchElapsedSec: Number(state.matchElapsedSec.toFixed(1))
+        });
+      }
+      scoreSyncAccum += dt;
+      if (scoreSyncAccum >= 2.0 && hostPeers.size > 0) {
+        scoreSyncAccum = 0;
+        broadcastGame({
+          t: 'hp_sync',
+          hpList: [],
+          teamScores: { ...state.teamScores },
+          matchElapsedSec: Number(state.matchElapsedSec.toFixed(1))
+        });
       }
     }
 
@@ -3493,21 +3081,8 @@
     }
   }
 
-  function getAliveTeammates() {
-    if (state.mode !== 'demolition_5v5') return [];
-    const localRec = state.players.get(state.localUid);
-    if (!localRec) return [];
-    const list = [];
-    for (const p of state.players.values()) {
-      if (p.uid !== state.localUid && p.alive && p.team === localRec.team) {
-        list.push(p);
-      }
-    }
-    return list;
-  }
-
   function getPublicState() {
-    const playersArr = serializePlayersList().sort((a, b) => (b.score - a.score) || (b.kills - a.kills));
+    const playersArr = serializePlayersList().sort((a, b) => (b.kills - a.kills) || (a.deaths - b.deaths));
     const localRec = state.players.get(state.localUid);
     const tally = state.mapVote.active
       ? computeVoteTally(state.mapVote.options, state.mapVote.votes, state.mapId)
@@ -3516,7 +3091,6 @@
       role: state.role,
       isArena: state.role !== 'none',
       isOnline: state.role === 'host' || state.role === 'client',
-      isSoloDemolition: state.role === 'host' && state.mode === 'demolition_5v5' && !state.lobby,
       chatEnabled: isChatEnabled(),
       mapId: state.mapId,
       mode: state.mode,
@@ -3524,19 +3098,22 @@
       localUid: state.localUid,
       localName: state.localName,
       localTeam: (localRec && localRec.team) || '',
-      localSquad: (localRec && localRec.squad) || '',
-      localEcon: (localRec && localRec.econ) ? { ...localRec.econ, utility: { ...(localRec.econ.utility || {}) } } : null,
       statusText: state.statusText,
       phase: state.phase,
-      round: demoMatch ? demoMatch.round : state.round,
+      round: state.round,
       freezeTimer: state.freezeTimer,
       respawnTimer: state.respawnTimer,
-      localHp: state.localHp,
+      localHp: Math.round(state.localHp),
       localAlive: state.localAlive,
+      teamScores: { ...state.teamScores },
+      winTarget: state.mode === 'tdm_5v5' ? TDM_WIN_KILLS : FFA_WIN_KILLS,
+      matchElapsedSec: state.matchElapsedSec,
+      lobbyTargetSr: state.lobbyTargetSr,
       matchWinnerUid: state.matchWinnerUid,
       matchWinnerName: state.matchWinnerName,
-      demolition: serializeDemolitionSummary(),
-      deathBreakdown: lastLocalDeathBreakdown,
+      matchWinnerTeam: state.matchWinnerTeam,
+      finalKill: state.finalKill,
+      lastMatchXpReport: state.lastMatchXpReport,
       mapVote: {
         active: Boolean(state.mapVote.active),
         options: state.mapVote.options.slice(),
@@ -3573,38 +3150,46 @@
       ? root.CombatSystem.filterNukeTargets
       : (list, oUid, oTeam) => list.filter((t) => t && t.alive !== false && t.uid !== oUid && !(oTeam && t.team && t.team === oTeam));
     const victims = filterFn(allPlayers, ownerUid, ownerTeam);
+
     for (const v of victims) {
       const p = v.rec;
       p.hp = 0;
       p.alive = false;
       p.deaths = (p.deaths || 0) + 1;
-      if (caster) caster.kills = (caster.kills || 0) + 1;
+      if (caster) {
+        caster.kills = (caster.kills || 0) + 1;
+        caster.score = caster.kills;
+      }
+      if (state.mode === 'tdm_5v5' && (ownerTeam === 'alpha' || ownerTeam === 'bravo')) {
+        state.teamScores[ownerTeam] = (state.teamScores[ownerTeam] || 0) + 1;
+      }
       if (v.uid === state.localUid) {
         state.localHp = 0;
         state.localAlive = false;
       } else if (root.CombatSystem) {
         root.CombatSystem.upsertRemoteAvatar(v.uid, { alive: false, hp: 0 });
       }
-      pushKillFeed(ownerName, p.name || 'RUNNER', 'nuke', false);
-      broadcastGame({
-        t: 'kill',
-        killerUid: ownerUid,
-        killerName: ownerName,
-        victimUid: v.uid,
-        victimName: p.name || 'RUNNER',
-        slot: 'nuke',
-        isHeadshot: false
-      });
+      pushKillFeed(ownerName, p.name || 'RUNNER', 'nuke', false, ownerTeam);
     }
     if (victims.length === 0) {
-      pushKillFeed(ownerName, 'HOSTILES', 'nuke', false);
+      pushKillFeed(ownerName, 'HOSTILES', 'nuke', false, ownerTeam);
     }
+    state.finalKill = {
+      killerUid: ownerUid,
+      killerName: ownerName,
+      victimName: victims.length > 1 ? `${victims.length} HOSTILES` : ((victims[0] && victims[0].rec.name) || 'HOSTILES'),
+      weapon: 'TACTICAL NUKE',
+      headshot: false,
+      team: ownerTeam
+    };
     showBanner('TACTICAL NUKE DETONATED', `${ownerName.toUpperCase()} ELIMINATED ALL HOSTILES`, 3600);
     if (state.phase === 'live') {
-      // Allow the 3D mushroom cloud to rise dramatically before starting post-match map vote
       setTimeout(() => {
         if (state.role === 'host' && state.phase === 'live') {
-          hostBeginMapVote(ownerUid, ownerName);
+          const winName = state.mode === 'tdm_5v5'
+            ? (ownerTeam === 'bravo' ? 'BRAVO SQUAD' : 'ALPHA SQUAD')
+            : ownerName;
+          hostBeginMapVote(ownerUid, winName, state.mode === 'tdm_5v5' ? ownerTeam : '');
         }
       }, 3600);
     }
@@ -3635,12 +3220,20 @@
   }
 
   const exported = {
+    TDM_WIN_KILLS,
+    TDM_TEAM_SIZE,
+    TDM_TARGET_PLAYERS,
+    TDM_MAX_HUMANS,
+    FFA_WIN_KILLS,
+    FFA_TARGET_PLAYERS,
     setCallbacks: (cbs) => Object.assign(callbacks, cbs || {}),
     setArenaSpawns,
-    setTacticalLevelData: (built) => { tacticalLevelData = built || null; },
-    getTacticalLevelData: () => tacticalLevelData,
+    setArenaLevelData,
+    getArenaLevelData,
+    startSoloArena,
+    startSoloTdm,
+    startSoloFfa,
     startSoloWarmup,
-    startSoloDemolition,
     hostLobby,
     joinLobby,
     joinByCode,
@@ -3648,9 +3241,13 @@
     requestRematch,
     castMapVote,
     computeVoteTally,
+    planLobbyAutoFill,
+    reconcileLobbyBots,
+    pickTdmSpawn,
+    reportWeaponFire,
+    getRadarState,
     reportVoidFall,
     reportShot,
-    reportPanelDamage,
     reportNukeLaunch,
     reportNukeDetonate,
     applyWarmupDamage,
@@ -3660,21 +3257,6 @@
     reportBotShot,
     sendChatMessage,
     sendBotChatMessage,
-    // Demolition 5v5 Tactical API
-    buyDemolitionItem,
-    selectDemolitionLoadout,
-    dropLocalBomb,
-    stepLocalBombAction,
-    useDemolitionUtility,
-    applyDemolitionAreaDamage,
-    sendTacticalComm,
-    botPickupBomb,
-    stepBotBombAction,
-    botTryUseUtility,
-    botTacticalCallout,
-    getDemolitionState: () => demoMatch,
-    getLocalDeathBreakdown: () => lastLocalDeathBreakdown,
-    getAliveTeammates,
     update,
     devHealLocal: () => {
       if (state.role === 'host' || state.role === 'client') return false;

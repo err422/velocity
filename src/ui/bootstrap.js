@@ -36,7 +36,8 @@ function showMenu(){
   if(typeof CoursePreview3D!=='undefined')CoursePreview3D.stop();
   if(typeof ArenaPreview3D!=='undefined')ArenaPreview3D.stop();
   if(NetcodeSystem.getState().isArena)NetcodeSystem.leaveSession();
-  if(window.DemolitionUI&&typeof window.DemolitionUI.closeAllModals==='function')window.DemolitionUI.closeAllModals();
+  if(window.TdmHud&&typeof window.TdmHud.closeLoadoutPicker==='function')window.TdmHud.closeLoadoutPicker();
+  if(window.CombatRecordUI&&typeof window.CombatRecordUI.close==='function')window.CombatRecordUI.close();
   CombatSystem.clearScope();
   if(typeof CombatSystem.setChargeHeld==='function')CombatSystem.setChargeHeld(false);
   const revRing=$('revolverChargeRing');
@@ -65,6 +66,7 @@ function showMenu(){
   renderQuickLoadoutStrips();
   renderControlsLegend();
   updateArmoryBadges();
+  if(window.CombatRecordUI&&typeof window.CombatRecordUI.refreshMenuRankBadge==='function')window.CombatRecordUI.refreshMenuRankBadge();
   refreshMenuLiveArenaStat();
   for(const id in LEVELS){
     const el=$('pb-'+id),t=localPbFor(id);
@@ -80,7 +82,8 @@ function showPause(){
   ArmoryPreview.stop();
   if(typeof CoursePreview3D!=='undefined')CoursePreview3D.stop();
   if(typeof ArenaPreview3D!=='undefined')ArenaPreview3D.stop();
-  if(window.DemolitionUI&&typeof window.DemolitionUI.closeAllModals==='function')window.DemolitionUI.closeAllModals();
+  if(window.TdmHud&&typeof window.TdmHud.closeLoadoutPicker==='function')window.TdmHud.closeLoadoutPicker();
+  if(window.CombatRecordUI&&typeof window.CombatRecordUI.close==='function')window.CombatRecordUI.close();
   CombatSystem.clearScope();
   pauseWorldViewActive=true;
   pauseViewBlend=0;
@@ -255,7 +258,7 @@ NetcodeSystem.setCallbacks({
     }
   },
   onMapChange:(mapId)=>{
-    const targetId=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.normalizeArenaId(mapId,'arena_surf'):(mapId||'arena_surf');
+    const targetId=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.normalizeArenaId(mapId,'arena_nuketown'):(mapId||'arena_nuketown');
     const arenaName=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.getArenaName(targetId).toUpperCase():targetId.toUpperCase();
     lastScoreboardTableSig='';
     lastVoteRenderSig='';
@@ -583,9 +586,19 @@ if($('menuNavCoursesBtn'))$('menuNavCoursesBtn').onclick=()=>{stopMenuLobbySubsc
 document.querySelectorAll('[data-quick-arena]').forEach(btn=>{
   btn.onclick=()=>{
     stopMenuLobbySubscription();
-    launchSoloArenaWarmup(btn.dataset.quickArena);
+    launchSoloArenaWarmup(btn.dataset.quickArena,btn.dataset.quickMode||null);
   };
 });
+if($('menuRankBadge'))$('menuRankBadge').onclick=()=>{if(window.CombatRecordUI)window.CombatRecordUI.open();};
+if($('menuCombatRecordBtn'))$('menuCombatRecordBtn').onclick=()=>{if(window.CombatRecordUI)window.CombatRecordUI.open();};
+if($('pauseCombatRecordBtn'))$('pauseCombatRecordBtn').onclick=()=>{if(window.CombatRecordUI)window.CombatRecordUI.open();};
+addEventListener('keydown',e=>{
+  if(e.code==='Escape'&&window.CombatRecordUI&&typeof window.CombatRecordUI.isOpen==='function'&&window.CombatRecordUI.isOpen()){
+    e.preventDefault();
+    e.stopPropagation();
+    window.CombatRecordUI.close();
+  }
+},true);
 async function handleMenuQuickCodeJoin(){
   const input=$('menuQuickCodeInput');
   const raw=((input&&input.value)||'').trim().toUpperCase();
@@ -634,7 +647,7 @@ document.querySelectorAll('[data-host-mode]').forEach(btn=>{
     hostSelectedMode=btn.dataset.hostMode;
     document.querySelectorAll('[data-host-mode]').forEach(b=>b.classList.toggle('active',b===btn));
     if(hostRoomNameInput){
-      hostRoomNameInput.placeholder=hostSelectedMode==='ffa_4p'?'e.g. Surf Stadium FFA':'e.g. Desert Citadel 5v5';
+      hostRoomNameInput.placeholder=hostSelectedMode==='ffa_4p'?'e.g. Rust FFA 4P':'e.g. Nuketown 5v5 TDM';
     }
     if(typeof renderArenaMapPicker==='function'){
       renderArenaMapPicker();
@@ -958,17 +971,36 @@ $('resume').onclick=enter;
 $('restart').onclick=()=>{resetPlayer();enter();};
 $('pauseArchive').onclick=()=>openDailyHub(level.meta&&level.meta.dateKey?level.meta.dateKey:DailyCourseGen.getTodayDateKey());
 $('tomenu').onclick=showMenu;
+window.activeCareerStats=window.CareerStatsSystem?window.CareerStatsSystem.loadLocal():null;
+if(window.CombatRecordUI&&typeof window.CombatRecordUI.refreshMenuRankBadge==='function')window.CombatRecordUI.refreshMenuRankBadge();
 applySettingsToRuntime();
 updateArmoryBadges();
 if(window.DevMode&&typeof window.DevMode.init==='function')window.DevMode.init();
 
 let backendBound=false;
+async function syncCareerStatsOnAuth(user){
+  if(!user||!user.uid||!window.DailyBackend||!window.CareerStatsSystem)return;
+  if(typeof window.DailyBackend.loadCloudStats!=='function')return;
+  try{
+    const cloud=await window.DailyBackend.loadCloudStats();
+    const local=window.activeCareerStats||window.CareerStatsSystem.loadLocal();
+    const merged=cloud?window.CareerStatsSystem.mergeStats(local,cloud):local;
+    window.activeCareerStats=window.CareerStatsSystem.saveLocal(merged);
+    if(typeof window.DailyBackend.saveCloudStats==='function'){
+      window.DailyBackend.saveCloudStats(window.activeCareerStats).catch(()=>{});
+    }
+    if(window.CombatRecordUI&&typeof window.CombatRecordUI.refreshMenuRankBadge==='function'){
+      window.CombatRecordUI.refreshMenuRankBadge();
+    }
+  }catch(_){}
+}
 async function bindDailyBackend(){
   if(!window.DailyBackend)return;
   if(!backendBound){
     backendBound=true;
     window.DailyBackend.onAuthChange((user)=>{
       renderAuthUI(user);
+      syncCareerStatsOnAuth(user);
       if(menuEl&&menuEl.style.display!=='none')refreshMenuLiveArenaStat();
     });
   }
@@ -991,17 +1023,18 @@ if(params.get('autostart')==='1'){
   const seedParam=params.get('seed');
   const dailyParam=params.get('daily');
   const lvlParam=params.get('level');
+  const modeParam=params.get('mode')||'tdm_5v5';
   if(seedParam){
     loadCustomSeedCourse(seedParam);inLevel=true;enter();
   }else if(dailyParam){
     loadDailyCourse(dailyParam==='today'?DailyCourseGen.getTodayDateKey():dailyParam);inLevel=true;enter();
   }else if(lvlParam&&LEVELS[lvlParam]){
-    loadLevel(lvlParam);inLevel=true;enter();
+    loadLevel(lvlParam,{mode:modeParam});inLevel=true;enter();
   }else{
-    loadLevel('tac_citadel');inLevel=true;enter();
+    loadLevel('arena_nuketown',{mode:modeParam});inLevel=true;enter();
   }
 }else{
-  loadLevel('tac_citadel');
+  loadLevel('arena_nuketown',{mode:'tdm_5v5'});
   showMenu();
 }
 if(isSoftwareGl)frame(performance.now());

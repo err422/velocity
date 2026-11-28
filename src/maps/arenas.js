@@ -1274,38 +1274,29 @@
     }
   ]);
 
-  // Merge the 3 Demolition 5v5 tactical maps (if loaded) ahead of the 6 FFA arenas
-  const tacList = (root.TacticalMapCatalog && Array.isArray(root.TacticalMapCatalog.TACTICAL_MAPS))
-    ? root.TacticalMapCatalog.TACTICAL_MAPS
+  // Merge CoD classics (Nuketown & Rust) ahead of the 6 existing arenas -> 8 shared arenas for TDM 5v5 & FFA 4P
+  const codList = (root.CodMapCatalog && Array.isArray(root.CodMapCatalog.COD_MAPS))
+    ? root.CodMapCatalog.COD_MAPS
     : (typeof require === 'function' ? (() => {
         try {
-          const t = require('./tacticalMaps.js');
-          return t && Array.isArray(t.TACTICAL_MAPS) ? t.TACTICAL_MAPS : [];
+          const c = require('./codMaps.js');
+          return c && Array.isArray(c.COD_MAPS) ? c.COD_MAPS : [];
         } catch (_) { return []; }
       })() : []);
 
-  const FFA_ARENA_CATALOG = Object.freeze(ARENA_CATALOG.map((a) => Object.assign({ mode: 'ffa' }, a)));
-  const DEMOLITION_ARENA_CATALOG = Object.freeze(tacList.slice());
-  const COMBINED_ARENA_CATALOG = Object.freeze([...DEMOLITION_ARENA_CATALOG, ...FFA_ARENA_CATALOG]);
-
-  const ARENA_IDS = Object.freeze(COMBINED_ARENA_CATALOG.map((a) => a.id));
-  const FFA_ARENA_IDS = Object.freeze(FFA_ARENA_CATALOG.map((a) => a.id));
-  const DEMOLITION_ARENA_IDS = Object.freeze(DEMOLITION_ARENA_CATALOG.map((a) => a.id));
+  const UNIFIED_ARENA_CATALOG = Object.freeze([...codList, ...ARENA_CATALOG]);
+  const ARENA_IDS = Object.freeze(UNIFIED_ARENA_CATALOG.map((a) => a.id));
   const ARENA_BY_ID = Object.create(null);
-  for (const a of COMBINED_ARENA_CATALOG) ARENA_BY_ID[a.id] = a;
+  for (const a of UNIFIED_ARENA_CATALOG) ARENA_BY_ID[a.id] = a;
 
   function isValidArenaId(id) {
     return typeof id === 'string' && Boolean(ARENA_BY_ID[id]);
   }
 
-  function isDemolitionMapId(id) {
-    return typeof id === 'string' && DEMOLITION_ARENA_IDS.includes(id);
-  }
-
   function normalizeArenaId(id, fallback) {
     if (isValidArenaId(id)) return id;
     if (isValidArenaId(fallback)) return fallback;
-    return DEMOLITION_ARENA_IDS[0] || 'arena_surf';
+    return ARENA_IDS[0] || 'arena_nuketown';
   }
 
   function getArenaMeta(id) {
@@ -1317,15 +1308,12 @@
     return meta ? meta.name : 'Arena';
   }
 
-  function getCatalogForMode(mode) {
-    if (mode === 'demolition_5v5' || mode === 'demolition') return DEMOLITION_ARENA_CATALOG;
-    if (mode === 'ffa_4p' || mode === 'ffa') return FFA_ARENA_CATALOG;
-    return COMBINED_ARENA_CATALOG;
+  function getCatalogForMode(_mode) {
+    return UNIFIED_ARENA_CATALOG;
   }
 
-  function pickVoteOptions(currentMapId, rng, modeHint) {
-    const isDemo = modeHint === 'demolition_5v5' || modeHint === 'demolition' || isDemolitionMapId(currentMapId);
-    const poolIds = isDemo && DEMOLITION_ARENA_IDS.length >= 3 ? DEMOLITION_ARENA_IDS : FFA_ARENA_IDS;
+  function pickVoteOptions(currentMapId, rng) {
+    const poolIds = ARENA_IDS;
     const cur = poolIds.includes(currentMapId) ? currentMapId : poolIds[0];
     const rand = typeof rng === 'function' ? rng : Math.random;
     const others = poolIds.filter((id) => id !== cur);
@@ -1340,19 +1328,16 @@
 
   return {
     ARENA_IDS,
-    FFA_ARENA_IDS,
-    DEMOLITION_ARENA_IDS,
-    ARENA_CATALOG: COMBINED_ARENA_CATALOG,
-    FFA_ARENA_CATALOG,
-    DEMOLITION_ARENA_CATALOG,
+    ARENA_CATALOG: UNIFIED_ARENA_CATALOG,
     ARENA_BY_ID,
     isValidArenaId,
-    isDemolitionMapId,
     normalizeArenaId,
     getArenaMeta,
     getArenaName,
     getCatalogForMode,
     pickVoteOptions,
+    buildArenaNuketown: root.CodMapCatalog && root.CodMapCatalog.buildArenaNuketown,
+    buildArenaRust: root.CodMapCatalog && root.CodMapCatalog.buildArenaRust,
     buildArenaSurf,
     buildArenaAim,
     buildArenaSpire,

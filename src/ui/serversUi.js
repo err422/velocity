@@ -24,8 +24,7 @@ if(typeof ArenaPreview3D!=='undefined'&&ArenaPreview3D.setOnModeChange){
 
 function getArenaMetaSafe(mapId){
   if(typeof ArenaCatalog==='undefined')return null;
-  const fallback=hostSelectedMode==='ffa_4p'?'arena_surf':'tac_citadel';
-  return ArenaCatalog.getArenaMeta(ArenaCatalog.normalizeArenaId(mapId,fallback));
+  return ArenaCatalog.getArenaMeta(ArenaCatalog.normalizeArenaId(mapId,'arena_nuketown'));
 }
 
 function getMapsForSelectedMode(){
@@ -54,9 +53,9 @@ function selectHostArena(mapId,skipPreview){
   if(arenaDetailFeaturesEl)arenaDetailFeaturesEl.textContent=(meta.features||[]).join(' · ');
   if(arenaPreviewLabelEl)arenaPreviewLabelEl.textContent=`${meta.shortName} · LIVE 3D`;
   if(warmupSelectedBtn){
-    warmupSelectedBtn.textContent=meta.isDemolition
-      ?`PLAY SOLO 5V5 · ${meta.shortName}`
-      :`SOLO BOT WARMUP · ${meta.shortName}`;
+    warmupSelectedBtn.textContent=hostSelectedMode==='ffa_4p'
+      ?`PLAY FFA 4P · ${meta.shortName}`
+      :`PLAY TDM 5V5 · ${meta.shortName}`;
   }
 
   if(!skipPreview&&typeof ArenaPreview3D!=='undefined'&&arenaPreviewCanvas&&serversPanelEl&&serversPanelEl.style.display!=='none'){
@@ -74,19 +73,22 @@ function renderArenaMapPicker(){
   const previewNoteEl=document.querySelector('.srv-preview-note');
   if(previewNoteEl){
     previewNoteEl.textContent=hostSelectedMode==='ffa_4p'
-      ?'Post-match voting rotates between all 6 FFA arenas'
-      :'5v5 Bomb Demolition · Max 4 Humans + Solo-Queue Bots · 3 Destructible Maps';
+      ?'4-Player Free-For-All · First to 15 · All 8 Arenas + SBMM Bot Auto-Fill'
+      :'5v5 Team Deathmatch · First to 30 · All 8 Arenas (Nuketown, Rust & More)';
   }
   const botStripEl=$('srvBotDiffStrip');
   const botMetaEl=$('srvBotDiffMeta');
   const botDescEl=$('srvBotDiffDesc');
-  if(hostSelectedMode==='demolition_5v5'){
-    if(botStripEl)botStripEl.style.display='none';
-    if(botMetaEl)botMetaEl.textContent='SOLO-QUEUE MIX LOCKED';
-    if(botDescEl)botDescEl.textContent='Each 5v5 match rolls realistic teammates (1 Carry, 2 Solid, 1–2 Weaker) that cannot be altered.';
-  }else{
-    if(botStripEl)botStripEl.style.display='';
-    if(typeof renderBotDifficultyUi==='function')renderBotDifficultyUi();
+  const CS=window.CareerStatsSystem;
+  const stats=window.activeCareerStats||(CS?CS.loadLocal():null);
+  const sum=CS&&stats?CS.computeDerivedSummary(stats):{bracket:{label:'Contender'},skillRating:950};
+  const bracketLabel=(sum.bracket&&sum.bracket.label)?sum.bracket.label:'Contender';
+  if(botStripEl)botStripEl.style.display='none';
+  if(botMetaEl)botMetaEl.textContent=`SBMM · ${bracketLabel.toUpperCase()} (${sum.skillRating} SR)`;
+  if(botDescEl){
+    botDescEl.textContent=hostSelectedMode==='ffa_4p'
+      ?'Non-full FFA lobbies auto-populate with SBMM bots up to 4 players (scaled around your SR with natural lobby variance).'
+      :'Non-full TDM lobbies auto-populate with SBMM bots up to 5v5 (max 4 real humans auto-balanced across Alpha & Bravo).';
   }
   arenaMapGridEl.textContent='';
   for(const meta of pool){
@@ -164,11 +166,11 @@ function renderServersBoard(){
     title.textContent=lob.roomName;
     const mapLabel=(typeof ArenaCatalog!=='undefined')
       ?ArenaCatalog.getArenaName(lob.mapId).toUpperCase()
-      :(lob.mapId==='arena_surf'?'SURF STADIUM':'DESERT CITADEL');
-    const modeLabel=lob.mode==='ffa_4p'?'4P FFA':'DEMOLITION 5V5';
+      :'NUKETOWN';
+    const modeLabel=lob.mode==='ffa_4p'?'4P FFA':'TDM 5V5';
     const meta=document.createElement('div');
     meta.className='srv-row-meta';
-    meta.textContent=`HOST: ${lob.hostName} · ${mapLabel} · ${modeLabel} · ${lob.playerCount}/${lob.maxPlayers}`;
+    meta.textContent=`HOST: ${lob.hostName} · ${mapLabel} · ${modeLabel} · ${lob.playerCount}/${lob.maxPlayers} HUMANS · BOT FILL`;
     info.append(title,meta);
 
     const joinBtn=document.createElement('button');
@@ -240,24 +242,18 @@ function closeServersPanel(){
   }
 }
 
-function launchSoloArenaWarmup(mapId){
-  const isTac=Boolean(window.TacticalMapCatalog&&window.TacticalMapCatalog.isTacticalMapId(mapId));
-  const targetId=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.normalizeArenaId(mapId,isTac?'tac_citadel':'arena_surf'):(mapId||'tac_citadel');
+function launchSoloArenaWarmup(mapId,modeOverride){
+  const mode=modeOverride==='ffa_4p'?'ffa_4p':(modeOverride==='tdm_5v5'?'tdm_5v5':hostSelectedMode);
+  const targetId=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.normalizeArenaId(mapId,'arena_nuketown'):(mapId||'arena_nuketown');
   const label=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.getArenaName(targetId).toUpperCase():'ARENA';
   stopServersSubscription();
   if(typeof ArenaPreview3D!=='undefined')ArenaPreview3D.stop();
-  if(window.TacticalMapCatalog&&window.TacticalMapCatalog.isTacticalMapId(targetId)){
-    loadLevel(targetId,{keepSession:false});
-    inLevel=true;
-    enter();
-    showToast(`${label} · DEMOLITION 5V5 — PRESS [B] FOR SHOP`);
-    return;
-  }
-  NetcodeSystem.startSoloWarmup(targetId,'ffa_4p');
-  loadLevel(targetId,{keepSession:true});
+  loadLevel(targetId,{keepSession:false,mode});
   inLevel=true;
   enter();
-  showToast(`${label} FFA WARMUP · SHOOT AI BOTS FOR GUN XP`);
+  showToast(mode==='ffa_4p'
+    ?`${label} · FREE-FOR-ALL 4P — FIRST TO 15`
+    :`${label} · TEAM DEATHMATCH 5V5 — FIRST TO 30`);
 }
 
 async function handleHostDeploy(){
