@@ -3944,7 +3944,7 @@
         continue;
       }
       const mode = mat.userData.dynamicSkin;
-      if (mode === 'camo_dark_matter') {
+      if (mode === 'camo_dark_matter' || mode === 'cod_aftershock') {
         const ox = (dynamicSkinClock * 0.075) % 1;
         const oy = Math.sin(dynamicSkinClock * 0.48) * 0.04;
         if (mat.map) { mat.map.offset.set(ox, oy); }
@@ -3987,7 +3987,7 @@
   function createWeaponMaterial(weaponItem, targetRenderer) {
     const { albedoCanvas, roughCanvas, bumpCanvas, emissiveCanvas } = paintWeaponToCanvases(weaponItem);
     const sk = (weaponItem && weaponItem.skinId) || 'factory_slate';
-    const isAnimatedDarkMatter = sk === 'camo_dark_matter';
+    const isAnimatedDarkMatter = sk === 'camo_dark_matter' || sk === 'cod_aftershock';
     const wrapMode = isAnimatedDarkMatter ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
 
     const map = new THREE.CanvasTexture(albedoCanvas);
@@ -4043,7 +4043,7 @@
 
     let emissiveColor = 0xffffff;
     let emissiveIntensity = emissiveMap ? 0.75 : 0.0;
-    if (sk === 'camo_dark_matter') { emissiveColor = 0xe4b8ff; emissiveIntensity = 1.10; }
+    if (sk === 'camo_dark_matter' || sk === 'cod_aftershock') { emissiveColor = 0xe4b8ff; emissiveIntensity = 1.10; }
     else if (sk === 'camo_diamond') { emissiveColor = 0xdff6ff; emissiveIntensity = 0.75; }
     else if (sk === 'camo_gold') { emissiveColor = 0xffd252; emissiveIntensity = 0.25; }
     else if (sk === 'reactive_overdrive') { emissiveColor = 0x38eeff; emissiveIntensity = 1.05; }
@@ -4099,7 +4099,7 @@
     });
 
     if (
-      sk === 'camo_dark_matter' || sk === 'camo_diamond' || sk === 'camo_gold' ||
+      sk === 'camo_dark_matter' || sk === 'cod_aftershock' || sk === 'camo_diamond' ||
       sk === 'reactive_overdrive' || sk === 'reactive_oni' || sk === 'molten_magma' ||
       sk === 'cyber_wireframe' || sk === 'voidglass' || sk === 'holo_prism'
     ) {
