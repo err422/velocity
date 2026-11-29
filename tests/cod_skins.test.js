@@ -25,7 +25,8 @@ const NEW_COD_SKIN_IDS = [
   'cod_polyatomic',
   'cod_ghoulie',
   'cod_bioluminescent',
-  'cod_afterlife'
+  'cod_afterlife',
+  'cod_aftershock'
 ];
 
 function makeRng(seed) {
@@ -36,9 +37,9 @@ function makeRng(seed) {
   };
 }
 
-test('all 18 CoD-inspired skins exist in WEAPON_SKINS with valid Firestore-safe IDs', () => {
-  assert.equal(NEW_COD_SKIN_IDS.length, 18);
-  assert.equal(KnivesSystem.WEAPON_SKIN_IDS.length, 50);
+test('all 19 CoD-inspired skins exist in WEAPON_SKINS with valid Firestore-safe IDs', () => {
+  assert.equal(NEW_COD_SKIN_IDS.length, 19);
+  assert.equal(KnivesSystem.WEAPON_SKIN_IDS.length, 51);
   for (const sid of NEW_COD_SKIN_IDS) {
     assert.ok(sid.length >= 4 && sid.length <= 24, `skinId ${sid} violates Firestore length rule`);
     const def = KnivesSystem.WEAPON_SKINS[sid];
@@ -84,7 +85,7 @@ test('Afterburn case includes the curated MP7 lineup and rolls StatTrak items', 
   assert.equal(KnivesSystem.getCasePrice('afterburn'), 325);
   const expected = [
     'cod_bioluminescent', 'cod_polyatomic', 'cod_interstellar', 'cod_dark_spine',
-    'cod_retro_grid', 'cod_nebula', 'cod_borealis', 'cod_opal', 'cod_mercury',
+    'cod_retro_grid', 'cod_nebula', 'cod_aftershock', 'cod_borealis', 'cod_opal', 'cod_mercury',
     'cod_kintsugi_porcelain', 'cod_constellation'
   ];
   const seen = new Set();
@@ -217,7 +218,7 @@ test('Expanded 8-tier Mastery ladder and DevMode unlock-all unlock all 18 progre
   }
 });
 
-test('firestore.rules and firebase-blueprint.json allowlist all 50 weapon skins and 10 cases', () => {
+test('firestore.rules and firebase-blueprint.json allowlist all 51 weapon skins and 10 cases', () => {
   const rulesText = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8');
   const bp = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'firebase-blueprint.json'), 'utf8'));
 
