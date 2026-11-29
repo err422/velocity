@@ -1886,6 +1886,58 @@
           { itemKind: 'glove', gloveType: 'wraps', skinId: 'overprint' }
         ]
       }
+    },
+    afterburn: {
+      id: 'afterburn',
+      name: 'Afterburn Case',
+      shortName: 'Afterburn',
+      artCode: 'AB',
+      tierLabel: 'ADVANCED TIER',
+      price: 325,
+      accent: '#ff7043',
+      rarityWeights: Object.freeze({ milspec: 30, restricted: 25, classified: 19, covert: 14, gold: 12 }),
+      description: 'A fast-moving mix of MP7 finishes and existing CoD-inspired weapon skins · 12% Gold.',
+      pools: {
+        milspec: [
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_bioluminescent' },
+          { itemKind: 'weapon', weaponType: 'smg', skinId: 'cod_retro_grid' },
+          { itemKind: 'weapon', weaponType: 'g18', skinId: 'cod_ghoulie' },
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_ghoulie' },
+          { itemKind: 'weapon', weaponType: 'smg', skinId: 'cod_afterlife' },
+          { itemKind: 'weapon', weaponType: 'pistol', skinId: 'cod_afterlife' }
+        ],
+        restricted: [
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_polyatomic' },
+          { itemKind: 'weapon', weaponType: 'honeybadger', skinId: 'cod_borealis' },
+          { itemKind: 'weapon', weaponType: 'deagle', skinId: 'cod_opal' },
+          { itemKind: 'weapon', weaponType: 'smg', skinId: 'cod_bioluminescent' },
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_retro_grid' },
+          { itemKind: 'weapon', weaponType: 'rifle', skinId: 'cod_blood_cell' }
+        ],
+        classified: [
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_interstellar' },
+          { itemKind: 'weapon', weaponType: 'smg', skinId: 'cod_nebula' },
+          { itemKind: 'weapon', weaponType: 'awp', skinId: 'cod_mercury' },
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_borealis' },
+          { itemKind: 'weapon', weaponType: 'honeybadger', skinId: 'cod_opal' },
+          { itemKind: 'weapon', weaponType: 'deagle', skinId: 'cod_polyatomic' }
+        ],
+        covert: [
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_dark_spine' },
+          { itemKind: 'weapon', weaponType: 'rifle', skinId: 'cod_kintsugi_porcelain' },
+          { itemKind: 'weapon', weaponType: 'honeybadger', skinId: 'cod_constellation' },
+          { itemKind: 'weapon', weaponType: 'smg', skinId: 'cod_interstellar' },
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_nebula' }
+        ],
+        gold: [
+          { knifeType: 'karambit', skinId: 'doppler', forceGem: true },
+          { knifeType: 'butterfly', skinId: 'fade', forceFullFade: true },
+          { knifeType: 'm9', skinId: 'marble_fade', forceFireIce: true },
+          { knifeType: 'skeleton', skinId: 'case_hardened', forceBlueGem: true },
+          { itemKind: 'glove', gloveType: 'sport', skinId: 'vice' },
+          { itemKind: 'glove', gloveType: 'specialist', skinId: 'emerald_web' }
+        ]
+      }
     }
   });
 
