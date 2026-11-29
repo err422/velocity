@@ -217,7 +217,7 @@ test('Expanded 8-tier Mastery ladder and DevMode unlock-all unlock all 18 progre
   }
 });
 
-test('firestore.rules and firebase-blueprint.json allowlist all 50 weapon skins and 9 cases', () => {
+test('firestore.rules and firebase-blueprint.json allowlist all 50 weapon skins and 10 cases', () => {
   const rulesText = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8');
   const bp = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'firebase-blueprint.json'), 'utf8'));
 
