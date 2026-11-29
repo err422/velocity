@@ -3988,7 +3988,7 @@
     const { albedoCanvas, roughCanvas, bumpCanvas, emissiveCanvas } = paintWeaponToCanvases(weaponItem);
     const sk = (weaponItem && weaponItem.skinId) || 'factory_slate';
     const isAnimatedDarkMatter = sk === 'camo_dark_matter' || sk === 'cod_aftershock';
-    const wrapMode = isAnimatedDarkMatter ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    const wrapMode = sk === 'cod_aftershock' ? THREE.MirroredRepeatWrapping : isAnimatedDarkMatter ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
 
     const map = new THREE.CanvasTexture(albedoCanvas);
     map.colorSpace = THREE.SRGBColorSpace;
