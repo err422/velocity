@@ -1566,7 +1566,7 @@ function renderGunsmithSkins(entry){
         code:`BASE 0${idx+1} · ${bc.label.toUpperCase()}`,
         tier:'BASE CHALLENGE',
         desc:bc.desc,
-        sub:`PvP 1.0× · Bots 0.35× · Base Progress ${status.baseUnlockedCount}/${status.baseCamos.length} for Gold`,
+        sub:`PvP 1.0× · Bots 1.0× · Base Progress ${status.baseUnlockedCount}/${status.baseCamos.length} for Gold`,
         accent:bc.accent||'#65e7ff',
         unlocked:!!bc.unlocked,
         equipped:isEq,
