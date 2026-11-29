@@ -72,18 +72,38 @@
   let hiddenKillerUid = null;
   let hitmarkerTimer = 0;
 
-  // Dedicated Killer 1P 3D Weapon Viewmodel Overlay Pass
+  // Dedicated Killer 1P 3D Hands & Weapon Viewmodel Overlay Pass
+  const KC_SCORESTREAK_SLOTS = ['rpg', 'minigun', 'railcannon', 'grenadelauncher'];
   let kcVmScene = null;
   let kcVmCamera = null;
+  let kcVmRig = null;
   let kcVmWeaponHolder = null;
   let kcVmWeaponMesh = null;
+  let kcVmWeaponKind = 'weapon'; // 'weapon' | 'knife'
+  let kcVmResolvedWt = 'rifle';
+  let kcVmKnifeType = 'bayonet';
   let kcVmFlashMesh = null;
   let kcVmFlashLight = null;
   let kcVmBuiltSig = '';
+  let kcVmGloveSig = '';
+  let kcVmPoseDirty = false;
   let kcRecoilKick = 0;
+  let kcSlideKick = 0;
   let kcFlashTimer = 0;
   let kcAdsSmooth = 0;
   let kcSwayClock = 0;
+  let kcMinigunAngle = 0;
+  let _kcKnifeAnimOut = null;
+  const kcKnifeAnimState = {
+    drawT: 1,
+    drawDuration: 0.54,
+    inspectT: 1,
+    inspectDuration: 2.0,
+    inspectTier: 'normal',
+    spinBonus: 0,
+    drawCueMask: 0,
+    inspectCueMask: 0
+  };
 
   // Pre-allocated Three.js math scratchpad
   let _camPos = null;
@@ -95,6 +115,9 @@
   let _tracerEnd = null;
   let _looker = null;
   let _projVec = null;
+  let _kcAdsEyeWorld = null;
+  let _kcAdsEyeLocal = null;
+  let _kcAdsTargetLocal = null;
 
   function ensureThreeScratch() {
     const T = root.THREE;
@@ -108,6 +131,9 @@
     _tracerEnd = new T.Vector3();
     _looker = new T.PerspectiveCamera(85, 1, 0.1, 100);
     _projVec = new T.Vector3();
+    _kcAdsEyeWorld = new T.Vector3();
+    _kcAdsEyeLocal = new T.Vector3();
+    _kcAdsTargetLocal = new T.Vector3();
     return true;
   }
 
@@ -393,10 +419,12 @@
     return fallbackPos ? { ...fallbackPos } : null;
   }
 
-  // ---------- 4. Dedicated Killer 1P 3D Weapon Viewmodel Overlay ----------
+  // ---------- 4. Dedicated Killer 1P 3D Hands & Weapon Viewmodel Overlay ----------
   function disposeKillerViewmodelMesh() {
-    if (kcVmWeaponMesh && kcVmWeaponHolder) {
-      kcVmWeaponHolder.remove(kcVmWeaponMesh);
+    if (kcVmWeaponMesh) {
+      if (kcVmWeaponMesh.parent) {
+        kcVmWeaponMesh.parent.remove(kcVmWeaponMesh);
+      }
       const VI = root.VelocityInternal;
       if (VI && typeof VI.disposeGroupResources === 'function') {
         try { VI.disposeGroupResources(kcVmWeaponMesh); } catch (_) {}
@@ -404,35 +432,276 @@
     }
     kcVmWeaponMesh = null;
     kcVmBuiltSig = '';
+    kcVmPoseDirty = false;
+  }
+
+  function resolveKillcamWeaponSpec() {
+    if (!meta || meta.isSelfOrVoid) return null;
+    const KS = root.KnivesSystem;
+    const raw = String(meta.weaponId || 'rifle').trim().toLowerCase();
+    if (!raw || raw === 'void' || raw === 'nuke' || raw === 'env' || raw === 'hazard') return null;
+    if (raw === 'knife' || raw === 'melee') {
+      return { kind: 'knife', weaponType: 'knife', isScorestreak: false };
+    }
+    if (KC_SCORESTREAK_SLOTS.includes(raw)) {
+      return { kind: 'weapon', weaponType: raw, isScorestreak: true };
+    }
+    if (!KS || !KS.WEAPON_TYPES || KS.WEAPON_TYPES[raw]) {
+      return { kind: 'weapon', weaponType: raw, isScorestreak: false };
+    }
+    // Lethal/equipment or generic slot: resolve killer's recorded held firearm from clipFrames
+    for (let i = clipFrames.length - 1; i >= 0; i--) {
+      const a = clipFrames[i] && clipFrames[i].actors && clipFrames[i].actors[meta.attackerUid];
+      const aw = a && a.weaponId ? String(a.weaponId).trim().toLowerCase() : '';
+      if (!aw) continue;
+      if (aw === 'knife' || aw === 'melee') return { kind: 'knife', weaponType: 'knife', isScorestreak: false };
+      if (KC_SCORESTREAK_SLOTS.includes(aw)) return { kind: 'weapon', weaponType: aw, isScorestreak: true };
+      if (KS.WEAPON_TYPES[aw]) return { kind: 'weapon', weaponType: aw, isScorestreak: false };
+    }
+    return { kind: 'weapon', weaponType: 'rifle', isScorestreak: false };
+  }
+
+  function resolveKillerGloveItem() {
+    const KS = root.KnivesSystem;
+    if (!KS || typeof KS.sanitizeGloveItem !== 'function') return null;
+    const ns = root.NetcodeSystem && typeof root.NetcodeSystem.getState === 'function' ? root.NetcodeSystem.getState() : null;
+    if (ns && meta && ns.localUid && meta.attackerUid === ns.localUid && root.ViewmodelSystem && typeof root.ViewmodelSystem.getCurrentGlove === 'function') {
+      const localGlove = root.ViewmodelSystem.getCurrentGlove();
+      if (localGlove) return KS.sanitizeGloveItem(localGlove);
+    }
+    const prestige = meta ? (Number(meta.attackerPrestige) || 0) : 0;
+    const level = meta ? (Number(meta.attackerLevel) || 1) : 1;
+    const gloveType = prestige >= 2 ? 'specialist' : (level >= 22 ? 'sport' : 'standard');
+    return KS.sanitizeGloveItem({
+      gloveType,
+      skinId: 'tactical_slate',
+      floatValue: 0.08,
+      patternSeed: 12
+    });
+  }
+
+  function solveKcAdsPivotPosition(mesh, adsRz) {
+    const VI = root.VelocityInternal;
+    const gripRoll = (VI && Number.isFinite(VI.RIGHT_HAND_GRIP_ROLL)) ? VI.RIGHT_HAND_GRIP_ROLL : -1.42;
+    if (!kcVmRig || !kcVmRig.rightHandPivot || !kcVmRig.rootRig || !mesh || !mesh.userData || !mesh.userData.opticEyePoint || !ensureThreeScratch()) {
+      return { x: 0, y: 0, z: adsRz };
+    }
+    const pivot = kcVmRig.rightHandPivot;
+    pivot.position.set(0, 0, 0);
+    pivot.rotation.set(0, 0, gripRoll);
+    kcVmRig.rootRig.updateMatrixWorld(true);
+
+    _kcAdsEyeWorld.copy(mesh.userData.opticEyePoint);
+    mesh.localToWorld(_kcAdsEyeWorld);
+    _kcAdsEyeLocal.copy(_kcAdsEyeWorld);
+    kcVmRig.rootRig.worldToLocal(_kcAdsEyeLocal);
+
+    _kcAdsTargetLocal.set(0, 0, 0);
+    kcVmRig.rootRig.worldToLocal(_kcAdsTargetLocal);
+
+    return {
+      x: _kcAdsTargetLocal.x - _kcAdsEyeLocal.x,
+      y: _kcAdsTargetLocal.y - _kcAdsEyeLocal.y,
+      z: adsRz
+    };
+  }
+
+  function updateKillerViewmodelPose(stepDt, inSlowMo) {
+    if (!kcVmWeaponMesh) return;
+    const T = root.THREE;
+    const VI = root.VelocityInternal;
+    if (!T) return;
+    const dt = Number.isFinite(stepDt) ? stepDt : 0;
+    if (dt > 0) {
+      kcSwayClock += dt * (inSlowMo ? 1.1 : 3.0);
+      if (kcVmResolvedWt === 'minigun') {
+        kcMinigunAngle += dt * (kcRecoilKick > 0.05 ? 24.0 : 4.0);
+      }
+      if (VI && typeof VI.updateDynamicSkinMaterials === 'function') {
+        try { VI.updateDynamicSkinMaterials(dt, 0); } catch (_) {}
+      }
+    }
+
+    const swayX = Math.sin(kcSwayClock) * 0.0038 * (1 - kcAdsSmooth * 0.65);
+    const swayY = Math.cos(kcSwayClock * 1.4) * 0.0028 * (1 - kcAdsSmooth * 0.65);
+
+    if (kcVmRig && kcVmRig.rootRig && kcVmRig.rightHandPivot && kcVmRig.leftHandPivot) {
+      kcVmRig.rootRig.visible = true;
+      if (kcVmWeaponKind === 'knife') {
+        const slashArc = Math.sin(Math.min(1, kcRecoilKick) * Math.PI);
+        if (VI && typeof VI.evaluateViewmodelChoreography === 'function') {
+          if (!_kcKnifeAnimOut && typeof VI.createAnimOut === 'function') {
+            _kcKnifeAnimOut = VI.createAnimOut();
+          }
+          if (_kcKnifeAnimOut) {
+            VI.evaluateViewmodelChoreography(kcVmKnifeType, kcKnifeAnimState, _kcKnifeAnimOut, false);
+            kcVmRig.rightHandPivot.position.set(
+              _kcKnifeAnimOut.rx + swayX - slashArc * 0.14,
+              _kcKnifeAnimOut.ry + swayY - slashArc * 0.04,
+              _kcKnifeAnimOut.rz - slashArc * 0.09
+            );
+            kcVmRig.rightHandPivot.rotation.set(
+              _kcKnifeAnimOut.rRotX + swayY * 1.1 - slashArc * 0.55,
+              _kcKnifeAnimOut.rRotY + swayX * 1.4 + slashArc * 0.65,
+              _kcKnifeAnimOut.rRotZ + slashArc * 0.72
+            );
+            kcVmRig.leftHandPivot.position.set(_kcKnifeAnimOut.lx - swayX * 0.5, _kcKnifeAnimOut.ly + swayY * 0.4, _kcKnifeAnimOut.lz);
+            kcVmRig.leftHandPivot.rotation.set(_kcKnifeAnimOut.lRotX, _kcKnifeAnimOut.lRotY, _kcKnifeAnimOut.lRotZ);
+            kcVmRig.setHandPose(kcVmRig.rightHand, _kcKnifeAnimOut.rPose);
+            kcVmRig.setHandPose(kcVmRig.leftHand, _kcKnifeAnimOut.lPose);
+            if (typeof VI.applyContactGripSocket === 'function') {
+              VI.applyContactGripSocket(kcVmWeaponMesh, kcVmKnifeType);
+              kcVmWeaponMesh.position.x += _kcKnifeAnimOut.kPosX;
+              kcVmWeaponMesh.position.y += _kcKnifeAnimOut.kPosY;
+              kcVmWeaponMesh.position.z += _kcKnifeAnimOut.kPosZ;
+              kcVmWeaponMesh.rotation.x += _kcKnifeAnimOut.kRotX;
+              kcVmWeaponMesh.rotation.y += _kcKnifeAnimOut.kRotY;
+              kcVmWeaponMesh.rotation.z += _kcKnifeAnimOut.kRotZ;
+            }
+          }
+        }
+        if (kcVmFlashMesh) kcVmFlashMesh.visible = false;
+        if (kcVmFlashLight) kcVmFlashLight.intensity = 0;
+        kcVmPoseDirty = false;
+        return;
+      }
+
+      // Firearm / Katana / Scorestreak full articulated 2-hand rig pose (mirrors live ViewmodelSystem)
+      const wt = kcVmResolvedWt || 'rifle';
+      const isPistol = wt === 'deagle' || wt === 'pistol' || wt === 'revolver' || wt === 'g18' || wt === 'usps';
+      const isLong = wt === 'awp' || wt === 'dmr' || wt === 'scout' || wt === 'railcannon' || wt === 'rpg';
+      const isSniper = wt === 'awp' || wt === 'scout';
+      const hipRx = wt === 'minigun' ? 0.175 : wt === 'akimbo' ? 0.135 : wt === 'katana' ? 0.165 : wt === 'revolver' ? 0.132 : isPistol ? 0.138 : isLong ? 0.168 : (wt === 'smg' || wt === 'mp7') ? 0.148 : 0.162;
+      const hipRy = wt === 'minigun' ? -0.225 : wt === 'akimbo' ? -0.145 : wt === 'katana' ? -0.170 : wt === 'revolver' ? -0.148 : isPistol ? -0.152 : isLong ? -0.172 : (wt === 'smg' || wt === 'mp7') ? -0.158 : -0.166;
+      const hipRz = wt === 'minigun' ? -0.220 : wt === 'akimbo' ? -0.320 : wt === 'katana' ? -0.245 : wt === 'revolver' ? -0.305 : isPistol ? -0.320 : isLong ? -0.252 : (wt === 'smg' || wt === 'mp7') ? -0.285 : -0.268;
+      const adsRz = isPistol ? -0.245 : (wt === 'smg' || wt === 'mp7') ? -0.205 : -0.190;
+
+      // Smoothstep ADS; keep scoped snipers framed so hands & optic stay cleanly visible (no black 2D scope cover in killcam)
+      const rawAds = Math.max(0, Math.min(1, kcAdsSmooth));
+      const adsEaseBase = rawAds * rawAds * (3 - 2 * rawAds);
+      const adsEase = (wt === 'katana' || wt === 'akimbo' || wt === 'minigun') ? 0 : (isSniper ? adsEaseBase * 0.54 : adsEaseBase * 0.88);
+      const motionDamp = 1 - adsEase;
+
+      if (VI && typeof VI.applyWeaponSocketTransform === 'function') {
+        VI.applyWeaponSocketTransform(kcVmWeaponMesh, wt, null);
+      }
+      const adsPivot = solveKcAdsPivotPosition(kcVmWeaponMesh, adsRz);
+      const gripRoll = (VI && Number.isFinite(VI.RIGHT_HAND_GRIP_ROLL)) ? VI.RIGHT_HAND_GRIP_ROLL : -1.42;
+
+      const recoilZ = kcRecoilKick * (isLong ? 0.056 : isPistol ? 0.032 : 0.036);
+      const recoilPitch = kcRecoilKick * (isLong ? 0.15 : isPistol ? 0.11 : 0.085);
+      const katanaSlash = wt === 'katana' ? Math.sin(Math.min(1, kcRecoilKick) * Math.PI) : 0;
+
+      const rx = lerp(hipRx, adsPivot.x, adsEase) + swayX * motionDamp + (wt === 'katana' ? (0.030 - katanaSlash * 0.22) : 0);
+      const ry = lerp(hipRy, adsPivot.y, adsEase) + swayY * motionDamp + (wt === 'katana' ? (-0.014 - katanaSlash * 0.08) : 0);
+      const rz = lerp(hipRz, adsRz, adsEase) + recoilZ - katanaSlash * 0.06;
+
+      const rRotX = lerp(0.03, 0.0, adsEase) + swayY * 1.1 * motionDamp + recoilPitch + (wt === 'katana' ? (0.28 - katanaSlash * 0.72) : 0);
+      const rRotY = lerp(isPistol ? 0.06 : 0.05, 0.0, adsEase) + swayX * 1.3 * motionDamp + (wt === 'katana' ? (-0.34 + katanaSlash * 0.92) : 0);
+      const rRotZ = gripRoll + swayX * 1.1 * motionDamp + (wt === 'katana' ? (-0.24 + katanaSlash * 0.66) : 0);
+
+      kcVmRig.rightHandPivot.position.set(rx, ry, rz);
+      kcVmRig.rightHandPivot.rotation.set(rRotX, rRotY, rRotZ);
+
+      if (VI && typeof VI.applyWeaponMechanicalParts === 'function') {
+        VI.applyWeaponMechanicalParts(kcVmWeaponMesh, wt, wt === 'minigun' ? { minigunSpinAngle: kcMinigunAngle } : null, 0, 0, kcSlideKick, kcSlideKick);
+      }
+      if (VI && typeof VI.lockSupportHandToWeapon === 'function') {
+        VI.lockSupportHandToWeapon(kcVmRig, kcVmWeaponMesh, wt, 0, null);
+      }
+
+      // Trigger the weapon model's authentic barrel-tip muzzle flash mesh + dynamic warm light
+      const showFlash = kcFlashTimer > 0 && wt !== 'katana';
+      if (kcVmWeaponMesh.userData) {
+        if (kcVmWeaponMesh.userData.muzzleFlash) {
+          kcVmWeaponMesh.userData.muzzleFlash.visible = showFlash;
+          if (showFlash) kcVmWeaponMesh.userData.muzzleFlash.rotation.z += dt * 26 + 0.7;
+        }
+        if (kcVmWeaponMesh.userData.muzzleFlashLeft) {
+          kcVmWeaponMesh.userData.muzzleFlashLeft.visible = showFlash;
+          if (showFlash) kcVmWeaponMesh.userData.muzzleFlashLeft.rotation.z -= dt * 26 + 0.5;
+        }
+      }
+      if (kcVmFlashMesh) kcVmFlashMesh.visible = false;
+      if (kcVmFlashLight) {
+        kcVmFlashLight.intensity = showFlash ? 4.2 : 0;
+        kcVmFlashLight.position.set(rx * 0.5, ry + 0.08, rz - 0.36);
+      }
+      kcVmPoseDirty = false;
+      return;
+    }
+
+    // Minimal fallback holder (used only in headless unit tests where buildHandsRig is not registered)
+    if (kcVmWeaponHolder) {
+      const hipX = 0.21, hipY = -0.20, hipZ = -0.44;
+      const adsX = 0.055, adsY = -0.145, adsZ = -0.35;
+      kcVmWeaponHolder.position.set(
+        lerp(hipX, adsX, kcAdsSmooth) + swayX,
+        lerp(hipY, adsY, kcAdsSmooth) + swayY + kcRecoilKick * 0.012,
+        lerp(hipZ, adsZ, kcAdsSmooth) + kcRecoilKick * 0.058
+      );
+      kcVmWeaponHolder.rotation.set(
+        kcRecoilKick * 0.085,
+        lerp(0.05, 0.012, kcAdsSmooth),
+        lerp(-0.04, 0, kcAdsSmooth) + swayX * 1.5
+      );
+      if (kcVmFlashMesh) {
+        const showFlash = kcFlashTimer > 0;
+        kcVmFlashMesh.visible = showFlash;
+        if (showFlash) {
+          kcVmFlashMesh.position.set(0, 0.04, -0.52);
+          kcVmFlashMesh.rotation.z += dt * 24;
+          kcVmFlashMesh.scale.setScalar(0.8 + (kcFlashTimer / 0.07) * 0.55);
+        }
+      }
+      if (kcVmFlashLight) {
+        kcVmFlashLight.intensity = kcFlashTimer > 0 ? 4.5 : 0;
+        kcVmFlashLight.position.set(0, 0.06, -0.55);
+      }
+      kcVmPoseDirty = false;
+    }
   }
 
   function ensureKillerViewmodelOverlay(renderer) {
     const T = root.THREE;
     const VI = root.VelocityInternal;
-    if (!T || !VI || typeof VI.buildWeaponModel !== 'function' || !meta || meta.isSelfOrVoid) return false;
-    const wepId = String(meta.weaponId || 'rifle');
-    if (wepId === 'knife' || wepId === 'melee' || wepId === 'void' || wepId === 'nuke') return false;
+    if (!T || !VI || !meta || meta.isSelfOrVoid) return false;
+    const spec = resolveKillcamWeaponSpec();
+    if (!spec) return false;
+    if (spec.kind === 'knife' && typeof VI.buildKnifeModel !== 'function') return false;
+    if (spec.kind === 'weapon' && typeof VI.buildWeaponModel !== 'function') return false;
 
     if (!kcVmScene) {
       kcVmScene = new T.Scene();
       const aspect = (typeof window !== 'undefined' && window.innerHeight > 0) ? (window.innerWidth / window.innerHeight) : (16 / 9);
-      kcVmCamera = new T.PerspectiveCamera(60, aspect, 0.01, 10);
+      kcVmCamera = new T.PerspectiveCamera(62, aspect, 0.01, 12);
       kcVmScene.add(kcVmCamera);
       if (renderer && typeof VI.createStudioEnvMap === 'function') {
         try { kcVmScene.environment = VI.createStudioEnvMap(renderer); } catch (_) {}
       }
-      kcVmScene.add(new T.HemisphereLight(0xc8ecff, 0x1b2836, 1.35));
-      const key = new T.DirectionalLight(0xfff4e6, 2.35);
+      kcVmScene.add(new T.HemisphereLight(0xc8ecff, 0x1b2836, 1.32));
+      const key = new T.DirectionalLight(0xfff4e6, 2.40);
       key.position.set(2.0, 3.0, 2.5);
       kcVmScene.add(key);
       const rim = new T.DirectionalLight(0x66e4ff, 1.55);
       rim.position.set(-2.5, 1.4, -1.5);
       kcVmScene.add(rim);
 
+      if (typeof VI.buildHandsRig === 'function') {
+        try {
+          kcVmRig = VI.buildHandsRig();
+          if (kcVmRig && kcVmRig.rootRig) {
+            kcVmScene.add(kcVmRig.rootRig);
+          }
+        } catch (_) {
+          kcVmRig = null;
+        }
+      }
+
       kcVmWeaponHolder = new T.Group();
       kcVmScene.add(kcVmWeaponHolder);
 
-      // Subtle 3D muzzle flash billboard star
+      // Subtle fallback muzzle flash star + dynamic warm muzzle light
       const flashGeo = new T.OctahedronGeometry(0.048, 0);
       const flashMat = new T.MeshBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.92 });
       kcVmFlashMesh = new T.Mesh(flashGeo, flashMat);
@@ -440,24 +709,83 @@
       kcVmWeaponHolder.add(kcVmFlashMesh);
 
       kcVmFlashLight = new T.PointLight(0xffc96b, 0, 2.2);
-      kcVmWeaponHolder.add(kcVmFlashLight);
+      kcVmScene.add(kcVmFlashLight);
     }
 
-    const sig = `${wepId}|${meta.camoId || 'factory'}|${JSON.stringify(meta.attachments || {})}`;
+    // Apply killer's gloves to the articulated hands rig whenever killer/glove changes
+    if (kcVmRig && typeof kcVmRig.applyGlove === 'function') {
+      const gloveItem = resolveKillerGloveItem();
+      const gSig = gloveItem ? `${gloveItem.gloveType}|${gloveItem.skinId}|${gloveItem.patternSeed}` : 'default';
+      if (gloveItem && kcVmGloveSig !== gSig) {
+        try {
+          kcVmRig.applyGlove(gloveItem, renderer || null);
+          kcVmGloveSig = gSig;
+        } catch (_) {}
+      }
+    }
+
+    const KS = root.KnivesSystem;
+    const rawCamo = String(meta.camoId || 'factory');
+    const resolvedSkinId = (rawCamo === 'factory' || !rawCamo) ? 'factory_slate' : rawCamo;
+    const attObj = (meta.attachments && typeof meta.attachments === 'object') ? meta.attachments : {};
+    const sig = `${spec.kind}|${spec.weaponType}|${resolvedSkinId}|${JSON.stringify(attObj)}`;
     if (kcVmWeaponMesh && kcVmBuiltSig === sig) return true;
 
     disposeKillerViewmodelMesh();
     try {
-      const KS = root.KnivesSystem;
-      const item = KS && typeof KS.sanitizeWeaponItem === 'function'
-        ? KS.sanitizeWeaponItem({ weaponType: wepId, finishId: meta.camoId || 'factory', floatValue: 0.06, patternSeed: 19 })
-        : { weaponType: wepId, finishId: meta.camoId || 'factory', skinId: meta.camoId || 'factory', floatValue: 0.06, patternSeed: 19 };
-      const built = VI.buildWeaponModel(item, renderer || null, meta.attachments || {});
-      if (!built || !built.group) return false;
-      kcVmWeaponMesh = built.group;
-      kcVmWeaponMesh.scale.setScalar(0.92);
-      kcVmWeaponHolder.add(kcVmWeaponMesh);
+      const mountParent = (kcVmRig && kcVmRig.knifeSocket) ? kcVmRig.knifeSocket : kcVmWeaponHolder;
+      if (!mountParent) return false;
+
+      if (spec.kind === 'knife') {
+        const ns = root.NetcodeSystem && typeof root.NetcodeSystem.getState === 'function' ? root.NetcodeSystem.getState() : null;
+        let knifeItem = null;
+        if (ns && ns.localUid && meta.attackerUid === ns.localUid && root.ViewmodelSystem && typeof root.ViewmodelSystem.getCurrentItem === 'function') {
+          knifeItem = root.ViewmodelSystem.getCurrentItem();
+        }
+        if (!knifeItem && KS && typeof KS.createStarterKnife === 'function') {
+          knifeItem = KS.createStarterKnife();
+        }
+        const cleanKnife = (KS && typeof KS.sanitizeKnifeItem === 'function')
+          ? KS.sanitizeKnifeItem(knifeItem || { knifeType: 'bayonet', skinId: 'factory_slate' })
+          : (knifeItem || { knifeType: 'bayonet', skinId: 'factory_slate' });
+        const builtKnife = VI.buildKnifeModel(cleanKnife, renderer || null);
+        const knifeMesh = (builtKnife && builtKnife.group) ? builtKnife.group : builtKnife;
+        if (!knifeMesh) return false;
+        kcVmWeaponKind = 'knife';
+        kcVmResolvedWt = 'knife';
+        kcVmKnifeType = cleanKnife.knifeType || 'bayonet';
+        if (kcVmRig && typeof VI.applyContactGripSocket === 'function') {
+          VI.applyContactGripSocket(knifeMesh, kcVmKnifeType);
+        }
+        mountParent.add(knifeMesh);
+        kcVmWeaponMesh = knifeMesh;
+        kcVmBuiltSig = sig;
+        kcVmPoseDirty = true;
+        updateKillerViewmodelPose(0, false);
+        return true;
+      }
+
+      const item = spec.isScorestreak
+        ? { id: 'streak_' + spec.weaponType, weaponType: spec.weaponType, skinId: 'tactical_carbon', floatValue: 0.04, patternSeed: 1 }
+        : (KS && typeof KS.sanitizeWeaponItem === 'function'
+          ? KS.sanitizeWeaponItem({ weaponType: spec.weaponType, skinId: resolvedSkinId, finishId: resolvedSkinId, floatValue: 0.05, patternSeed: 19 })
+          : { weaponType: spec.weaponType, skinId: resolvedSkinId, finishId: resolvedSkinId, floatValue: 0.05, patternSeed: 19 });
+      const built = VI.buildWeaponModel(item, renderer || null, spec.isScorestreak ? {} : attObj);
+      const builtMesh = (built && built.group) ? built.group : built;
+      if (!builtMesh) return false;
+
+      kcVmWeaponKind = 'weapon';
+      kcVmResolvedWt = spec.isScorestreak ? spec.weaponType : (item.weaponType || spec.weaponType);
+      if (kcVmRig && typeof VI.applyWeaponSocketTransform === 'function') {
+        VI.applyWeaponSocketTransform(builtMesh, kcVmResolvedWt, null);
+      } else {
+        builtMesh.scale.setScalar(0.92);
+      }
+      mountParent.add(builtMesh);
+      kcVmWeaponMesh = builtMesh;
       kcVmBuiltSig = sig;
+      kcVmPoseDirty = true;
+      updateKillerViewmodelPose(0, false);
       return true;
     } catch (_) {
       return false;
@@ -466,7 +794,10 @@
 
   function renderKillerViewmodel(renderer) {
     if (!active || !meta || meta.isSelfOrVoid || phase !== 'replay' || !renderer) return false;
-    if (!ensureKillerViewmodelOverlay(renderer) || !kcVmScene || !kcVmCamera || !kcVmWeaponHolder) return false;
+    if (!ensureKillerViewmodelOverlay(renderer) || !kcVmScene || !kcVmCamera || !kcVmWeaponMesh) return false;
+    if (kcVmPoseDirty) {
+      updateKillerViewmodelPose(0, false);
+    }
     if (typeof window !== 'undefined' && window.innerHeight > 0) {
       const aspect = window.innerWidth / window.innerHeight;
       if (Math.abs(kcVmCamera.aspect - aspect) > 0.01) {
@@ -792,9 +1123,11 @@
     nextTracerIdx = 0;
     hitmarkerTimer = 0;
     kcRecoilKick = 0;
+    kcSlideKick = 0;
     kcFlashTimer = 0;
     kcAdsSmooth = 0.65;
     kcSwayClock = 0;
+    kcVmPoseDirty = true;
     onCompleteCb = typeof completeCallback === 'function' ? completeCallback : null;
 
     if (ensureThreeScratch()) {
@@ -844,6 +1177,7 @@
       }
     }
     if (kcRecoilKick > 0) kcRecoilKick = Math.max(0, kcRecoilKick - stepDt * 7.5);
+    if (kcSlideKick > 0) kcSlideKick = Math.max(0, kcSlideKick - stepDt * 11.0);
     if (kcFlashTimer > 0) kcFlashTimer = Math.max(0, kcFlashTimer - stepDt);
 
     const hasThree = Boolean(camera && ensureThreeScratch());
@@ -910,6 +1244,7 @@
         impactTriggered = true;
         hitmarkerTimer = isFinal ? 0.52 : 0.36;
         kcRecoilKick = 1.0;
+        kcSlideKick = 1.0;
         kcFlashTimer = 0.07;
         if (hudHitmarkerEl) hudHitmarkerEl.classList.add('show');
         playImpactAudio();
@@ -931,6 +1266,7 @@
       const tr = clipTracers[nextTracerIdx++];
       if (!tr.shooterUid || tr.shooterUid === meta.attackerUid) {
         kcRecoilKick = Math.min(1, kcRecoilKick + 0.65);
+        kcSlideKick = 1.0;
         kcFlashTimer = 0.055;
       }
       if (root.CombatSystem && typeof root.CombatSystem.spawnTracer === 'function' && hasThree) {
@@ -990,37 +1326,8 @@
         // Update floating crimson YOU chevron over victim rig
         updateTargetChevronProjection(camera, vPose);
 
-        // Animate Killer 1P 3D Weapon Holder (hip -> ADS blend, micro sway, shot recoil kick & muzzle flash)
-        if (kcVmWeaponHolder) {
-          kcSwayClock += stepDt * (inSlowMo ? 1.1 : 3.2);
-          const swayX = Math.sin(kcSwayClock) * 0.004 * (1 - kcAdsSmooth * 0.65);
-          const swayY = Math.cos(kcSwayClock * 1.4) * 0.003 * (1 - kcAdsSmooth * 0.65);
-          const hipX = 0.21, hipY = -0.20, hipZ = -0.44;
-          const adsX = 0.055, adsY = -0.145, adsZ = -0.35;
-          kcVmWeaponHolder.position.set(
-            lerp(hipX, adsX, kcAdsSmooth) + swayX,
-            lerp(hipY, adsY, kcAdsSmooth) + swayY + kcRecoilKick * 0.012,
-            lerp(hipZ, adsZ, kcAdsSmooth) + kcRecoilKick * 0.058
-          );
-          kcVmWeaponHolder.rotation.set(
-            kcRecoilKick * 0.085,
-            lerp(0.05, 0.012, kcAdsSmooth),
-            lerp(-0.04, 0, kcAdsSmooth) + swayX * 1.5
-          );
-          if (kcVmFlashMesh) {
-            const showFlash = kcFlashTimer > 0;
-            kcVmFlashMesh.visible = showFlash;
-            if (showFlash) {
-              kcVmFlashMesh.position.set(0, 0.04, -0.52);
-              kcVmFlashMesh.rotation.z += stepDt * 24;
-              kcVmFlashMesh.scale.setScalar(0.8 + (kcFlashTimer / 0.07) * 0.55);
-            }
-          }
-          if (kcVmFlashLight) {
-            kcVmFlashLight.intensity = kcFlashTimer > 0 ? 4.5 : 0;
-            kcVmFlashLight.position.set(0, 0.06, -0.55);
-          }
-        }
+        // Animate Killer 1P 3D Hands Rig & Weapon Model (hip -> ADS blend, micro sway, shot recoil kick & muzzle flash)
+        updateKillerViewmodelPose(stepDt, inSlowMo);
       } else if (vPose) {
         if (hudTargetTagEl) hudTargetTagEl.classList.add('hidden');
         const orbitAngle = elapsedRealSec * 0.7;
@@ -1083,6 +1390,7 @@
     impactTriggered = false;
     hitmarkerTimer = 0;
     kcRecoilKick = 0;
+    kcSlideKick = 0;
     kcFlashTimer = 0;
     clipFrames = [];
     clipTracers = [];
@@ -1121,6 +1429,7 @@
       bufferedFrames: frameBuffer.length,
       bufferedTracers: tracerBuffer.length,
       hasKillerViewmodel: Boolean(kcVmWeaponMesh),
+      hasKillerHands: Boolean(kcVmRig && kcVmRig.rootRig),
       meta
     };
   }

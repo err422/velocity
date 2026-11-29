@@ -2,7 +2,7 @@
 // ---------- input ----------
 function getSettings(){
   if(window.activeSettings)return window.activeSettings;
-  return window.VelocitySettings?VelocitySettings.DEFAULT_SETTINGS:{sensitivity:1,invertY:false,baseFov:85,keybinds:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',slide:'ShiftLeft',grapple:'KeyE',burst:'KeyQ',restart:'KeyT',checkpoint:'KeyC',ghost:'KeyG',inspect:'KeyF',fire:'Mouse0',altFire:'Mouse2',reload:'KeyR',slotRifle:'Digit1',slotAwp:'Digit2',slotDeagle:'Digit3',slotKnife:'Digit4'}};
+  return window.VelocitySettings?VelocitySettings.DEFAULT_SETTINGS:{sensitivity:1,invertY:false,baseFov:85,keybinds:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',slide:'ShiftLeft',grapple:'KeyE',burst:'KeyQ',restart:'KeyT',checkpoint:'KeyC',ghost:'KeyB',inspect:'KeyF',fire:'Mouse0',altFire:'Mouse2',reload:'KeyR',slotRifle:'Digit1',slotAwp:'Digit2',slotDeagle:'Digit3',slotKnife:'Digit4',lethal:'KeyG',tactical:'KeyX',plate:'KeyV'}};
 }
 const mobileHeldActions={fire:false,altFire:false,jump:false,slide:false};
 function isActionDown(action){
@@ -32,9 +32,11 @@ window.applyMobileLookDelta=function(dx,dy,touchSens){
   if(typeof isMatchOverVoting==='function'&&isMatchOverVoting())return;
   const s=getSettings();
   const scopeMul=window.CombatSystem?window.CombatSystem.getScopeSensMultiplier():1;
+  const fx=window.EquipmentSystem&&typeof window.EquipmentSystem.getPlayerFxState==='function'?window.EquipmentSystem.getPlayerFxState():null;
+  const stunMul=fx?fx.stunTurnMult:1;
   const delta=window.MobileControls&&typeof window.MobileControls.computeLookDelta==='function'
-    ?window.MobileControls.computeLookDelta(dx,dy,touchSens,scopeMul,s.invertY)
-    :{dYaw:-dx*0.0046*scopeMul,dPitch:-dy*0.0046*scopeMul*(s.invertY?-1:1)};
+    ?window.MobileControls.computeLookDelta(dx,dy,touchSens,scopeMul*stunMul,s.invertY)
+    :{dYaw:-dx*0.0046*scopeMul*stunMul,dPitch:-dy*0.0046*scopeMul*stunMul*(s.invertY?-1:1)};
   player.yaw+=delta.dYaw;
   player.pitch=clamp(player.pitch+delta.dPitch,-1.48,1.48);
   if(window.ViewmodelSystem)window.ViewmodelSystem.addLookDelta(dx*1.15,dy*1.15);
@@ -76,11 +78,28 @@ window.triggerMobileAction=function(action){
   if(action==='inspect'){triggerBoundToken(kb.inspect,false);return;}
   if(action==='checkpoint'){triggerBoundToken(kb.checkpoint,false);return;}
   if(action==='scorestreak'){tryActivateScorestreakInput();return;}
+  if(action==='lethal'){triggerBoundToken(kb.lethal,false);setTimeout(()=>releaseLethalInput(),120);return;}
+  if(action==='tactical'){triggerBoundToken(kb.tactical,false);return;}
+  if(action==='plate'){triggerBoundToken(kb.plate,false);return;}
   if(action==='scopeZoom'&&window.CombatSystem){window.CombatSystem.cycleScopeZoom();return;}
   if(action==='slot_primary'&&window.CombatSystem){window.CombatSystem.switchSlot('primary');return;}
   if(action==='slot_secondary'&&window.CombatSystem){window.CombatSystem.switchSlot('secondary');return;}
   if(action==='slot_melee'&&window.CombatSystem){window.CombatSystem.switchSlot('melee');return;}
 };
+function getPlayerAimRay(){
+  const p=player;
+  const cp=Math.cos(p.pitch);
+  return {
+    origin:V3(p.pos.x,p.pos.y+p.eye,p.pos.z),
+    dir:V3(-Math.sin(p.yaw)*cp,Math.sin(p.pitch),-Math.cos(p.yaw)*cp),
+    vel:p.vel
+  };
+}
+function releaseLethalInput(){
+  if(!window.CombatSystem||typeof window.CombatSystem.releaseLethal!=='function')return;
+  const ray=getPlayerAimRay();
+  window.CombatSystem.releaseLethal(ray.origin,ray.dir,ray.vel,solidMeshes);
+}
 function isTdmPickerOpen(){
   return Boolean(window.TdmHud&&typeof window.TdmHud.isLoadoutPickerOpen==='function'&&window.TdmHud.isLoadoutPickerOpen());
 }
@@ -193,13 +212,15 @@ function triggerBoundToken(token,repeat){
   if(token==='Digit5'&&!repeat){
     tryActivateScorestreakInput();
   }
-  if(token===kb.ghost&&!repeat){
-    const cst=window.CombatSystem?window.CombatSystem.getState():null;
-    if(!course&&cst&&cst.scorestreak&&cst.scorestreak.ready){
-      tryActivateScorestreakInput();
-    }else{
-      toggleGhostMode();
+  if(token===kb.plate&&!repeat&&!isCombatFireBlocked()&&window.CombatSystem&&typeof window.CombatSystem.startArmorPlate==='function'){
+    const res=window.CombatSystem.startArmorPlate();
+    if(res&&!res.started){
+      if(res.reason==='no_plates')showToast('NO SPARE ARMOR PLATES');
+      else if(res.reason==='full')showToast('ARMOR FULL');
     }
+  }
+  if(token===kb.ghost&&!repeat){
+    toggleGhostMode();
   }
   if(token===kb.slotRifle&&!repeat&&window.CombatSystem)window.CombatSystem.switchSlot('primary');
   if(token===kb.slotAwp&&!repeat&&window.CombatSystem)window.CombatSystem.switchSlot('secondary');
@@ -298,7 +319,7 @@ document.addEventListener('keyup',e=>{
 document.addEventListener('mousedown',e=>{
   if(window.isRebindingInput||(window.ChatSystem&&window.ChatSystem.isOpen())||!isActivePlay())return;
   if(window.MobileControls&&typeof window.MobileControls.wasRecentTouch==='function'&&window.MobileControls.wasRecentTouch(500))return;
-  if(e.target&&e.target.closest&&e.target.closest('#arenaScoreboard,#mobileControls,#hudSlotStrip,#hudScorestreak,#devDrawer,#devFloatingToggle,#tdmLoadoutModal,#tdmTopBar,#uavRadarWrap'))return;
+  if(e.target&&e.target.closest&&e.target.closest('#arenaScoreboard,#mobileControls,#hudSlotStrip,#hudScorestreak,#devDrawer,#devFloatingToggle,#tdmLoadoutModal,#tdmTopBar'))return;
   if(window.KillcamSystem&&typeof window.KillcamSystem.isActive==='function'&&window.KillcamSystem.isActive()){
     if(window.KillcamSystem.canSkip())window.KillcamSystem.skip();
     return;

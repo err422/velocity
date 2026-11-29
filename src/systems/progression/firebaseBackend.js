@@ -781,7 +781,14 @@ async function writeUserInventorySummaryLocked(inventory) {
   return { saved: true };
 }
 
+function isDevSandboxDocId(id) {
+  return typeof id === 'string' && /^dev_[kgw]_/.test(id);
+}
+
 function saveUserInventorySummary(inventory) {
+  if (typeof window !== 'undefined' && window.VELOCITY_TEST_MODE) {
+    return Promise.resolve({ saved: false, reason: 'test_mode' });
+  }
   const run = inventorySummaryChain.then(
     () => writeUserInventorySummaryLocked(inventory),
     () => writeUserInventorySummaryLocked(inventory)
@@ -792,6 +799,9 @@ function saveUserInventorySummary(inventory) {
 
 async function ensureParentInventoryDoc(fullInventory) {
   await ready;
+  if (typeof window !== 'undefined' && window.VELOCITY_TEST_MODE) {
+    return false;
+  }
   if (!db || !isOnline || !isCloudAuthenticated(currentUser) || !window.KnivesSystem) {
     return false;
   }
@@ -804,6 +814,12 @@ async function ensureParentInventoryDoc(fullInventory) {
 
 async function saveCloudSubcollectionItem(subcollection, itemPayload, fullInventory) {
   await ready;
+  if (typeof window !== 'undefined' && window.VELOCITY_TEST_MODE) {
+    return { saved: false, reason: 'test_mode' };
+  }
+  if (!itemPayload || isDevSandboxDocId(itemPayload.id)) {
+    return { saved: false, reason: 'dev_sandbox_item' };
+  }
   if (!db || !isOnline || !isCloudAuthenticated(currentUser) || !window.KnivesSystem) {
     return { saved: false };
   }
@@ -846,16 +862,6 @@ async function deleteCloudSubcollectionItem(subcollection, itemId) {
   const uid = currentUser.uid;
   const itemPath = `userInventory/${uid}/${subcollection}/${itemId}`;
   const itemRef = doc(db, 'userInventory', uid, subcollection, itemId);
-  try {
-    const existingSnap = await getDoc(itemRef);
-    if (!existingSnap.exists()) return { deleted: true };
-  } catch (error) {
-    if (isOfflineError(error)) {
-      isOnline = false;
-      return { deleted: false };
-    }
-    // Continue to deleteDoc attempt
-  }
   try {
     await deleteDoc(itemRef);
     return { deleted: true };
@@ -1240,7 +1246,11 @@ async function deletePeerDoc(lobbyId, peerUid) {
 
 async function loadUserLoadouts() {
   await ready;
-  if (!db || !isOnline || !isCloudAuthenticated(currentUser)) return null;
+  if (!db || !isCloudAuthenticated(currentUser)) return null;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    isOnline = false;
+    return null;
+  }
   const uid = currentUser.uid;
   const ref = doc(db, 'userLoadouts', uid);
   try {
@@ -1267,7 +1277,11 @@ async function loadUserLoadouts() {
 
 async function writeUserLoadoutsLocked(loadoutState) {
   await ready;
-  if (!db || !isOnline || !isCloudAuthenticated(currentUser) || !window.LoadoutsSystem) return false;
+  if (!db || !isCloudAuthenticated(currentUser) || !window.LoadoutsSystem) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    isOnline = false;
+    return false;
+  }
   const uid = currentUser.uid;
   const loadoutsPath = `userLoadouts/${uid}`;
   const payload = window.LoadoutsSystem.toCloudLoadoutsPayload(loadoutState, uid);
@@ -1355,7 +1369,11 @@ function saveUserLoadouts(loadoutState) {
 
 async function loadCloudStats() {
   await ready;
-  if (!db || !isOnline || !isCloudAuthenticated(currentUser) || !window.CareerStatsSystem) return null;
+  if (!db || !isCloudAuthenticated(currentUser) || !window.CareerStatsSystem) return null;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    isOnline = false;
+    return null;
+  }
   const uid = currentUser.uid;
   const statsPath = `userStats/${uid}`;
   const ref = doc(db, 'userStats', uid);
@@ -1375,7 +1393,11 @@ async function loadCloudStats() {
 
 async function writeCloudStatsLocked(stats) {
   await ready;
-  if (!db || !isOnline || !isCloudAuthenticated(currentUser) || !window.CareerStatsSystem) return false;
+  if (!db || !isCloudAuthenticated(currentUser) || !window.CareerStatsSystem) return false;
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    isOnline = false;
+    return false;
+  }
   const uid = currentUser.uid;
   const statsPath = `userStats/${uid}`;
   const payload = window.CareerStatsSystem.toCloudStatsPayload(stats, uid);
@@ -1394,38 +1416,63 @@ async function writeCloudStatsLocked(stats) {
   }
 
   if (existing && existing.exists()) {
-    try {
-      const existingData = existing.data() || {};
-      const safePrestige = Math.max(
-        Number(payload.prestige) || 0,
-        Number(existingData.prestige) || 0
-      );
-      await updateDoc(ref, {
-        xp: payload.xp,
-        level: payload.level,
-        prestige: safePrestige,
-        kills: payload.kills,
-        deaths: payload.deaths,
-        assists: payload.assists,
-        headshots: payload.headshots,
-        wins: payload.wins,
-        losses: payload.losses,
-        matchesPlayed: payload.matchesPlayed,
-        bestStreak: payload.bestStreak,
-        tdmWins: payload.tdmWins,
-        tdmKills: payload.tdmKills,
-        ffaWins: payload.ffaWins,
-        ffaKills: payload.ffaKills,
-        skillRating: payload.skillRating,
-        recentForm: payload.recentForm,
-        updatedAt: serverTimestamp()
-      });
-    } catch (error) {
-      if (isOfflineError(error)) {
-        isOnline = false;
-        return false;
+    const existingData = existing.data() || {};
+    const safePrestige = Math.max(
+      Number(payload.prestige) || 0,
+      Number(existingData.prestige) || 0
+    );
+    const hasCanonicalMeta = existingData.uid === uid && Boolean(existingData.createdAt);
+    const allowedKeys = new Set([
+      'uid', 'xp', 'level', 'prestige', 'kills', 'deaths', 'assists', 'headshots',
+      'wins', 'losses', 'matchesPlayed', 'bestStreak', 'tdmWins', 'tdmKills',
+      'ffaWins', 'ffaKills', 'skillRating', 'recentForm', 'medals', 'createdAt', 'updatedAt'
+    ]);
+    const hasUnexpectedKey = Object.keys(existingData).some((k) => !allowedKeys.has(k));
+    if (hasCanonicalMeta && !hasUnexpectedKey) {
+      try {
+        await updateDoc(ref, {
+          xp: payload.xp,
+          level: payload.level,
+          prestige: safePrestige,
+          kills: payload.kills,
+          deaths: payload.deaths,
+          assists: payload.assists,
+          headshots: payload.headshots,
+          wins: payload.wins,
+          losses: payload.losses,
+          matchesPlayed: payload.matchesPlayed,
+          bestStreak: payload.bestStreak,
+          tdmWins: payload.tdmWins,
+          tdmKills: payload.tdmKills,
+          ffaWins: payload.ffaWins,
+          ffaKills: payload.ffaKills,
+          skillRating: payload.skillRating,
+          recentForm: payload.recentForm,
+          medals: payload.medals,
+          updatedAt: serverTimestamp()
+        });
+      } catch (error) {
+        if (isOfflineError(error)) {
+          isOnline = false;
+          return false;
+        }
+        handleFirestoreError(error, OperationType.UPDATE, statsPath);
       }
-      handleFirestoreError(error, OperationType.UPDATE, statsPath);
+    } else {
+      try {
+        await setDoc(ref, {
+          ...payload,
+          prestige: safePrestige,
+          createdAt: existingData.createdAt || serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+      } catch (error) {
+        if (isOfflineError(error)) {
+          isOnline = false;
+          return false;
+        }
+        handleFirestoreError(error, OperationType.UPDATE, statsPath);
+      }
     }
   } else {
     try {

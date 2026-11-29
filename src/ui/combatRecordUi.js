@@ -71,7 +71,10 @@
     let medalsHtml = '';
     if (KMS) {
       if (!root.activeCareerMedals) root.activeCareerMedals = KMS.loadLocal();
-      const ledger = root.activeCareerMedals || KMS.createDefaultLedger();
+      const baseLedger = root.activeCareerMedals || KMS.createDefaultLedger();
+      const ledger = (stats.medals && typeof KMS.mergeLedgers === 'function')
+        ? KMS.mergeLedgers(baseLedger, stats.medals)
+        : baseLedger;
       const topMedals = KMS.getTopMedals(ledger, 10);
       const tilesHtml = topMedals.length > 0
         ? topMedals.map((entry) => `

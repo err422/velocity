@@ -1067,6 +1067,229 @@
       osc.start(now);
       osc.stop(now + 0.22);
     }
+    function playWorkbenchSnap(isRemove) {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      // Crisp metallic detent snap + heavy gunsmith rail seat thud
+      noiseBurst(c, now, 0.032, 'bandpass', isRemove ? 2100 : 3100, 2.2, 0.085);
+      const click = c.createOscillator();
+      const cg = c.createGain();
+      click.type = 'triangle';
+      click.frequency.setValueAtTime(isRemove ? 680 : 1240, now);
+      click.frequency.exponentialRampToValueAtTime(isRemove ? 320 : 540, now + 0.045);
+      cg.gain.setValueAtTime(0.095, now);
+      cg.gain.exponentialRampToValueAtTime(0.0001, now + 0.055);
+      click.connect(cg);
+      cg.connect(c.destination);
+      click.start(now);
+      click.stop(now + 0.06);
+      // Secondary lock detent
+      const lock = c.createOscillator();
+      const lg = c.createGain();
+      lock.type = 'sine';
+      lock.frequency.setValueAtTime(isRemove ? 420 : 880, now + 0.036);
+      lock.frequency.exponentialRampToValueAtTime(isRemove ? 190 : 1480, now + 0.075);
+      lg.gain.setValueAtTime(0.06, now + 0.036);
+      lg.gain.exponentialRampToValueAtTime(0.0001, now + 0.085);
+      lock.connect(lg);
+      lg.connect(c.destination);
+      lock.start(now + 0.036);
+      lock.stop(now + 0.09);
+    }
+    function armorHitmarker(cracked) {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      // Distinctive CoD ceramic-plate dull thump + crisp blue hit tick
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(780, now);
+      osc.frequency.exponentialRampToValueAtTime(340, now + 0.055);
+      g.gain.setValueAtTime(0.115, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.07);
+      noiseBurst(c, now, 0.035, 'bandpass', 2400, 1.8, 0.06);
+      if (cracked) armorCrack();
+    }
+    function armorCrack() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      // Classic CoD/Warzone ceramic/glass plate shatter burst!
+      noiseBurst(c, now, 0.14, 'highpass', 2600, 1.4, 0.20);
+      [1840, 2480, 3160].forEach((f, idx) => {
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = 'sine';
+        const t0 = now + idx * 0.016;
+        osc.frequency.setValueAtTime(f, t0);
+        osc.frequency.exponentialRampToValueAtTime(f * 0.62, t0 + 0.11);
+        g.gain.setValueAtTime(0.085, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.125);
+        osc.connect(g);
+        g.connect(c.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.13);
+      });
+    }
+    function plateInsertStart() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      // Velcro pouch rip + ceramic slide
+      noiseBurst(c, now, 0.14, 'bandpass', 1600, 1.2, 0.085);
+      noiseBurst(c, now + 0.22, 0.16, 'bandpass', 950, 1.6, 0.06);
+    }
+    function plateInsertLock() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      // Solid chest-rig plate thump + velcro seal
+      const sub = c.createOscillator();
+      const sg = c.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(220, now);
+      sub.frequency.exponentialRampToValueAtTime(88, now + 0.09);
+      sg.gain.setValueAtTime(0.14, now);
+      sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+      sub.connect(sg);
+      sg.connect(c.destination);
+      sub.start(now);
+      sub.stop(now + 0.12);
+      noiseBurst(c, now + 0.02, 0.09, 'bandpass', 2200, 1.4, 0.075);
+    }
+    function pinPull() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(1750, now);
+      osc.frequency.exponentialRampToValueAtTime(2860, now + 0.055);
+      g.gain.setValueAtTime(0.075, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.068);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.072);
+    }
+    function semtexStick() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      noiseBurst(c, now, 0.055, 'lowpass', 900, 1.1, 0.11);
+      playBombBeep(false);
+    }
+    function c4Clacker() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      [0, 0.055].forEach((off, idx) => {
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(idx === 0 ? 1560 : 2240, now + off);
+        g.gain.setValueAtTime(0.075, now + off);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + off + 0.04);
+        osc.connect(g);
+        g.connect(c.destination);
+        osc.start(now + off);
+        osc.stop(now + off + 0.045);
+      });
+    }
+    function claymoreClick() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(2480, now);
+      osc.frequency.exponentialRampToValueAtTime(1180, now + 0.032);
+      g.gain.setValueAtTime(0.12, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(now);
+      osc.stop(now + 0.045);
+    }
+    function stimInject() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      noiseBurst(c, now, 0.22, 'highpass', 2400, 1.4, 0.13);
+      const osc = c.createOscillator();
+      const g = c.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(420, now + 0.04);
+      osc.frequency.exponentialRampToValueAtTime(980, now + 0.26);
+      g.gain.setValueAtTime(0.07, now + 0.04);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + 0.30);
+      osc.connect(g);
+      g.connect(c.destination);
+      osc.start(now + 0.04);
+      osc.stop(now + 0.32);
+    }
+    function stunPop() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      noiseBurst(c, now, 0.18, 'bandpass', 1200, 0.8, 0.28);
+      const sub = c.createOscillator();
+      const sg = c.createGain();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(140, now);
+      sub.frequency.exponentialRampToValueAtTime(34, now + 0.32);
+      sg.gain.setValueAtTime(0.24, now);
+      sg.gain.exponentialRampToValueAtTime(0.0001, now + 0.35);
+      sub.connect(sg);
+      sg.connect(c.destination);
+      sub.start(now);
+      sub.stop(now + 0.36);
+    }
+    function flashbangTinnitus(intensity) {
+      const c = getCtx();
+      if (!c) return;
+      const amt = Math.max(0.15, Math.min(1.0, Number(intensity) || 0.8));
+      const now = c.currentTime;
+      noiseBurst(c, now, 0.14, 'highpass', 1600, 0.7, 0.30 * amt);
+      const dur = 1.6 + amt * 2.1;
+      const ring = c.createOscillator();
+      const g = c.createGain();
+      ring.type = 'sine';
+      ring.frequency.setValueAtTime(3680, now);
+      ring.frequency.linearRampToValueAtTime(3520, now + dur);
+      g.gain.setValueAtTime(0.095 * amt, now);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      ring.connect(g);
+      g.connect(c.destination);
+      ring.start(now);
+      ring.stop(now + dur + 0.05);
+    }
+    function scavengePickup() {
+      const c = getCtx();
+      if (!c) return;
+      const now = c.currentTime;
+      [740, 1110].forEach((f, idx) => {
+        const osc = c.createOscillator();
+        const g = c.createGain();
+        osc.type = 'triangle';
+        const t0 = now + idx * 0.045;
+        osc.frequency.setValueAtTime(f, t0);
+        g.gain.setValueAtTime(0.07, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.09);
+        osc.connect(g);
+        g.connect(c.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.10);
+      });
+    }
     return {
       fireRifle,
       fireAwp,
@@ -1103,6 +1326,19 @@
       scopeZoom,
       weaponDraw,
       hitmarker,
+      armorHitmarker,
+      armorCrack,
+      plateInsertStart,
+      plateInsertLock,
+      pinPull,
+      semtexStick,
+      c4Clacker,
+      claymoreClick,
+      stimInject,
+      stunPop,
+      flashbangTinnitus,
+      scavengePickup,
+      playWorkbenchSnap,
       targetShatter,
       killConfirm,
       roundHorn,

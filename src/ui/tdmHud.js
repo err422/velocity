@@ -28,11 +28,7 @@
   let leadEl = null;
   let alphaSideEl = null;
   let bravoSideEl = null;
-
-  let radarWrapEl = null;
-  let radarCanvas = null;
-  let radarCtx = null;
-  let radarStatusEl = null;
+  let lastScoreBarSig = '';
 
   let loadoutModalEl = null;
   let loadoutListEl = null;
@@ -77,23 +73,7 @@
     alphaSideEl = document.getElementById('tdmSideAlpha');
     bravoSideEl = document.getElementById('tdmSideBravo');
 
-    // 2. Top-Left UAV Minimap Radar
-    radarWrapEl = document.createElement('div');
-    radarWrapEl.id = 'uavRadarWrap';
-    radarWrapEl.className = 'uav-radar-wrap hidden';
-    radarWrapEl.innerHTML = `
-      <div class="uav-radar-head">
-        <span class="uav-radar-title">UAV RADAR</span>
-        <span class="uav-radar-status" id="uavRadarStatus">SCANNING</span>
-      </div>
-      <canvas id="uavRadarCanvas" width="168" height="168"></canvas>
-    `;
-    document.body.appendChild(radarWrapEl);
-    radarCanvas = document.getElementById('uavRadarCanvas');
-    radarCtx = radarCanvas ? radarCanvas.getContext('2d') : null;
-    radarStatusEl = document.getElementById('uavRadarStatus');
-
-    // 3. Mid-Match Loadout Switcher Modal (L)
+    // 2. Mid-Match Loadout Switcher Modal (L)
     loadoutModalEl = document.createElement('div');
     loadoutModalEl.id = 'tdmLoadoutModal';
     loadoutModalEl.className = 'tdm-loadout-modal hidden';
@@ -263,13 +243,18 @@
     const target = Math.max(1, Number(ns.winTarget) || 30);
     const alpha = Math.max(0, Number(ns.teamScores && ns.teamScores.alpha) || 0);
     const bravo = Math.max(0, Number(ns.teamScores && ns.teamScores.bravo) || 0);
+    const clockSec = Math.max(0, Math.floor(Number(ns.matchElapsedSec) || 0));
+    const localTeam = ns.localTeam === 'bravo' ? 'bravo' : 'alpha';
+    const sig = `${alpha}|${bravo}|${target}|${clockSec}|${localTeam}`;
+    if (sig === lastScoreBarSig) return;
+    lastScoreBarSig = sig;
+
     if (alphaScoreEl) alphaScoreEl.textContent = String(alpha);
     if (bravoScoreEl) bravoScoreEl.textContent = String(bravo);
     if (alphaFillEl) alphaFillEl.style.width = `${Math.min(100, (alpha / target) * 100).toFixed(1)}%`;
     if (bravoFillEl) bravoFillEl.style.width = `${Math.min(100, (bravo / target) * 100).toFixed(1)}%`;
-    if (clockEl) clockEl.textContent = formatClock(ns.matchElapsedSec);
+    if (clockEl) clockEl.textContent = formatClock(clockSec);
 
-    const localTeam = ns.localTeam === 'bravo' ? 'bravo' : 'alpha';
     if (alphaSideEl) alphaSideEl.classList.toggle('is-local', localTeam === 'alpha');
     if (bravoSideEl) bravoSideEl.classList.toggle('is-local', localTeam === 'bravo');
 
@@ -287,178 +272,6 @@
         leadEl.className = 'tdm-lead-status tied';
       }
     }
-  }
-
-  function drawUavRadar(ns, player, level, overlayOpen) {
-    if (!radarWrapEl || !radarCtx || !radarCanvas) return;
-    const show = Boolean(!overlayOpen && ns && ns.isArena && ns.mapId !== 'sandbox' && (ns.mode === 'tdm_5v5' || ns.mode === 'ffa_4p'));
-    radarWrapEl.classList.toggle('hidden', !show);
-    if (!show || !player) return;
-
-    const radar = root.NetcodeSystem && typeof root.NetcodeSystem.getRadarState === 'function'
-      ? root.NetcodeSystem.getRadarState()
-      : null;
-    if (!radar) return;
-
-    const w = radarCanvas.width;
-    const h = radarCanvas.height;
-    const cx = w * 0.5;
-    const cy = h * 0.5;
-    const radarRange = 46; // meters visible from center to edge
-    const scale = (w * 0.44) / radarRange;
-
-    const ctx = radarCtx;
-    ctx.clearRect(0, 0, w, h);
-
-    // Obsidian circular radar backing
-    ctx.fillStyle = '#070d16';
-    ctx.fillRect(0, 0, w, h);
-
-    // Subtle concentric range rings & crosshair grid
-    ctx.strokeStyle = 'rgba(56, 189, 248, 0.14)';
-    ctx.lineWidth = 1;
-    for (const rFrac of [0.33, 0.66, 0.94]) {
-      ctx.beginPath();
-      ctx.arc(cx, cy, (w * 0.48) * rFrac, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.beginPath();
-    ctx.moveTo(cx, 6); ctx.lineTo(cx, h - 6);
-    ctx.moveTo(6, cy); ctx.lineTo(w - 6, cy);
-    ctx.stroke();
-
-    // Player-relative rotation (so forward is always UP on minimap!)
-    const px = player.pos ? player.pos.x : 0;
-    const pz = player.pos ? player.pos.z : 0;
-    const yaw = Number(player.yaw) || 0;
-    const cosY = Math.cos(yaw);
-    const sinY = Math.sin(yaw);
-
-    const worldToRadar = (wx, wz) => {
-      const dx = wx - px;
-      const dz = wz - pz;
-      // Three.js camera looks down -Z when yaw=0; rotate world by -yaw
-      const rx = dx * cosY - dz * sinY;
-      const rz = dx * sinY + dz * cosY;
-      return {
-        x: cx + rx * scale,
-        y: cy + rz * scale
-      };
-    };
-
-    // Draw map structure footprints (level.radarZones) rotated cleanly around player
-    const zones = level && Array.isArray(level.radarZones) ? level.radarZones : [];
-    if (zones.length) {
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(4, 4, w - 8, h - 8);
-      ctx.clip();
-      for (const z of zones) {
-        const halfW = (z.w || 4) * 0.5;
-        const halfD = (z.d || 4) * 0.5;
-        const corners = [
-          worldToRadar(z.x - halfW, z.z - halfD),
-          worldToRadar(z.x + halfW, z.z - halfD),
-          worldToRadar(z.x + halfW, z.z + halfD),
-          worldToRadar(z.x - halfW, z.z + halfD)
-        ];
-        ctx.beginPath();
-        ctx.moveTo(corners[0].x, corners[0].y);
-        ctx.lineTo(corners[1].x, corners[1].y);
-        ctx.lineTo(corners[2].x, corners[2].y);
-        ctx.lineTo(corners[3].x, corners[3].y);
-        ctx.closePath();
-        ctx.fillStyle = z.color || 'rgba(148, 163, 184, 0.24)';
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(226, 232, 240, 0.18)';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    // Rotating UAV Sweep Line
-    const sweepAngle = (radar.uavSweepPhase || 0) * Math.PI * 2 - Math.PI * 0.5;
-    ctx.save();
-    ctx.strokeStyle = radar.uavRevealActive ? 'rgba(52, 211, 153, 0.72)' : 'rgba(56, 189, 248, 0.34)';
-    ctx.lineWidth = 1.6;
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.lineTo(cx + Math.cos(sweepAngle) * (w * 0.46), cy + Math.sin(sweepAngle) * (h * 0.46));
-    ctx.stroke();
-    ctx.restore();
-
-    if (radarStatusEl) {
-      radarStatusEl.textContent = radar.uavRevealActive ? 'UAV SWEEP' : 'ONLINE';
-      radarStatusEl.classList.toggle('sweep', Boolean(radar.uavRevealActive));
-    }
-
-    // Local Player FOV Cone
-    ctx.fillStyle = 'rgba(56, 189, 248, 0.13)';
-    ctx.beginPath();
-    ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, 42, -Math.PI * 0.72, -Math.PI * 0.28);
-    ctx.closePath();
-    ctx.fill();
-
-    const clampToRadar = (pt) => {
-      const dx = pt.x - cx;
-      const dy = pt.y - cy;
-      const d = Math.hypot(dx, dy);
-      const maxR = w * 0.45;
-      if (d > maxR && d > 0.001) {
-        return { x: cx + (dx / d) * maxR, y: cy + (dy / d) * maxR, clamped: true };
-      }
-      return { x: pt.x, y: pt.y, clamped: false };
-    };
-
-    const isTdm = radar.mode === 'tdm_5v5';
-    const localTeam = radar.localTeam || '';
-    const pingByUid = new Map((radar.pings || []).map((p) => [p.uid, p]));
-
-    // Draw Teammates (always visible in TDM) & Enemies (visible during UAV Sweep or active gunfire ping)
-    for (const p of radar.players || []) {
-      if (!p || !p.alive || p.uid === radar.localUid) continue;
-      const isAlly = Boolean(isTdm && localTeam && p.team === localTeam);
-      const ping = pingByUid.get(p.uid);
-      if (isAlly) {
-        const pt = clampToRadar(worldToRadar(p.x, p.z));
-        // Blue friendly chevron/dot
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.clamped ? 3.2 : 4.2, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#e0f2fe';
-        ctx.lineWidth = 1;
-        ctx.stroke();
-      } else if (ping || radar.uavRevealActive) {
-        const wx = ping ? ping.x : p.x;
-        const wz = ping ? ping.z : p.z;
-        const pt = clampToRadar(worldToRadar(wx, wz));
-        const alpha = ping ? Math.max(0.35, ping.alpha) : 0.85;
-        ctx.fillStyle = `rgba(255, 77, 94, ${alpha.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.arc(pt.x, pt.y, pt.clamped ? 3.2 : 4.5, 0, Math.PI * 2);
-        ctx.fill();
-        if (ping && ping.alpha > 0.55 && !pt.clamped) {
-          ctx.strokeStyle = `rgba(255, 118, 128, ${(ping.alpha * 0.65).toFixed(2)})`;
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.arc(pt.x, pt.y, 4.5 + (1 - ping.alpha) * 14, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-    }
-
-    // Center Local Player Arrow (pointing straight UP)
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 6.5);
-    ctx.lineTo(cx + 4.8, cy + 5.2);
-    ctx.lineTo(cx, cy + 2.6);
-    ctx.lineTo(cx - 4.8, cy + 5.2);
-    ctx.closePath();
-    ctx.fill();
   }
 
   function updateFinalKillBanner(ns, overlayOpen) {
@@ -518,13 +331,12 @@
     if (targetEl) targetEl.innerHTML = fkHtml + xpHtml;
   }
 
-  function update(ns, _dt, player, level) {
+  function update(ns) {
     ensureMounted();
     const overlayOpen = isMenuOverlayVisible();
     const killcamPlaying = Boolean(root.KillcamSystem && typeof root.KillcamSystem.isActive === 'function' && root.KillcamSystem.isActive());
     if (!ns || !ns.isArena || ns.mapId === 'sandbox' || overlayOpen) {
       if (topBarEl) topBarEl.classList.add('hidden');
-      if (radarWrapEl) radarWrapEl.classList.add('hidden');
       if (finalKillEl) finalKillEl.classList.add('hidden');
       const inlineHost = document.getElementById('sbPostMatchSummary');
       if (inlineHost) inlineHost.classList.add('hidden');
@@ -533,12 +345,10 @@
     }
     if (killcamPlaying) {
       if (topBarEl) topBarEl.classList.add('hidden');
-      if (radarWrapEl) radarWrapEl.classList.add('hidden');
       updateFinalKillBanner(ns, overlayOpen);
       return;
     }
     updateScoreBar(ns, overlayOpen);
-    drawUavRadar(ns, player, level, overlayOpen);
     updateFinalKillBanner(ns, overlayOpen);
   }
 

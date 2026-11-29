@@ -90,3 +90,82 @@ test('createProfileSnapshot and restoreProfileSnapshot preserve original user st
   assert.equal(storage.getItem(LoadoutsSystem.STORAGE_KEY), '{"activeIndex":2}');
   assert.equal(storage.getItem(KnivesSystem.DIRTY_STORAGE_KEY), null);
 });
+
+test('stripDevSandboxItems and mergeInventories purge leaked dev_* items from local & cloud while preserving real unboxed items', () => {
+  const starter = KnivesSystem.createStarterInventory();
+  const realWeapon = KnivesSystem.sanitizeWeaponItem({
+    id: 'wep_real_unboxed_1',
+    weaponType: 'rifle',
+    skinId: 'redline',
+    rarity: 'classified',
+    patternSeed: 42,
+    floatValue: 0.08,
+    caseId: 'velocity'
+  });
+  starter.weapons.push(realWeapon);
+
+  const polluted = DevMode.buildUnlockedInventory(starter, KnivesSystem, { grantItems: true, grantCoins: false });
+  assert.ok(polluted.weapons.length > 500, 'Dev unlock should populate all weapon skins');
+  assert.ok(polluted.knives.length > 40, 'Dev unlock should populate all knives');
+  assert.ok(polluted.gloves.length > 40, 'Dev unlock should populate all gloves');
+
+  // Equip a leaked dev weapon to ensure sanitization safely falls back
+  const leakedDevRifle = polluted.weapons.find((w) => KnivesSystem.isDevSandboxItemId(w.id) && w.weaponType === 'rifle');
+  polluted.equippedRifleId = leakedDevRifle.id;
+  polluted.equippedWeaponIds.rifle = leakedDevRifle.id;
+
+  const merged = KnivesSystem.mergeInventories(polluted, polluted, {
+    knivesLoaded: true,
+    glovesLoaded: true,
+    weaponsLoaded: true
+  });
+
+  assert.ok(merged.removedDevCount > 600, 'Should count all purged dev_* items');
+  assert.equal(merged.inventory.weapons.some((w) => KnivesSystem.isDevSandboxItemId(w.id)), false);
+  assert.equal(merged.inventory.knives.some((k) => KnivesSystem.isDevSandboxItemId(k.id)), false);
+  assert.equal(merged.inventory.gloves.some((g) => KnivesSystem.isDevSandboxItemId(g.id)), false);
+  assert.equal(merged.inventory.weapons.some((w) => w.id === 'wep_real_unboxed_1'), true, 'Real unboxed skin must be preserved');
+  assert.equal(KnivesSystem.isDevSandboxItemId(merged.inventory.equippedRifleId), false, 'Equipped rifle must not stay on removed dev_* ID');
+  assert.ok(merged.staleInCloud.weapons.length > 500, 'Cloud dev_* weapons should be flagged for Firestore deletion');
+  assert.ok(merged.staleInCloud.knives.length > 40, 'Cloud dev_* knives should be flagged for Firestore deletion');
+  assert.ok(merged.staleInCloud.gloves.length > 40, 'Cloud dev_* gloves should be flagged for Firestore deletion');
+  assert.equal(merged.missingInCloud.weapons.some((w) => KnivesSystem.isDevSandboxItemId(w.id)), false, 'Never upload dev_* weapons to cloud');
+});
+
+test('recoverOrphanSandbox restores pre-dev snapshot and strips any leftover dev_* items on fresh normal load', () => {
+  const map = new Map();
+  const storage = {
+    getItem: (k) => (map.has(k) ? map.get(k) : null),
+    setItem: (k, v) => map.set(k, String(v)),
+    removeItem: (k) => map.delete(k)
+  };
+  const realInv = KnivesSystem.createStarterInventory();
+  realInv.coins = 777;
+  KnivesSystem.saveLocal(realInv, storage);
+
+  const keys = DevMode.getSnapshotKeys(KnivesSystem, LoadoutsSystem);
+  const snap = DevMode.createProfileSnapshot(storage, keys);
+  storage.setItem(DevMode.SNAPSHOT_STORAGE_KEY, JSON.stringify(snap));
+
+  // Simulate DevMode polluting localStorage and tab closing without clicking Exit Dev Mode
+  const polluted = DevMode.buildUnlockedInventory(realInv, KnivesSystem, { grantItems: true, grantCoins: true });
+  KnivesSystem.saveLocal(polluted, storage);
+
+  const rec = DevMode.recoverOrphanSandbox(storage, KnivesSystem, LoadoutsSystem);
+  assert.equal(rec.restoredSnapshot, true);
+  assert.equal(storage.getItem(DevMode.SNAPSHOT_STORAGE_KEY), null);
+  const loaded = KnivesSystem.loadLocal(storage);
+  assert.equal(loaded.coins, 777);
+  assert.equal(loaded.weapons.some((w) => KnivesSystem.isDevSandboxItemId(w.id)), false);
+
+  // Also test recovery when snapshot was already lost (e.g. legacy leaked account)
+  KnivesSystem.saveLocal(polluted, storage);
+  const rec2 = DevMode.recoverOrphanSandbox(storage, KnivesSystem, LoadoutsSystem);
+  assert.equal(rec2.restoredSnapshot, false);
+  assert.ok(rec2.strippedDevCount > 600);
+  const cleaned = KnivesSystem.loadLocal(storage);
+  assert.equal(cleaned.weapons.some((w) => KnivesSystem.isDevSandboxItemId(w.id)), false);
+  assert.equal(cleaned.knives.some((k) => KnivesSystem.isDevSandboxItemId(k.id)), false);
+  assert.equal(cleaned.gloves.some((g) => KnivesSystem.isDevSandboxItemId(g.id)), false);
+});
+

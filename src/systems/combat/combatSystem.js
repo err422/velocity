@@ -462,7 +462,30 @@
     hitmarkerTimer: 0,
     hitmarkerHeadshot: false,
     hitmarkerKill: false,
+    hitmarkerArmor: false,
+    hitmarkerArmorCracked: false,
     damageFlashTimer: 0,
+    // 2-Plate CoD Tactical Armor Vest (+100 armor = 2 x 50 plates)
+    armor: 100,
+    maxArmor: 100,
+    sparePlates: 2,
+    maxSparePlates: 4,
+    plating: false,
+    plateTimer: 0,
+    plateDuration: 1.45,
+    sandboxArmorEnabled: false,
+    // Lethal, Tactical & 3 MW2019-Style Perks
+    lethalId: 'frag',
+    tacticalId: 'flashbang',
+    perks: ['eod', 'ghost', 'amped'],
+    lethalCount: 1,
+    lethalMax: 1,
+    tacticalCount: 1,
+    tacticalMax: 1,
+    restockTimer: 0,
+    cookingLethal: false,
+    cookTimer: 0,
+    cookMax: 3.5,
     // Burst & Akimbo
     burstRemaining: 0,
     burstTimer: 0,
@@ -595,6 +618,9 @@
     if (!fxPool && typeof VI.createCombatFxPool === "function") {
       fxPool = VI.createCombatFxPool(fxGroup, { tracerPoolSize: 42, sparkPoolSize: 72 });
     }
+    if (root.EquipmentSystem && typeof root.EquipmentSystem.ensureInit === 'function') {
+      root.EquipmentSystem.ensureInit(worldScene);
+    }
   }
 
   function spawnTracer(startPos, endPos, colorHex) {
@@ -719,6 +745,11 @@
     state.scorestreakId = (lo && lo.scorestreakId && LS && LS.SCORESTREAKS && LS.SCORESTREAKS[lo.scorestreakId])
       ? lo.scorestreakId
       : (state.scorestreakId || 'rpg');
+    state.lethalId = (lo && lo.lethalId) || state.lethalId || 'frag';
+    state.tacticalId = (lo && lo.tacticalId) || state.tacticalId || 'flashbang';
+    state.perks = Array.isArray(lo && lo.perks) && lo.perks.length === 3
+      ? lo.perks.slice(0, 3)
+      : (state.perks || ['eod', 'ghost', 'amped']);
     state.builds.primary = LS ? LS.resolveWeaponBuild(pWid, pAtts) : makeFallbackBuild(pWid);
     state.builds.secondary = LS ? LS.resolveWeaponBuild(sWid, sAtts) : makeFallbackBuild(sWid);
     state.ammo.primary = state.builds.primary.magSize;
@@ -730,6 +761,7 @@
     state.katanaDeflectActive = false;
     clearReloadState();
     resetCharge();
+    resetLifeEquipmentAndArmor();
     state.fireCooldown = 0;
     clearScope();
 
@@ -757,6 +789,336 @@
       root.ViewmodelSystem.setActiveSlot(getActiveWeaponType(), false);
     }
     return { primary: state.builds.primary, secondary: state.builds.secondary };
+  }
+
+  // ---------- Perks, 2-Plate Armor Vest & Lethal/Tactical Actions ----------
+  function hasPerk(perkId) {
+    return Array.isArray(state.perks) && state.perks.includes(perkId);
+  }
+
+  function isArmorEnabled() {
+    if (root.NetcodeSystem && typeof root.NetcodeSystem.getState === 'function') {
+      const ns = root.NetcodeSystem.getState();
+      if (ns && ns.isArena && (ns.mode === 'tdm_5v5' || ns.mode === 'ffa_4p')) {
+        return true;
+      }
+      if (ns && (ns.role === 'warmup' || ns.mapId === 'sandbox')) {
+        return Boolean(state.sandboxArmorEnabled);
+      }
+    }
+    return Boolean(state.sandboxArmorEnabled && warmupEnabled);
+  }
+
+  function setSandboxArmorEnabled(enabled) {
+    state.sandboxArmorEnabled = Boolean(enabled);
+    if (state.sandboxArmorEnabled) {
+      state.armor = state.maxArmor;
+      state.sparePlates = 2;
+    } else {
+      state.armor = 0;
+      state.sparePlates = 0;
+      cancelArmorPlate();
+    }
+    for (const bot of warmupBots) {
+      if (!bot) continue;
+      bot.armor = state.sandboxArmorEnabled ? 100 : 0;
+      bot.maxArmor = 100;
+    }
+    return state.sandboxArmorEnabled;
+  }
+
+  function cancelArmorPlate() {
+    if (!state.plating) return false;
+    state.plating = false;
+    state.plateTimer = 0;
+    if (root.ViewmodelSystem && typeof root.ViewmodelSystem.cancelPlateInsert === 'function') {
+      root.ViewmodelSystem.cancelPlateInsert();
+    }
+    return true;
+  }
+
+  function startArmorPlate() {
+    if (!isArmorEnabled()) return { started: false, reason: 'disabled' };
+    if (state.plating) return { started: false, reason: 'already_plating' };
+    if (state.armor >= state.maxArmor - 0.1) return { started: false, reason: 'full' };
+    if (state.sparePlates <= 0) return { started: false, reason: 'no_plates' };
+    if (state.cookingLethal) return { started: false, reason: 'cooking' };
+
+    clearScope();
+    if (state.reloading) clearReloadState();
+    let dur = 1.45;
+    if (hasPerk('quick_fix')) dur *= 0.80;
+    if (hasPerk('amped')) dur *= 0.78;
+    dur = Math.max(0.75, Number(dur.toFixed(2)));
+    state.plating = true;
+    state.plateDuration = dur;
+    state.plateTimer = dur;
+    if (root.WeaponAudio && typeof root.WeaponAudio.plateInsertStart === 'function') {
+      root.WeaponAudio.plateInsertStart();
+    }
+    if (root.ViewmodelSystem && typeof root.ViewmodelSystem.triggerPlateInsert === 'function') {
+      root.ViewmodelSystem.triggerPlateInsert(dur);
+    }
+    return { started: true, duration: dur };
+  }
+
+  function resetLifeEquipmentAndArmor() {
+    const armorOn = isArmorEnabled();
+    state.armor = armorOn ? state.maxArmor : 0;
+    state.sparePlates = armorOn ? 2 : 0;
+    cancelArmorPlate();
+    state.lethalCount = state.lethalMax;
+    state.tacticalCount = state.tacticalMax;
+    state.restockTimer = 0;
+    state.cookingLethal = false;
+    state.cookTimer = 0;
+    if (root.ViewmodelSystem && typeof root.ViewmodelSystem.setCookState === 'function') {
+      root.ViewmodelSystem.setCookState(false, 0);
+    }
+    if (root.EquipmentSystem && typeof root.EquipmentSystem.resetPlayerFx === 'function') {
+      root.EquipmentSystem.resetPlayerFx();
+    }
+  }
+
+  function absorbLocalPlayerDamage(rawDmg, opts) {
+    const o = opts || {};
+    let dmg = Math.max(0, Number(rawDmg) || 0);
+    if (o.isExplosive && hasPerk('eod')) {
+      dmg = Math.round(dmg * 0.60);
+    }
+    if (!isArmorEnabled() || state.armor <= 0 || o.bypassArmor) {
+      return { hpDamage: dmg, armorAbsorbed: 0, hitArmor: false, armorCracked: false };
+    }
+    const ES = root.EquipmentSystem;
+    const res = ES && typeof ES.computeArmorDamage === 'function'
+      ? ES.computeArmorDamage(dmg, state.armor, 100, { bypassArmor: o.bypassArmor })
+      : { armor: Math.max(0, state.armor - dmg), armorAbsorbed: Math.min(state.armor, dmg), hpDamage: Math.max(0, dmg - state.armor), hitArmor: true, armorCracked: state.armor <= dmg };
+    state.armor = res.armor;
+    if (res.armorCracked && root.WeaponAudio && typeof root.WeaponAudio.armorCrack === 'function') {
+      root.WeaponAudio.armorCrack();
+    }
+    return {
+      hpDamage: Math.round(res.hpDamage),
+      armorAbsorbed: Math.round(res.armorAbsorbed),
+      hitArmor: res.hitArmor,
+      armorCracked: res.armorCracked
+    };
+  }
+
+  function beginLethal() {
+    return { ok: false, disabled: true };
+  }
+
+  function releaseLethal() {
+    state.cookingLethal = false;
+    state.cookTimer = 0;
+    return { ok: false, disabled: true };
+  }
+
+  function useTactical() {
+    return { ok: false, disabled: true };
+  }
+
+  function applyWarmupBotDamage(bot, rawDmg, opts) {
+    if (!bot || !bot.alive) return { killed: false, hitArmor: false, armorCracked: false };
+    const o = opts || {};
+    const armorOn = isArmorEnabled();
+    let hitArmor = false;
+    let armorCracked = false;
+    let hpDmg = rawDmg;
+    if (armorOn && (bot.armor || 0) > 0 && !o.bypassArmor) {
+      const ES = root.EquipmentSystem;
+      const res = ES && typeof ES.computeArmorDamage === 'function'
+        ? ES.computeArmorDamage(rawDmg, bot.armor, bot.hp, { armorPen: o.armorPen })
+        : { armor: Math.max(0, bot.armor - rawDmg), hp: Math.max(0, bot.hp - Math.max(0, rawDmg - bot.armor)), hitArmor: true, armorCracked: bot.armor <= rawDmg };
+      bot.armor = res.armor;
+      bot.hp = res.hp;
+      hitArmor = res.hitArmor;
+      armorCracked = res.armorCracked;
+      hpDmg = res.hpDamage;
+    } else {
+      bot.hp = Math.max(0, bot.hp - rawDmg);
+    }
+    const ratio = Math.max(0, bot.hp / 100);
+    if (bot.visual && bot.visual.hpFill) {
+      bot.visual.hpFill.scale.x = Math.max(0.001, ratio);
+      bot.visual.hpFill.position.x = -(1 - ratio) * 0.455;
+      bot.visual.hpFill.material.color.setHex(
+        (bot.armor || 0) > 0 ? 0x38b6ff : (ratio > 0.5 ? 0x62f58a : ratio > 0.25 ? 0xffc857 : 0xff4d6d)
+      );
+    }
+    const killed = bot.hp <= 0;
+    if (killed) {
+      bot.alive = false;
+      bot.armor = 0;
+      bot.respawnTimer = 2.4;
+      bot.chronoTier = 0;
+      bot.grapplePoint = null;
+      if (bot.visual && bot.visual.group) bot.visual.group.visible = false;
+      updateAvatarChronoVisual(bot.visual, 0, 0);
+      updateAvatarGrappleVisual(bot.visual, null, null);
+      warmupKills += 1;
+      if (root.EquipmentSystem && typeof root.EquipmentSystem.spawnEnemyDeathDrops === 'function') {
+        root.EquipmentSystem.spawnEnemyDeathDrops(bot.pos, { armorEnabled: armorOn });
+      }
+      if (hasPerk('quick_fix') && root.NetcodeSystem && typeof root.NetcodeSystem.healLocalPlayer === 'function') {
+        root.NetcodeSystem.healLocalPlayer(45);
+      }
+    }
+    return { killed, hitArmor, armorCracked, hpDmg };
+  }
+
+  function buildEquipmentCallbacks() {
+    const ES = root.EquipmentSystem;
+    return {
+      onExplosiveDamage: (ev) => {
+        if (!ev || !ev.pos) return;
+        const armorOn = isArmorEnabled();
+        // Damage warmup bots
+        if (warmupEnabled) {
+          for (const bot of warmupBots) {
+            if (!bot || !bot.alive) continue;
+            if (bot.uid === ev.ownerUid) continue;
+            const d = _tmpA.set(bot.pos.x, bot.pos.y + 1.0, bot.pos.z).distanceTo(ev.pos);
+            if (d > ev.radius) continue;
+            if (ev.isDirectional && ev.forward) {
+              _tmpB.set(bot.pos.x - ev.pos.x, 0, bot.pos.z - ev.pos.z).normalize();
+              if (_tmpB.dot(ev.forward) < 0.25) continue;
+            }
+            const dmg = ES.computeExplosiveFalloff(d, ev.radius, ev.maxDamage, 0.25);
+            if (dmg <= 0) continue;
+            const res = applyWarmupBotDamage(bot, dmg, {});
+            if (ev.isLocal) {
+              triggerHitmarker(false, res.killed, { hitArmor: res.hitArmor, armorCracked: res.armorCracked });
+              if (res.killed) {
+                if (root.BotAISystem && typeof root.BotAISystem.recordPlayerKill === 'function') root.BotAISystem.recordPlayerKill();
+                recordCombatKill({ weaponId: ev.weaponId, isBot: true, isHeadshot: false, distance: d });
+                if (onWarmupKillCb) onWarmupKillCb({ botName: bot.name, slot: ev.weaponId, weaponId: ev.weaponId, isHeadshot: false, totalKills: warmupKills });
+              }
+            }
+          }
+        }
+        // Damage arena players/bots via NetcodeSystem
+        if (root.NetcodeSystem && typeof root.NetcodeSystem.reportShot === 'function' && ev.isLocal) {
+          const localTeam = getLocalTeam();
+          for (const [uid, av] of remoteAvatars) {
+            if (!av || !av.alive) continue;
+            if (localTeam && av.team && av.team === localTeam) continue;
+            const d = _tmpA.set(av.pos.x, av.pos.y + 1.0, av.pos.z).distanceTo(ev.pos);
+            if (d > ev.radius) continue;
+            const dmg = ES.computeExplosiveFalloff(d, ev.radius, ev.maxDamage, 0.25);
+            if (dmg <= 0) continue;
+            root.NetcodeSystem.reportShot({
+              fired: true,
+              hitKind: 'player',
+              hitId: uid,
+              damage: dmg,
+              slot: ev.weaponId,
+              weaponId: ev.weaponId,
+              isHeadshot: false,
+              distance: d,
+              isExplosive: true
+            });
+          }
+        }
+        // Damage local player (self-damage or enemy bot explosive)
+        if (state.lastPlayerPos) {
+          const dSelf = state.lastPlayerPos.distanceTo(ev.pos);
+          if (dSelf <= ev.radius) {
+            const selfScale = ev.isLocal ? 0.65 : 1.0;
+            const dmg = Math.round(ES.computeExplosiveFalloff(dSelf, ev.radius, ev.maxDamage, 0.22) * selfScale);
+            if (dmg > 0 && root.NetcodeSystem) {
+              if (typeof root.NetcodeSystem.applyWarmupDamage === 'function' && !isTdmMode() && (!root.NetcodeSystem.getState || root.NetcodeSystem.getState().role === 'warmup')) {
+                root.NetcodeSystem.applyWarmupDamage(dmg, ev.ownerName || 'EXPLOSIVE', ev.weaponId, false, { isExplosive: true });
+              } else if (typeof root.NetcodeSystem.applyBotDamage === 'function' && !ev.isLocal) {
+                root.NetcodeSystem.applyBotDamage(ev.ownerUid, root.NetcodeSystem.getState().localUid, dmg, ev.weaponId, false, { isExplosive: true });
+              }
+            }
+          }
+        }
+      },
+      onBurnZoneTick: (ev) => {
+        if (!ev || !ev.pos) return;
+        if (warmupEnabled) {
+          for (const bot of warmupBots) {
+            if (!bot || !bot.alive) continue;
+            const d = _tmpA.set(bot.pos.x, bot.pos.y + 0.6, bot.pos.z).distanceTo(ev.pos);
+            if (d <= ev.radius) {
+              const res = applyWarmupBotDamage(bot, ev.damage, {});
+              if (ev.isLocal) {
+                triggerHitmarker(false, res.killed, { hitArmor: res.hitArmor, armorCracked: res.armorCracked });
+                if (res.killed && onWarmupKillCb) {
+                  onWarmupKillCb({ botName: bot.name, slot: 'thermite', weaponId: 'thermite', isHeadshot: false, totalKills: warmupKills });
+                }
+              }
+            }
+          }
+        }
+        if (ev.isLocal && root.NetcodeSystem && typeof root.NetcodeSystem.reportShot === 'function') {
+          const localTeam = getLocalTeam();
+          for (const [uid, av] of remoteAvatars) {
+            if (!av || !av.alive) continue;
+            if (localTeam && av.team && av.team === localTeam) continue;
+            const d = _tmpA.set(av.pos.x, av.pos.y + 0.6, av.pos.z).distanceTo(ev.pos);
+            if (d <= ev.radius) {
+              root.NetcodeSystem.reportShot({
+                fired: true, hitKind: 'player', hitId: uid, damage: ev.damage,
+                slot: 'thermite', weaponId: 'thermite', isHeadshot: false, distance: d, isExplosive: true
+              });
+            }
+          }
+        }
+      },
+      onDirectEquipmentHit: (ev) => {
+        if (!ev || !ev.bot) return;
+        const res = applyWarmupBotDamage(ev.bot, ev.damage, { bypassArmor: Boolean(ev.bypassArmor) });
+        if (ev.isLocal) {
+          triggerHitmarker(true, res.killed, { hitArmor: res.hitArmor, armorCracked: res.armorCracked });
+          if (res.killed) {
+            recordCombatKill({ weaponId: ev.weaponId, isBot: true, isHeadshot: true, distance: 8 });
+            if (onWarmupKillCb) onWarmupKillCb({ botName: ev.bot.name, slot: ev.weaponId, weaponId: ev.weaponId, isHeadshot: true, totalKills: warmupKills });
+          }
+        }
+      },
+      onTacticalAffectBots: (kind, pos, radius, ownerUid, ownerTeam) => {
+        const applyList = (list) => {
+          for (const b of list) {
+            if (!b || !b.alive || b.uid === ownerUid) continue;
+            if (ownerTeam && b.team && b.team === ownerTeam) continue;
+            const d = _tmpA.set(b.pos.x, b.pos.y + 1.0, b.pos.z).distanceTo(pos);
+            if (d <= radius) {
+              const frac = Math.max(0.35, 1 - d / radius);
+              if (kind === 'flashbang') b.blindTimer = Math.max(b.blindTimer || 0, 2.8 * frac);
+              if (kind === 'stun') b.stunTimer = Math.max(b.stunTimer || 0, 3.0 * frac);
+            }
+          }
+        };
+        applyList(warmupBots);
+        applyList(Array.from(arenaBotAi.values()));
+      },
+      onPlayerPickup: (kind) => {
+        if (kind === 'armor_plate') {
+          if (!isArmorEnabled() || state.sparePlates >= state.maxSparePlates) return false;
+          state.sparePlates = Math.min(state.maxSparePlates, state.sparePlates + 1);
+          if (typeof root.showToast === 'function') root.showToast(`+1 ARMOR PLATE (${state.sparePlates}/${state.maxSparePlates})`);
+          return true;
+        }
+        if (kind === 'throwing_knife') {
+          if (state.lethalId !== 'throwing_knife' || state.lethalCount >= state.lethalMax) return false;
+          state.lethalCount = Math.min(state.lethalMax, state.lethalCount + 1);
+          if (typeof root.showToast === 'function') root.showToast('THROWING KNIFE RETRIEVED');
+          return true;
+        }
+        if (kind === 'scavenge') {
+          let took = false;
+          if (state.lethalCount < state.lethalMax) { state.lethalCount = state.lethalMax; took = true; }
+          if (state.tacticalCount < state.tacticalMax) { state.tacticalCount = state.tacticalMax; took = true; }
+          if (took && typeof root.showToast === 'function') root.showToast('EQUIPMENT SCAVENGED');
+          return took;
+        }
+        return false;
+      }
+    };
   }
 
   function resetCharge() {
@@ -821,8 +1183,9 @@
     state.burstTimer = 0;
     state.burstReady = false;
     clearReloadState();
+    cancelArmorPlate();
     resetCharge();
-    state.fireCooldown = Math.min(state.fireCooldown, 0.16);
+    state.fireCooldown = Math.min(state.fireCooldown, hasPerk('amped') ? 0.10 : 0.16);
     clearScope();
     if (root.ViewmodelSystem) {
       root.ViewmodelSystem.setActiveSlot(vmType, playDraw);
@@ -846,6 +1209,7 @@
     state.ammo.secondary = state.builds.secondary.magSize;
     clearReloadState();
     resetCharge();
+    resetLifeEquipmentAndArmor();
     state.cylinderIndex = 0;
     state.fireCooldown = 0;
     state.spreadBloom = 0;
@@ -986,6 +1350,7 @@
       return false;
     }
     const next = Boolean(held);
+    if (next && state.plating) cancelArmorPlate();
     if (next === state.adsHeld) return state.adsHeld;
     state.adsHeld = next;
     if (!next) {
@@ -1058,16 +1423,21 @@
   }
 
   function getActiveMobilityProfile() {
+    const perkMul = hasPerk('double_time') ? 1.08 : 1.0;
+    const fx = root.EquipmentSystem && typeof root.EquipmentSystem.getPlayerFxState === 'function'
+      ? root.EquipmentSystem.getPlayerFxState()
+      : null;
+    const tacticalMul = (fx ? fx.stimSpeedMult : 1.0) * (fx ? fx.stunMoveMult : 1.0);
     if (state.activeSlot === 'melee') {
       const m = LS ? LS.getMeleeMobilityProfile() : { weaponId: 'knife', weightKg: 0.35, mobilityMult: 1.0, surfAirMult: 1.0, adsMoveMult: 1.0 };
-      return { ...m, adsProgress: 0 };
+      return { ...m, mobilityMult: m.mobilityMult * perkMul * tacticalMul, adsProgress: 0 };
     }
     const build = getActiveBuild(state.activeSlot);
-    if (!build) return { weaponId: 'knife', weightKg: 0.35, mobilityMult: 1.0, surfAirMult: 1.0, adsMoveMult: 1.0, adsProgress: 0 };
+    if (!build) return { weaponId: 'knife', weightKg: 0.35, mobilityMult: 1.0 * perkMul * tacticalMul, surfAirMult: 1.0, adsMoveMult: 1.0, adsProgress: 0 };
     return {
       weaponId: build.weaponId,
       weightKg: build.weightKg,
-      mobilityMult: build.mobilityMult,
+      mobilityMult: build.mobilityMult * perkMul * tacticalMul,
       surfAirMult: build.surfAirMult,
       adsMoveMult: build.adsMoveMult,
       adsProgress: state.adsProgress
@@ -1098,7 +1468,8 @@
 
   // ---------- Katana Abilities, Persistent Scorestreaks & 3D Projectiles ----------
   function awardScorestreakPoints(amount) {
-    const pts = Math.max(0, Math.round(Number(amount) || 0));
+    const rawPts = Math.max(0, Math.round(Number(amount) || 0));
+    const pts = hasPerk('hardline') ? Math.round(rawPts * 1.18) : rawPts;
     if (!pts) return state.scorestreakPoints;
     const def = getScorestreakDef(state.scorestreakId);
     const maxCost = def ? def.cost : 300;
@@ -2908,6 +3279,7 @@
         adsWeight: 0,
         posture: 'standing',
         hp: 100,
+        armor: isArmorEnabled() ? 100 : 0,
         alive: true,
         isBot: Boolean(info && info.isBot),
         botType: info && Number.isFinite(info.botType) ? info.botType : null,
@@ -2934,12 +3306,17 @@
         entry.targetYaw = info.yaw;
         if (info.snap) entry.yaw = info.yaw;
       }
+      if (typeof info.armor === 'number') {
+        entry.armor = Math.max(0, Math.min(100, info.armor));
+      }
       if (typeof info.hp === 'number') {
         entry.hp = Math.max(0, Math.min(100, info.hp));
         const ratio = entry.hp / 100;
         entry.visual.hpFill.scale.x = Math.max(0.001, ratio);
         entry.visual.hpFill.position.x = -(1 - ratio) * 0.455;
-        entry.visual.hpFill.material.color.setHex(ratio > 0.5 ? 0x62f58a : ratio > 0.25 ? 0xffc857 : 0xff4d6d);
+        entry.visual.hpFill.material.color.setHex(
+          (entry.armor || 0) > 0 ? 0x38b6ff : (ratio > 0.5 ? 0x62f58a : ratio > 0.25 ? 0xffc857 : 0xff4d6d)
+        );
       }
       if (typeof info.alive === 'boolean') {
         entry.alive = info.alive;
@@ -3010,18 +3387,26 @@
   }
 
   // ---------- Firing, Hitscan & Damage Resolution ----------
-  function triggerHitmarker(isHeadshot, isKill) {
-    state.hitmarkerTimer = isKill ? 0.24 : 0.16;
+  function triggerHitmarker(isHeadshot, isKill, opts) {
+    const o = opts || {};
+    state.hitmarkerTimer = isKill ? 0.24 : (o.armorCracked ? 0.24 : 0.16);
     state.hitmarkerHeadshot = Boolean(isHeadshot);
     state.hitmarkerKill = Boolean(isKill);
+    state.hitmarkerArmor = Boolean(o.hitArmor);
+    state.hitmarkerArmorCracked = Boolean(o.armorCracked);
     if (root.WeaponAudio) {
       if (isKill) root.WeaponAudio.killConfirm();
-      else root.WeaponAudio.hitmarker(isHeadshot);
+      else if (o.hitArmor && typeof root.WeaponAudio.armorHitmarker === 'function') {
+        root.WeaponAudio.armorHitmarker(Boolean(o.armorCracked));
+      } else {
+        root.WeaponAudio.hitmarker(isHeadshot);
+      }
     }
   }
 
   function tryFire(origin, forwardDir, opts) {
     const o = opts || {};
+    if (state.plating) cancelArmorPlate();
     const slot = state.activeSlot;
     const isScorestreak = slot === 'scorestreak' && Boolean(state.activeScorestreakWeapon);
     const isKnife = slot === 'melee';
@@ -3527,34 +3912,22 @@
       }
     }
 
-    // Resolve aggregated Warmup Bot hits
+    // Resolve aggregated Warmup Bot hits (routes through 2-plate Armor when enabled!)
     for (const entry of botDmgMap.values()) {
       const { bot, dmg, isHead, point, dist } = entry;
-      bot.hp = Math.max(0, bot.hp - dmg);
-      const ratio = bot.hp / 100;
-      bot.visual.hpFill.scale.x = Math.max(0.001, ratio);
-      bot.visual.hpFill.position.x = -(1 - ratio) * 0.455;
-      bot.visual.hpFill.material.color.setHex(ratio > 0.5 ? 0x62f58a : ratio > 0.25 ? 0xffc857 : 0xff4d6d);
+      const dmgRes = applyWarmupBotDamage(bot, dmg, { armorPen: build ? build.armorPen : 1.0 });
       result.hitKind = 'bot';
       result.hitId = bot.name;
       result.isHeadshot = result.isHeadshot || isHead;
       result.damage += dmg;
-      spawnBurst(point, isHead ? 0xffb347 : 0xff5e78, isHead ? 12 : 7, 6.2);
+      spawnBurst(point, dmgRes.hitArmor ? 0x38b6ff : (isHead ? 0xffb347 : 0xff5e78), isHead || dmgRes.armorCracked ? 12 : 7, 6.2);
 
-      if (bot.hp <= 0) {
-        bot.alive = false;
-        bot.respawnTimer = 2.4;
-        bot.chronoTier = 0;
-        bot.grapplePoint = null;
-        bot.visual.group.visible = false;
-        updateAvatarChronoVisual(bot.visual, 0, 0);
-        updateAvatarGrappleVisual(bot.visual, null, null);
+      if (dmgRes.killed) {
         result.killed = true;
-        warmupKills += 1;
         if (root.BotAISystem && typeof root.BotAISystem.recordPlayerKill === 'function') {
           root.BotAISystem.recordPlayerKill();
         }
-        triggerHitmarker(isHead, true);
+        triggerHitmarker(isHead, true, { hitArmor: dmgRes.hitArmor, armorCracked: dmgRes.armorCracked });
         if (!isKnife && !isScorestreak && onWeaponXpCb && LS) {
           const baseXp = isHead ? LS.XP_REWARDS.botHeadshot : LS.XP_REWARDS.botKill;
           const amount = (root.BotAISystem && typeof root.BotAISystem.computeBotXpReward === 'function')
@@ -3578,7 +3951,7 @@
         });
         if (onWarmupKillCb) onWarmupKillCb({ botName: bot.name, slot: weaponId, weaponId, isHeadshot: isHead, totalKills: warmupKills });
       } else {
-        triggerHitmarker(isHead, false);
+        triggerHitmarker(isHead, false, { hitArmor: dmgRes.hitArmor, armorCracked: dmgRes.armorCracked });
       }
     }
 
@@ -3589,13 +3962,17 @@
         if (!top || entry.dmg > top.dmg) top = entry;
       }
       if (top) {
+        const av = remoteAvatars.get(top.uid);
+        const targetArmor = av && Number.isFinite(av.armor) ? av.armor : (isArmorEnabled() ? 100 : 0);
+        const hitArmor = isArmorEnabled() && targetArmor > 0;
+        const armorCracked = hitArmor && top.dmg >= targetArmor;
         result.hitKind = 'player';
         result.hitId = top.uid;
         result.isHeadshot = top.isHead;
         result.damage = top.dmg;
         result.distance = top.dist || result.distance;
-        spawnBurst(top.point, top.isHead ? 0xffb347 : 0xff4d6d, top.isHead ? 12 : 7, 6.5);
-        triggerHitmarker(top.isHead, false);
+        spawnBurst(top.point, hitArmor ? 0x38b6ff : (top.isHead ? 0xffb347 : 0xff4d6d), top.isHead || armorCracked ? 12 : 7, 6.5);
+        triggerHitmarker(top.isHead, false, { hitArmor, armorCracked });
       }
     }
 
@@ -3723,6 +4100,46 @@
     updateShockwaves(dt);
     updateRailBeams(dt);
     updateNukeCutscene(dt);
+
+    // Step 1st-person CoD Armor Plate Insertion
+    if (state.plating) {
+      if (!playerAlive || !isArmorEnabled()) {
+        cancelArmorPlate();
+      } else {
+        state.plateTimer -= dt;
+        if (state.plateTimer <= 0) {
+          state.plating = false;
+          state.plateTimer = 0;
+          if (state.sparePlates > 0 && state.armor < state.maxArmor) {
+            state.sparePlates = Math.max(0, state.sparePlates - 1);
+            state.armor = Math.min(state.maxArmor, state.armor + 50);
+          }
+        }
+      }
+    }
+
+    // Restock Perk: passively recharges +1 spare Armor Plate every 25s
+    if (playerAlive && isArmorEnabled() && hasPerk('restock') && state.sparePlates < state.maxSparePlates) {
+      state.restockTimer += dt;
+      if (state.restockTimer >= 25.0) {
+        state.restockTimer = 0;
+        state.sparePlates = Math.min(state.maxSparePlates, state.sparePlates + 1);
+        if (typeof root.showToast === 'function') root.showToast('RESTOCK · +1 ARMOR PLATE');
+      }
+    } else {
+      state.restockTimer = 0;
+    }
+
+    // Step world-space grounded Armor Plate pickups
+    if (root.EquipmentSystem && typeof root.EquipmentSystem.update === 'function') {
+      root.EquipmentSystem.update(dt, {
+        solidMeshes: botSolids,
+        playerPos: playerPos ? _tmpB.set(playerPos.x, playerPos.y, playerPos.z) : null,
+        playerDir: state.lastPlayerDir,
+        hasBattleHardened: hasPerk('battle_hardened'),
+        ...buildEquipmentCallbacks()
+      });
+    }
 
     // Tactical Nuke Bomber Flyover, Impact Flash, Shake & Team-Safe Elimination
     if (state.nukeState.flashAlpha > 0) {
@@ -3973,10 +4390,12 @@
               : (spawn.yaw || 0);
             BAI.resetBotState(bot, spawn, spawnYaw);
             bot.hp = 100;
+            bot.armor = isArmorEnabled() ? 100 : 0;
+            bot.maxArmor = 100;
             bot.alive = true;
             bot.visual.hpFill.scale.x = 1;
             bot.visual.hpFill.position.x = 0;
-            bot.visual.hpFill.material.color.setHex(0x62f58a);
+            bot.visual.hpFill.material.color.setHex(bot.armor > 0 ? 0x38b6ff : 0x62f58a);
             bot.visual.group.visible = true;
           }
           continue;
@@ -4119,6 +4538,16 @@
     resetMatchStreaks,
     resetLifeStreak,
     recordPvpKill,
+    hasPerk,
+    isArmorEnabled,
+    setSandboxArmorEnabled,
+    startArmorPlate,
+    cancelArmorPlate,
+    resetLifeEquipmentAndArmor,
+    absorbLocalPlayerDamage,
+    beginLethal,
+    releaseLethal,
+    useTactical,
     tryFire,
     spawnTracer,
     spawnBurst,
@@ -4260,7 +4689,34 @@
         hitmarkerTimer: state.hitmarkerTimer,
         hitmarkerHeadshot: state.hitmarkerHeadshot,
         hitmarkerKill: state.hitmarkerKill,
+        hitmarkerArmor: state.hitmarkerArmor,
+        hitmarkerArmorCracked: state.hitmarkerArmorCracked,
         damageFlashTimer: state.damageFlashTimer,
+        armor: {
+          enabled: isArmorEnabled(),
+          sandboxEnabled: state.sandboxArmorEnabled,
+          current: Math.round(state.armor),
+          max: state.maxArmor,
+          sparePlates: state.sparePlates,
+          maxSparePlates: state.maxSparePlates,
+          plating: state.plating,
+          plateProgress: state.plating && state.plateDuration > 0 ? Math.max(0, Math.min(1, 1 - state.plateTimer / state.plateDuration)) : 0
+        },
+        equipment: {
+          lethalId: state.lethalId,
+          tacticalId: state.tacticalId,
+          lethalCount: state.lethalCount,
+          lethalMax: state.lethalMax,
+          tacticalCount: state.tacticalCount,
+          tacticalMax: state.tacticalMax,
+          perks: state.perks.slice(),
+          cookingLethal: state.cookingLethal,
+          cookProgress: state.cookingLethal && state.cookMax > 0 ? Math.min(1, state.cookTimer / state.cookMax) : 0,
+          hasPlantedC4: Boolean(root.EquipmentSystem && root.EquipmentSystem.hasPlantedC4('local')),
+          fx: root.EquipmentSystem && typeof root.EquipmentSystem.getPlayerFxState === 'function'
+            ? root.EquipmentSystem.getPlayerFxState()
+            : { flashAlpha: 0, stunIntensity: 0, stunActive: false, stimActive: false, stimSpeedMult: 1, stunMoveMult: 1, stunTurnMult: 1 }
+        },
         currentLifeKillStreak: state.currentLifeKillStreak,
         katana: {
           equipped: isKatanaEquipped(),

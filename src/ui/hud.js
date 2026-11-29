@@ -12,13 +12,14 @@ const pauseLoadoutStripEl=$('pauseLoadoutStrip'),pauseLoadoutSummaryEl=$('pauseL
 const loadoutsSyncNoteEl=$('loadoutsSyncNote'),loadoutsBackBtn=$('loadoutsBackBtn'),loadoutsBackIconBtn=$('loadoutsBackIconBtn'),loadoutsArmoryBtn=$('loadoutsArmoryBtn');
 const loadoutsEyebrowEl=$('loadoutsEyebrow'),loadoutsTitleEl=$('loadoutsTitle');
 const loadoutsOverviewViewEl=$('loadoutsOverviewView'),gunsmithViewEl=$('gunsmithView');
-const loadoutsRunnerCanvasEl=$('loadoutsRunnerCanvas'),ldRunnerWeaponTitleEl=$('ldRunnerWeaponTitle'),ldRunnerMetaEl=$('ldRunnerMeta'),ldFiringRangeBtn=$('ldFiringRangeBtn');
+const loadoutsTableCanvasEl=$('loadoutsTableCanvas'),loadoutsTableVignetteEl=$('loadoutsTableVignette'),ldWorkbenchKickerEl=$('ldWorkbenchKicker');
+const loadoutsRunnerCanvasEl=loadoutsTableCanvasEl,ldRunnerWeaponTitleEl=$('ldRunnerWeaponTitle'),ldRunnerMetaEl=$('ldRunnerMeta'),ldFiringRangeBtn=$('ldFiringRangeBtn');
 const loadoutsRailEl=$('loadoutsRail'),loadoutNameInput=$('loadoutNameInput'),loadoutDuplicateBtn=$('loadoutDuplicateBtn'),loadoutResetBtn=$('loadoutResetBtn'),loadoutsSlotsGridEl=$('loadoutsSlotsGrid');
 const gsBackToLoadoutsBtn=$('gsBackToLoadoutsBtn'),gsCrumbEl=$('gsCrumb'),gsWeaponTitleEl=$('gsWeaponTitle'),gsWeaponSubEl=$('gsWeaponSub'),gsWeaponLevelLabelEl=$('gsWeaponLevelLabel'),gsWeaponXpFillEl=$('gsWeaponXpFill'),gsWeaponXpTextEl=$('gsWeaponXpText');
 const gsBudgetBadgeEl=$('gsBudgetBadge'),gsAttPipsEl=$('gsAttPips'),gsClearAllBtn=$('gsClearAllBtn'),gsArmoryBtn=$('gsArmoryBtn');
 const gsSpatialNodesEl=$('gsSpatialNodes'),gsAttDrawerEl=$('gsAttDrawer'),gsPickerHeadingEl=$('gsPickerHeading'),gsPickerDescEl=$('gsPickerDesc'),gsDrawerCloseBtn=$('gsDrawerCloseBtn');
 const gsStatsHudEl=$('gsStatsHud'),gsAppearanceTrayEl=$('gsAppearanceTray'),gsAppearanceHeadingEl=$('gsAppearanceHeading'),gsOpenCasesBtn=$('gsOpenCasesBtn'),gsProgressionTrayEl=$('gsProgressionTray'),gsProgTrackEl=$('gsProgTrack'),gsFiringRangeBtn=$('gsFiringRangeBtn');
-const gsAttachmentListEl=$('gsAttachmentList'),gsSkinsGridEl=$('gsSkinsGrid'),gunsmithCanvasEl=$('gunsmithCanvas'),gsStageLabelEl=$('gsStageLabel'),gsStatsBoxEl=$('gsStatsBox');
+const gsAttachmentListEl=$('gsAttachmentList'),gsSkinsGridEl=$('gsSkinsGrid'),gunsmithCanvasEl=loadoutsTableCanvasEl,gsStageLabelEl=$('gsStageLabel'),gsStatsBoxEl=$('gsStatsBox');
 const armoryBackIconBtn=$('armoryBackIconBtn'),armoryLoadoutsBtn=$('armoryLoadoutsBtn'),pauseReturnStudioBtn=$('pauseReturnStudioBtn');
 const weaponXpToastEl=$('weaponXpToast'),wxpKickerEl=$('wxpKicker'),wxpTitleEl=$('wxpTitle'),wxpSubEl=$('wxpSub');
 const archiveListEl=$('archiveList'),lbListEl=$('lbList'),lbStatusEl=$('lbStatus'),lbAuthNoteEl=$('lbAuthNote');
@@ -51,6 +52,9 @@ const gauntletHudEl=$('gauntletHud'),hitmarkerEl=$('hitmarker'),damageVignetteEl
 const awpScopeOverlayEl=$('awpScopeOverlay'),scopeZoomTagEl=$('scopeZoomTag');
 const arenaTopBarEl=$('arenaTopBar'),arenaScoreLineEl=$('arenaScoreLine'),arenaSubLineEl=$('arenaSubLine');
 const arenaHpWrapEl=$('arenaHpWrap'),hpValEl=$('hpVal'),hpFillEl=$('hpFill');
+const armorPlateWrapEl=$('armorPlateWrap'),armorSeg0El=$('armorSeg0'),armorSeg1El=$('armorSeg1'),armorPlateFill0El=$('armorPlateFill0'),armorPlateFill1El=$('armorPlateFill1');
+const armorSpareBadgeEl=$('armorSpareBadge'),armorSpareKeyEl=$('armorSpareKey'),armorSpareCountEl=$('armorSpareCount'),armorPlatingBarEl=$('armorPlatingBar'),armorPlatingFillEl=$('armorPlatingFill');
+let lastHudArmorSig='';
 const killFeedEl=$('killFeed'),arenaScoreboardEl=$('arenaScoreboard'),sbTitleEl=$('sbTitle'),sbSubEl=$('sbSub'),sbTableEl=$('sbTable'),sbActionsEl=$('sbActions');
 const sbVoteSectionEl=$('sbVoteSection'),sbVoteTimerEl=$('sbVoteTimer'),sbVoteGridEl=$('sbVoteGrid'),sbRematchBtnEl=$('sbRematchBtn');
 
@@ -172,14 +176,13 @@ function renderControlsLegend(){
     [moveStr,'Move'],
     [`${f(kb.fire)} / ${f(kb.altFire)}`,'Shoot / ADS / Katana Deflect'],
     [`${f(kb.slotRifle)}-${f(kb.slotDeagle)} / ${f(kb.slotKnife)}`,'Primary · Sec · Melee / Swap'],
-    ['L','Switch Loadout Mid-Match'],
-    ['5 / G','Activate Scorestreak (RPG · Minigun · Nuke)'],
+    [f(kb.plate||'KeyV'),'Insert Armor Plate (+50 Armor)'],
+    ['5','Activate Scorestreak (RPG · Minigun · Nuke)'],
     ['E / Q','Grapple Hook / Kinetic Speed Burst'],
     [f(kb.reload),'Reload'],
     [f(kb.jump),'Jump / Wallrun / Walljump'],
     [f(kb.slide),'Slide / Crouch'],
-    [f(kb.inspect),'Inspect weapon / knife'],
-    ['TAB','Live Scoreboard & Rank Badges']
+    ['L / TAB','Loadout Swap / Live Scoreboard']
   ];
   menuControlsEl.textContent='';
   for(const [k,desc] of rows){
@@ -355,15 +358,21 @@ function updateCombatHud(){
     if(crosshairEl)crosshairEl.style.visibility=sc.hideCrosshair?'hidden':'visible';
   }
 
-  // Hitmarker & Damage Vignette
+  // Hitmarker (Blue for Armor Hits, Cracked Blue Shatter, Red for Kills, Amber for Headshots) & Damage Vignette
   if(cs.hitmarkerTimer>0){
     hitmarkerEl.style.opacity='1';
-    hitmarkerEl.style.setProperty('--hm-col',cs.hitmarkerKill?'#ff4b66':cs.hitmarkerHeadshot?'#ff9b55':'#ffffff');
+    const isArmorHit=Boolean(cs.hitmarkerArmor&&!cs.hitmarkerKill);
+    const isCracked=Boolean(cs.hitmarkerArmorCracked&&!cs.hitmarkerKill);
+    hitmarkerEl.classList.toggle('armor-hit',isArmorHit);
+    hitmarkerEl.classList.toggle('armor-cracked',isCracked);
+    hitmarkerEl.style.setProperty('--hm-col',cs.hitmarkerKill?'#ff4b66':isArmorHit?'#38b6ff':cs.hitmarkerHeadshot?'#ff9b55':'#ffffff');
   }else if(hitmarkerEl.style.opacity!=='0'){
     hitmarkerEl.style.opacity='0';
+    hitmarkerEl.classList.remove('armor-hit','armor-cracked');
   }
   const dmgOp=cs.damageFlashTimer>0?Math.min(1,cs.damageFlashTimer/0.26):0;
-  damageVignetteEl.style.opacity=dmgOp>0.01?dmgOp.toFixed(2):'0';
+  const dmgStr=dmgOp>0.01?dmgOp.toFixed(2):'0';
+  if(damageVignetteEl.style.opacity!==dmgStr)damageVignetteEl.style.opacity=dmgStr;
 
   // Gauntlet targets counter (courses & daily)
   const tp=CombatSystem.getTargetProgress();
@@ -378,18 +387,56 @@ function updateCombatHud(){
     gauntletHudEl.style.display='none';
   }
 
-  // Arena HP + Top Bar + Scoreboard
-  if(ns.isArena){
+  // Arena HP + CoD Curved-Top 2-Plate Blue Armor Bars + Top Bar + Scoreboard
+  const arm=cs.armor||{enabled:false,current:0,max:100,sparePlates:0,plating:false,plateProgress:0};
+  const showVitals=Boolean(ns.isArena||(level&&level.id==='sandbox'&&arm.enabled));
+  if(showVitals){
     arenaHpWrapEl.style.display='block';
-    arenaTopBarEl.style.display=ns.mode==='tdm_5v5'?'none':'flex';
-    if(ns.localHp!==lastHudHp){
-      lastHudHp=ns.localHp;
-      hpValEl.textContent=String(ns.localHp);
-      hpValEl.classList.toggle('mid',ns.localHp<=55&&ns.localHp>25);
-      hpValEl.classList.toggle('low',ns.localHp<=25);
-      hpFillEl.style.width=`${ns.localHp}%`;
-      hpFillEl.style.background=ns.localHp>55?'#7dff9e':ns.localHp>25?'#ffd166':'#ff5470';
+    if(armorPlateWrapEl){
+      const nextArmDisp=arm.enabled?'block':'none';
+      if(armorPlateWrapEl.style.display!==nextArmDisp)armorPlateWrapEl.style.display=nextArmDisp;
+      if(arm.enabled){
+        const curA=Math.max(0,Math.min(100,Math.round(arm.current||0)));
+        const platePct=arm.plating?Math.round((arm.plateProgress||0)*100):-1;
+        const kb=window.activeSettings&&window.activeSettings.keybinds?window.activeSettings.keybinds:{};
+        const plateKey=VelocitySettings.formatInputToken(kb.plate||'KeyV');
+        const armSig=`${curA}|${arm.sparePlates||0}|${platePct}|${plateKey}`;
+        if(armSig!==lastHudArmorSig){
+          lastHudArmorSig=armSig;
+          const p0=Math.max(0,Math.min(1,curA/50));
+          const p1=Math.max(0,Math.min(1,(curA-50)/50));
+          if(armorPlateFill0El)armorPlateFill0El.setAttribute('width',(p0*64).toFixed(1));
+          if(armorPlateFill1El)armorPlateFill1El.setAttribute('width',(p1*64).toFixed(1));
+          if(armorSeg0El){armorSeg0El.classList.toggle('full',p0>=0.99);armorSeg0El.classList.toggle('empty',p0<=0.01);}
+          if(armorSeg1El){armorSeg1El.classList.toggle('full',p1>=0.99);armorSeg1El.classList.toggle('empty',p1<=0.01);}
+          if(armorSpareKeyEl)armorSpareKeyEl.textContent=plateKey;
+          if(armorSpareCountEl)armorSpareCountEl.textContent=`×${arm.sparePlates||0}`;
+          if(armorSpareBadgeEl)armorSpareBadgeEl.classList.toggle('empty',(arm.sparePlates||0)<=0);
+          if(armorPlatingBarEl){
+            armorPlatingBarEl.style.display=arm.plating?'block':'none';
+            if(arm.plating&&armorPlatingFillEl){
+              armorPlatingFillEl.style.width=`${platePct}%`;
+            }
+          }
+        }
+      }
     }
+    const dispHp=ns.isArena?ns.localHp:100;
+    if(dispHp!==lastHudHp){
+      lastHudHp=dispHp;
+      hpValEl.textContent=String(dispHp);
+      hpValEl.classList.toggle('mid',dispHp<=55&&dispHp>25);
+      hpValEl.classList.toggle('low',dispHp<=25);
+      hpFillEl.style.width=`${dispHp}%`;
+      hpFillEl.style.background=dispHp>55?'#7dff9e':dispHp>25?'#ffd166':'#ff5470';
+    }
+  }else{
+    if(arenaHpWrapEl.style.display!=='none')arenaHpWrapEl.style.display='none';
+    if(armorPlateWrapEl&&armorPlateWrapEl.style.display!=='none')armorPlateWrapEl.style.display='none';
+  }
+
+  if(ns.isArena){
+    arenaTopBarEl.style.display=ns.mode==='tdm_5v5'?'none':'flex';
     const finalKcPlaying=Boolean(window.KillcamSystem&&typeof window.KillcamSystem.isFinalKillcam==='function'&&window.KillcamSystem.isFinalKillcam());
     const showSb=(window.isScoreboardHeld||(ns.phase==='match_over'&&!finalKcPlaying))&&overlay.style.display==='none';
     if(ns.phase==='match_over'&&overlay.style.display==='none'&&document.pointerLockElement===renderer.domElement){
@@ -402,7 +449,6 @@ function updateCombatHud(){
       arenaScoreboardEl.style.display='none';
     }
   }else{
-    if(arenaHpWrapEl.style.display!=='none')arenaHpWrapEl.style.display='none';
     if(arenaTopBarEl.style.display!=='none')arenaTopBarEl.style.display='none';
     if(arenaScoreboardEl.style.display!=='none')arenaScoreboardEl.style.display='none';
   }
@@ -426,6 +472,12 @@ function renderArenaHudStatic(){
   if(pauseSandboxBtn){
     pauseSandboxBtn.style.display=(level&&level.id==='sandbox')?'':'none';
     pauseSandboxBtn.textContent=(CombatSystem&&typeof CombatSystem.hasActiveWarmupBots==='function'&&CombatSystem.hasActiveWarmupBots())?'REMOVE BOTS':'SPAWN BOTS';
+  }
+  const pauseSandboxArmorBtn=$('pauseSandboxArmor');
+  if(pauseSandboxArmorBtn){
+    pauseSandboxArmorBtn.style.display=(level&&level.id==='sandbox')?'':'none';
+    const armOn=Boolean(CombatSystem&&CombatSystem.getState&&CombatSystem.getState().armor&&CombatSystem.getState().armor.sandboxEnabled);
+    pauseSandboxArmorBtn.textContent=armOn?'ARMOR PLATES: ON':'ARMOR PLATES: OFF';
   }
   const pauseBotDiffBox=$('pauseBotDiffBox');
   if(pauseBotDiffBox){

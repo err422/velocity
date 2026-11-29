@@ -107,6 +107,24 @@
       inspectCueMask: 0
     };
 
+    const equipAnim = {
+      // 1st-person CoD Armor Plate insertion state
+      plateActive: false,
+      plateT: 1,
+      plateDuration: 1.45,
+      plateLockPlayed: false,
+      plateMesh: null,
+      // 1st-person Equipment (Lethal / Tactical) throw, cook, stim inject
+      eqActive: false,
+      eqKind: '', // 'cook' | 'throw' | 'stim' | 'place' | 'detonate'
+      eqItemId: '',
+      eqT: 1,
+      eqDuration: 0.42,
+      eqCookProgress: 0,
+      eqMesh: null,
+      eqMeshId: ''
+    };
+
     let bobPhase = 0;
     let swayX = 0, swayY = 0;
     let bankRoll = 0, crouchDip = 0;
@@ -646,6 +664,245 @@
       swayY = Math.max(-0.04, Math.min(0.04, swayY + dy * 0.00014));
     }
 
+    function ensurePlateMesh() {
+      if (equipAnim.plateMesh || !rig || !rig.rootRig) return;
+      const EM = root.EquipmentModels;
+      const plate = EM && typeof EM.buildArmorPlateModel === 'function'
+        ? EM.buildArmorPlateModel()
+        : new THREE.Mesh(
+            new THREE.BoxGeometry(0.18, 0.22, 0.018),
+            new THREE.MeshStandardMaterial({ color: 0x2a66b8, roughness: 0.35, metalness: 0.25 })
+          );
+      plate.scale.setScalar(0.95);
+      plate.visible = false;
+      rig.rootRig.add(plate);
+      equipAnim.plateMesh = plate;
+    }
+
+    function ensureEquipPropMesh(itemId) {
+      if (!rig || !rig.rootRig) return null;
+      const id = String(itemId || 'frag');
+      if (equipAnim.eqMesh && equipAnim.eqMeshId === id) return equipAnim.eqMesh;
+      if (equipAnim.eqMesh) {
+        rig.rootRig.remove(equipAnim.eqMesh);
+        disposeGroupResources(equipAnim.eqMesh);
+        equipAnim.eqMesh = null;
+      }
+      const EM = root.EquipmentModels;
+      const m = EM && typeof EM.createEquipmentModel === 'function'
+        ? EM.createEquipmentModel(id)
+        : new THREE.Mesh(
+            new THREE.SphereGeometry(0.055, 12, 10),
+            new THREE.MeshStandardMaterial({ color: 0x4b583f, roughness: 0.55, metalness: 0.35 })
+          );
+      m.scale.setScalar(0.95);
+      m.visible = false;
+      rig.rootRig.add(m);
+      equipAnim.eqMesh = m;
+      equipAnim.eqMeshId = id;
+      return m;
+    }
+
+    function triggerPlateInsert(durationSec) {
+      ensurePlateMesh();
+      equipAnim.plateActive = true;
+      equipAnim.plateT = 0;
+      equipAnim.plateDuration = Math.max(0.65, Number(durationSec) || 1.45);
+      equipAnim.plateLockPlayed = false;
+      adsActive = false;
+      isScoped = false;
+      weaponAnim.inspectT = 1;
+      animState.inspectT = 1;
+      syncActiveMeshVisibility();
+    }
+
+    function cancelPlateInsert() {
+      equipAnim.plateActive = false;
+      equipAnim.plateT = 1;
+      equipAnim.plateLockPlayed = false;
+      if (equipAnim.plateMesh) equipAnim.plateMesh.visible = false;
+    }
+
+    function setCookState(active, progress, itemId) {
+      if (active) {
+        equipAnim.eqActive = true;
+        equipAnim.eqKind = 'cook';
+        equipAnim.eqItemId = itemId || 'frag';
+        equipAnim.eqCookProgress = Math.max(0, Math.min(1, Number(progress) || 0));
+        equipAnim.eqT = 0;
+        ensureEquipPropMesh(equipAnim.eqItemId);
+      } else if (equipAnim.eqKind === 'cook') {
+        equipAnim.eqActive = false;
+        equipAnim.eqCookProgress = 0;
+        if (equipAnim.eqMesh) equipAnim.eqMesh.visible = false;
+      }
+    }
+
+    function triggerEquipmentAnim(kind, itemId, durationSec) {
+      const k = String(kind || 'throw');
+      equipAnim.eqActive = true;
+      equipAnim.eqKind = k;
+      equipAnim.eqItemId = String(itemId || 'frag');
+      equipAnim.eqT = 0;
+      equipAnim.eqDuration = Math.max(0.24, Number(durationSec) || (k === 'stim' ? 0.68 : k === 'place' ? 0.56 : 0.42));
+      equipAnim.eqCookProgress = 0;
+      ensureEquipPropMesh(equipAnim.eqItemId);
+      weaponAnim.inspectT = 1;
+      animState.inspectT = 1;
+    }
+
+    function applyEquipAndPlateOverlay(dt, bobX, bobY) {
+      if (!rig) return;
+      // 1st-person CoD Armor Plate slide-in animation (left hand inserts curved ballistic plate while right hand dips weapon)
+      if (equipAnim.plateActive) {
+        equipAnim.plateT = Math.min(1, equipAnim.plateT + dt / equipAnim.plateDuration);
+        const t = equipAnim.plateT;
+        // Dip active weapon smoothly down-right out of the chest-rig zone
+        const dipEnv = t < 0.14 ? smoothstep(0, 0.14, t) : (t > 0.84 ? 1 - smoothstep(0.84, 1, t) : 1);
+        rig.rightHandPivot.position.y -= dipEnv * 0.24;
+        rig.rightHandPivot.position.x += dipEnv * 0.10;
+        rig.rightHandPivot.rotation.x -= dipEnv * 0.62;
+        rig.rightHandPivot.rotation.z -= dipEnv * 0.26;
+
+        // Plate motion: 0..0.28 pull up from hip -> 0.28..0.55 align flat at chest -> 0.55..0.82 shove down into carrier -> 0.82..1.0 tuck away
+        let px = -0.02, py = -0.34, pz = -0.31;
+        let prx = -0.25, pry = 0.22, prz = -0.14;
+        if (t < 0.28) {
+          const u = smoothstep(0, 0.28, t);
+          px = THREE.MathUtils.lerp(-0.22, -0.01, u);
+          py = THREE.MathUtils.lerp(-0.34, -0.04, u);
+          pz = THREE.MathUtils.lerp(-0.36, -0.28, u);
+          prx = THREE.MathUtils.lerp(-0.55, -0.12, u);
+          pry = THREE.MathUtils.lerp(0.65, 0.08, u);
+          prz = THREE.MathUtils.lerp(-0.38, -0.04, u);
+        } else if (t < 0.56) {
+          const u = smoothstep(0.28, 0.56, t);
+          px = THREE.MathUtils.lerp(-0.01, 0.0, u);
+          py = THREE.MathUtils.lerp(-0.04, -0.06, u) + Math.sin(u * Math.PI) * 0.018;
+          pz = THREE.MathUtils.lerp(-0.28, -0.24, u);
+          prx = THREE.MathUtils.lerp(-0.12, 0.18, u);
+          pry = THREE.MathUtils.lerp(0.08, 0.02, u);
+          prz = THREE.MathUtils.lerp(-0.04, 0.02, u);
+        } else if (t < 0.84) {
+          const u = smoothstep(0.56, 0.84, t);
+          px = 0.0;
+          py = THREE.MathUtils.lerp(-0.06, -0.32, u);
+          pz = THREE.MathUtils.lerp(-0.24, -0.22, u);
+          prx = THREE.MathUtils.lerp(0.18, 0.34, u);
+          pry = 0.02;
+          prz = 0.02;
+          if (u > 0.72 && !equipAnim.plateLockPlayed) {
+            equipAnim.plateLockPlayed = true;
+            if (WeaponAudio && typeof WeaponAudio.plateInsertLock === 'function') {
+              WeaponAudio.plateInsertLock();
+            }
+          }
+        } else {
+          const u = smoothstep(0.84, 1.0, t);
+          px = THREE.MathUtils.lerp(0.0, -0.18, u);
+          py = THREE.MathUtils.lerp(-0.32, -0.42, u);
+          pz = -0.26;
+        }
+
+        if (equipAnim.plateMesh) {
+          equipAnim.plateMesh.visible = t < 0.90;
+          equipAnim.plateMesh.position.set(px + bobX * 0.45, py - bobY * 0.45, pz);
+          equipAnim.plateMesh.rotation.set(prx, pry, prz);
+        }
+        // Position left gloved hand gripping the upper edge of the ballistic plate
+        rig.leftHandPivot.position.set(px - 0.06 + bobX * 0.35, py + 0.07 - bobY * 0.35, pz + 0.04);
+        rig.leftHandPivot.rotation.set(prx + 0.35, pry + 0.25, prz + 0.45);
+        rig.setHandPose(rig.leftHand, 'grip');
+
+        if (t >= 1) {
+          equipAnim.plateActive = false;
+          if (equipAnim.plateMesh) equipAnim.plateMesh.visible = false;
+        }
+        return;
+      } else if (equipAnim.plateMesh && equipAnim.plateMesh.visible) {
+        equipAnim.plateMesh.visible = false;
+      }
+
+      // 1st-person Equipment (Lethal throw / Frag cook / Stim inject / C4 clacker / Claymore place)
+      if (equipAnim.eqActive) {
+        const k = equipAnim.eqKind;
+        if (k !== 'cook') {
+          equipAnim.eqT = Math.min(1, equipAnim.eqT + dt / equipAnim.eqDuration);
+        }
+        const t = k === 'cook' ? 0.35 : equipAnim.eqT;
+        const env = k === 'cook'
+          ? 1
+          : (t < 0.22 ? smoothstep(0, 0.22, t) : (t > 0.78 ? 1 - smoothstep(0.78, 1, t) : 1));
+
+        // Subtle weapon dip on right hand so left-hand tactical throw/stim reads cleanly
+        rig.rightHandPivot.position.y -= env * 0.14;
+        rig.rightHandPivot.rotation.x -= env * 0.32;
+
+        let ex = -0.14, ey = -0.12, ez = -0.34;
+        let erx = 0.15, ery = 0.25, erz = 0.12;
+        if (k === 'cook') {
+          const jitter = equipAnim.eqCookProgress > 0.55
+            ? Math.sin(performance.now() * 0.065) * 0.008 * equipAnim.eqCookProgress
+            : 0;
+          ex = -0.11 + jitter;
+          ey = -0.07 + Math.sin(performance.now() * 0.008) * 0.006;
+          ez = -0.30;
+          erx = 0.28 + equipAnim.eqCookProgress * 0.18;
+          ery = -0.32;
+          erz = 0.22;
+        } else if (k === 'stim') {
+          // Bring auto-injector up & jab into forearm/chest
+          const jab = Math.sin(Math.min(1, t * 1.45) * Math.PI);
+          ex = THREE.MathUtils.lerp(-0.24, -0.04, jab);
+          ey = THREE.MathUtils.lerp(-0.22, -0.04, jab);
+          ez = THREE.MathUtils.lerp(-0.34, -0.22, jab);
+          erx = THREE.MathUtils.lerp(0.2, -0.95, jab);
+          ery = 0.4;
+          erz = -0.65;
+        } else if (k === 'place') {
+          const low = Math.sin(t * Math.PI);
+          ex = -0.04;
+          ey = -0.16 - low * 0.14;
+          ez = -0.34 - low * 0.12;
+          erx = 0.45 * low;
+          ery = 0;
+          erz = 0;
+        } else {
+          // Overhand throw whip arc
+          if (t < 0.36) {
+            const u = smoothstep(0, 0.36, t);
+            ex = THREE.MathUtils.lerp(-0.26, -0.12, u);
+            ey = THREE.MathUtils.lerp(-0.26, 0.04, u);
+            ez = THREE.MathUtils.lerp(-0.36, -0.26, u);
+            erx = THREE.MathUtils.lerp(-0.2, 0.65, u);
+          } else {
+            const u = smoothstep(0.36, 1.0, t);
+            ex = THREE.MathUtils.lerp(-0.12, 0.02, u);
+            ey = THREE.MathUtils.lerp(0.04, -0.28, u);
+            ez = THREE.MathUtils.lerp(-0.26, -0.58, u);
+            erx = THREE.MathUtils.lerp(0.65, -0.95, u);
+          }
+        }
+
+        if (equipAnim.eqMesh) {
+          const hideAfterRelease = (k === 'throw' && t > 0.56);
+          equipAnim.eqMesh.visible = !hideAfterRelease;
+          equipAnim.eqMesh.position.set(ex + bobX * 0.4, ey - bobY * 0.4, ez);
+          equipAnim.eqMesh.rotation.set(erx, ery, erz);
+        }
+        rig.leftHandPivot.position.set(ex - 0.03 + bobX * 0.35, ey - 0.04 - bobY * 0.35, ez + 0.05);
+        rig.leftHandPivot.rotation.set(erx + 0.25, ery + 0.2, erz + 0.35);
+        rig.setHandPose(rig.leftHand, (k === 'throw' && t > 0.52) ? 'open' : 'grip');
+
+        if (k !== 'cook' && equipAnim.eqT >= 1) {
+          equipAnim.eqActive = false;
+          if (equipAnim.eqMesh) equipAnim.eqMesh.visible = false;
+        }
+      } else if (equipAnim.eqMesh && equipAnim.eqMesh.visible) {
+        equipAnim.eqMesh.visible = false;
+      }
+    }
+
     function solveAdsPivotPosition(mesh, adsRz) {
       const pivot = rig.rightHandPivot;
       const eyePoint = mesh.userData.opticEyePoint;
@@ -845,6 +1102,7 @@
 
       if (activeSlot !== 'knife') {
         updateWeaponViewmodel(dt, bobX, bobY, isSurf);
+        applyEquipAndPlateOverlay(dt, bobX, bobY);
         return;
       }
 
@@ -901,6 +1159,7 @@
         currentKnifeMesh.userData.bladePivot.rotation.z = _animOut.baliBladeAngle;
         currentKnifeMesh.userData.biteHandlePivot.rotation.z = _animOut.baliBiteAngle;
       }
+      applyEquipAndPlateOverlay(dt, bobX, bobY);
     }
 
     function render(renderer) {
@@ -936,6 +1195,10 @@
       applySettings,
       triggerDraw,
       triggerInspect,
+      triggerPlateInsert,
+      cancelPlateInsert,
+      triggerEquipmentAnim,
+      setCookState,
       addLookDelta,
       update,
       render,

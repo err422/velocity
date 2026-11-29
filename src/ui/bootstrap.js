@@ -33,6 +33,7 @@ function showMenu(){
   bulkSelectedIds.clear();
   stopServersSubscription();
   ArmoryPreview.stop();
+  if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.stop();
   if(typeof CoursePreview3D!=='undefined')CoursePreview3D.stop();
   if(typeof ArenaPreview3D!=='undefined')ArenaPreview3D.stop();
   if(NetcodeSystem.getState().isArena)NetcodeSystem.leaveSession();
@@ -80,6 +81,7 @@ function showPause(){
   closeSellConfirmModal();
   stopServersSubscription();
   ArmoryPreview.stop();
+  if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.stop();
   if(typeof CoursePreview3D!=='undefined')CoursePreview3D.stop();
   if(typeof ArenaPreview3D!=='undefined')ArenaPreview3D.stop();
   if(window.TdmHud&&typeof window.TdmHud.closeLoadoutPicker==='function')window.TdmHud.closeLoadoutPicker();
@@ -125,6 +127,7 @@ function enter(){
   stopServersSubscription();
   stopMenuLobbySubscription();
   ArmoryPreview.stop();
+  if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.stop();
   if(typeof CoursePreview3D!=='undefined')CoursePreview3D.stop();
   if(typeof ArenaPreview3D!=='undefined')ArenaPreview3D.stop();
   overlay.style.display='none';
@@ -345,6 +348,10 @@ NetcodeSystem.setCallbacks({
       const prefix=info&&info.isLocalWinner?'VICTORY':'MATCH COMPLETE';
       showToast(`${prefix} · +${fmtCoins(reward.coinsEarned)} COINS`);
     }
+    if(typeof flushCloudLoadoutsSave==='function')flushCloudLoadoutsSave();
+    if(window.activeCareerStats&&window.DailyBackend&&typeof window.DailyBackend.saveCloudStats==='function'){
+      window.DailyBackend.saveCloudStats(window.activeCareerStats).catch(()=>{});
+    }
     if(document.pointerLockElement===renderer.domElement){
       document.exitPointerLock?.();
     }
@@ -428,12 +435,23 @@ if(typeof CombatSystem.setOnCombatKill==='function'){
         }
       }
     }catch(_){}
-    // Persist earned Call of Duty Kill Badges into career medal ledger
+    // Persist earned Call of Duty Kill Badges into career medal ledger & cloud userStats
     try{
       if(Array.isArray(killEv.medals)&&killEv.medals.length>0&&window.KillMedalsSystem){
         const curLedger=window.activeCareerMedals||window.KillMedalsSystem.loadLocal();
         const nextLedger=window.KillMedalsSystem.recordMedals(curLedger,killEv.medals);
         window.activeCareerMedals=window.KillMedalsSystem.saveLocal(nextLedger);
+        if(window.CareerStatsSystem){
+          const curStats=window.activeCareerStats||window.CareerStatsSystem.loadLocal();
+          const medalsMap=typeof window.KillMedalsSystem.toCloudMedalsMap==='function'
+            ?window.KillMedalsSystem.toCloudMedalsMap(nextLedger)
+            :nextLedger.counts;
+          window.activeCareerStats=window.CareerStatsSystem.saveLocal({
+            ...curStats,
+            medals:medalsMap
+          });
+          scheduleBootstrapStatsSync(false);
+        }
         // Award bonus weapon XP for firearm combat medals (excluding scorestreak kills)
         const medalWep=killEv.weaponId||CombatSystem.getActiveWeaponType();
         if(!killEv.isScorestreakKill&&medalWep&&LoadoutsSystem.WEAPON_SPECS[medalWep]){
@@ -523,7 +541,10 @@ if(pauseReturnStudioBtn){
   pauseReturnStudioBtn.onclick=()=>{
     const ctx=firingRangeReturnContext;
     if(!ctx)return;
-    window.activeLoadouts.activeIndex=ctx.loadoutIdx||0;
+    const next=LoadoutsSystem.sanitizeLoadoutState(window.activeLoadouts);
+    next.activeIndex=ctx.loadoutIdx||0;
+    window.activeLoadouts=LoadoutsSystem.saveLocal(next,undefined,{markDirty:true});
+    scheduleCloudLoadoutsSave();
     openLoadoutsPanel('pause',ctx.screen==='gunsmith'?ctx.slotCategory:null);
   };
 }
@@ -567,7 +588,10 @@ if(loadoutDuplicateBtn){
       primary:{weaponId:src.primary.weaponId,attachments:{...src.primary.attachments},skinItemId:src.primary.skinItemId},
       secondary:{weaponId:src.secondary.weaponId,attachments:{...src.secondary.attachments},skinItemId:src.secondary.skinItemId},
       melee:{knifeItemId:src.melee.knifeItemId},
-      scorestreakId:src.scorestreakId||'rpg'
+      scorestreakId:src.scorestreakId||'rpg',
+      lethalId:src.lethalId||'frag',
+      tacticalId:src.tacticalId||'stim',
+      perks:Array.isArray(src.perks)?src.perks.slice():['eod','restock','amped']
     };
     selectedLoadoutIdx=nextIdx;
     next.activeIndex=nextIdx;
@@ -593,6 +617,7 @@ if(gsClearAllBtn){
     const next=LoadoutsSystem.sanitizeLoadoutState(window.activeLoadouts);
     next.loadouts[selectedLoadoutIdx][gunsmithSlotCategory].attachments={};
     commitLoadoutsState(next,{silentToast:true});
+    if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.triggerSnapFeedback(gunsmithSlotCategory,true);
     showToast('CLEARED ALL ATTACHMENTS');
     renderGunsmith();
   };
@@ -802,6 +827,18 @@ if(pauseSandboxBotsBtnEl){
       showToast('ADAPTIVE AI BOTS DEPLOYED');
       enter();
     }
+  };
+}
+const pauseSandboxArmorBtnEl=$('pauseSandboxArmor');
+if(pauseSandboxArmorBtnEl){
+  pauseSandboxArmorBtnEl.onclick=()=>{
+    if(!level||level.id!=='sandbox')return;
+    const cur=Boolean(CombatSystem&&CombatSystem.getState&&CombatSystem.getState().armor&&CombatSystem.getState().armor.sandboxEnabled);
+    if(CombatSystem&&typeof CombatSystem.setSandboxArmorEnabled==='function'){
+      CombatSystem.setSandboxArmorEnabled(!cur);
+    }
+    renderArenaHudStatic();
+    showToast(!cur?'SANDBOX ARMOR PLATES ENABLED (+100 ARMOR)':'SANDBOX ARMOR PLATES DISABLED');
   };
 }
 $('sbRematchBtn').onclick=()=>{NetcodeSystem.requestRematch();enter();};
@@ -1089,21 +1126,72 @@ updateArmoryBadges();
 if(window.DevMode&&typeof window.DevMode.init==='function')window.DevMode.init();
 
 let backendBound=false;
+let bootstrapStatsSaveTimer=null;
+function scheduleBootstrapStatsSync(immediate){
+  if(window.VELOCITY_TEST_MODE)return;
+  if(!window.activeCareerStats||!window.DailyBackend||typeof window.DailyBackend.saveCloudStats!=='function')return;
+  if(immediate){
+    if(bootstrapStatsSaveTimer){clearTimeout(bootstrapStatsSaveTimer);bootstrapStatsSaveTimer=null;}
+    window.DailyBackend.saveCloudStats(window.activeCareerStats).catch((err)=>{
+      console.warn('Cloud career stats/medals save failed:',err);
+    });
+    return;
+  }
+  if(bootstrapStatsSaveTimer)clearTimeout(bootstrapStatsSaveTimer);
+  bootstrapStatsSaveTimer=setTimeout(()=>{
+    bootstrapStatsSaveTimer=null;
+    if(window.activeCareerStats&&window.DailyBackend&&typeof window.DailyBackend.saveCloudStats==='function'){
+      window.DailyBackend.saveCloudStats(window.activeCareerStats).catch((err)=>{
+        console.warn('Cloud career stats/medals save failed:',err);
+      });
+    }
+  },800);
+}
+window.addEventListener('pagehide',()=>{
+  if(typeof flushCloudLoadoutsSave==='function')flushCloudLoadoutsSave();
+  if(bootstrapStatsSaveTimer)scheduleBootstrapStatsSync(true);
+});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){
+    if(typeof flushCloudLoadoutsSave==='function')flushCloudLoadoutsSave();
+    if(bootstrapStatsSaveTimer)scheduleBootstrapStatsSync(true);
+  }
+});
 async function syncCareerStatsOnAuth(user){
   if(!user||!user.uid||!window.DailyBackend||!window.CareerStatsSystem)return;
   if(typeof window.DailyBackend.loadCloudStats!=='function')return;
   try{
     const cloud=await window.DailyBackend.loadCloudStats();
     const local=window.activeCareerStats||window.CareerStatsSystem.loadLocal();
-    const merged=cloud?window.CareerStatsSystem.mergeStats(local,cloud):local;
+    const localMedalsLedger=window.KillMedalsSystem?(window.activeCareerMedals||window.KillMedalsSystem.loadLocal()):null;
+    const localMedalsMap=localMedalsLedger&&window.KillMedalsSystem&&typeof window.KillMedalsSystem.toCloudMedalsMap==='function'
+      ?window.KillMedalsSystem.toCloudMedalsMap(localMedalsLedger)
+      :(local.medals||{});
+    const localWithMedals=window.CareerStatsSystem.sanitizeStats({...local,medals:localMedalsMap});
+    const merged=cloud?window.CareerStatsSystem.mergeStats(localWithMedals,cloud):localWithMedals;
     window.activeCareerStats=window.CareerStatsSystem.saveLocal(merged);
+    if(window.KillMedalsSystem){
+      const mergedLedger=typeof window.KillMedalsSystem.mergeLedgers==='function'
+        ?window.KillMedalsSystem.mergeLedgers(localMedalsLedger,merged.medals)
+        :window.KillMedalsSystem.sanitizeLedger({counts:merged.medals});
+      window.activeCareerMedals=window.KillMedalsSystem.saveLocal(mergedLedger);
+    }
     if(typeof window.DailyBackend.saveCloudStats==='function'){
-      window.DailyBackend.saveCloudStats(window.activeCareerStats).catch(()=>{});
+      window.DailyBackend.saveCloudStats(window.activeCareerStats).catch((err)=>{
+        console.warn('Cloud career stats/medals sync failed:',err);
+      });
     }
-    if(window.CombatRecordUI&&typeof window.CombatRecordUI.refreshMenuRankBadge==='function'){
-      window.CombatRecordUI.refreshMenuRankBadge();
+    if(window.CombatRecordUI){
+      if(typeof window.CombatRecordUI.refreshMenuRankBadge==='function'){
+        window.CombatRecordUI.refreshMenuRankBadge();
+      }
+      if(typeof window.CombatRecordUI.isOpen==='function'&&window.CombatRecordUI.isOpen()&&typeof window.CombatRecordUI.renderModal==='function'){
+        window.CombatRecordUI.renderModal();
+      }
     }
-  }catch(_){}
+  }catch(err){
+    console.warn('Cloud career stats/medals hydration failed:',err);
+  }
 }
 async function bindDailyBackend(){
   if(!window.DailyBackend)return;

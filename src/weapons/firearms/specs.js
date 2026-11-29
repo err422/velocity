@@ -9,6 +9,7 @@
 })(typeof self !== 'undefined' ? self : globalThis, function () {
   const STORAGE_KEY = 'velocity_loadouts_v1';
   const BACKUP_STORAGE_KEY = 'velocity_loadouts_backup_v1';
+  const DIRTY_STORAGE_KEY = 'velocity_loadouts_dirty_v1';
   const MAX_ATTACHMENTS = 5;
   const LOADOUT_COUNT = 5;
   const MAX_WEAPON_LEVEL = 12;
@@ -2436,7 +2437,10 @@
           skinItemId: ''
         },
         melee: { knifeItemId: '' },
-        scorestreakId: 'rpg'
+        scorestreakId: 'rpg',
+        lethalId: 'frag',
+        tacticalId: 'stun',
+        perks: ['eod', 'restock', 'amped']
       },
       {
         id: 'loadout_2',
@@ -2452,7 +2456,10 @@
           skinItemId: ''
         },
         melee: { knifeItemId: '' },
-        scorestreakId: 'minigun'
+        scorestreakId: 'minigun',
+        lethalId: 'semtex',
+        tacticalId: 'stim',
+        perks: ['double_time', 'ghost', 'amped']
       },
       {
         id: 'loadout_3',
@@ -2468,7 +2475,10 @@
           skinItemId: ''
         },
         melee: { knifeItemId: '' },
-        scorestreakId: 'grenadelauncher'
+        scorestreakId: 'grenadelauncher',
+        lethalId: 'thermite',
+        tacticalId: 'flashbang',
+        perks: ['quick_fix', 'restock', 'battle_hardened']
       },
       {
         id: 'loadout_4',
@@ -2484,7 +2494,10 @@
           skinItemId: ''
         },
         melee: { knifeItemId: '' },
-        scorestreakId: 'railcannon'
+        scorestreakId: 'railcannon',
+        lethalId: 'claymore',
+        tacticalId: 'smoke',
+        perks: ['eod', 'ghost', 'tracker']
       },
       {
         id: 'loadout_5',
@@ -2500,9 +2513,28 @@
           skinItemId: ''
         },
         melee: { knifeItemId: '' },
-        scorestreakId: 'nuke'
+        scorestreakId: 'nuke',
+        lethalId: 'throwing_knife',
+        tacticalId: 'stim',
+        perks: ['quick_fix', 'hardline', 'amped']
       }
     ];
+  }
+
+  const LETHAL_IDS = Object.freeze(['frag', 'semtex', 'throwing_knife', 'c4', 'thermite', 'claymore']);
+  const TACTICAL_IDS = Object.freeze(['stim', 'smoke', 'flashbang', 'stun']);
+  const PERK_SLOT_1_IDS = Object.freeze(['eod', 'quick_fix', 'double_time']);
+  const PERK_SLOT_2_IDS = Object.freeze(['ghost', 'restock', 'hardline']);
+  const PERK_SLOT_3_IDS = Object.freeze(['amped', 'battle_hardened', 'tracker']);
+  const DEFAULT_PERKS = Object.freeze(['eod', 'restock', 'amped']);
+
+  function sanitizePerksArray(raw, fallback) {
+    const fb = Array.isArray(fallback) && fallback.length === 3 ? fallback : DEFAULT_PERKS;
+    const arr = Array.isArray(raw) ? raw : [];
+    const p1 = PERK_SLOT_1_IDS.includes(arr[0]) ? arr[0] : fb[0];
+    const p2 = PERK_SLOT_2_IDS.includes(arr[1]) ? arr[1] : fb[1];
+    const p3 = PERK_SLOT_3_IDS.includes(arr[2]) ? arr[2] : fb[2];
+    return [p1, p2, p3];
   }
 
   function createDefaultWeaponXp() {
@@ -2577,6 +2609,9 @@
       const pWeapon = PRIMARY_WEAPON_IDS.includes(pSrc.weaponId) ? pSrc.weaponId : def.primary.weaponId;
       const sWeapon = SECONDARY_WEAPON_IDS.includes(sSrc.weaponId) ? sSrc.weaponId : def.secondary.weaponId;
       const streakId = SCORESTREAK_IDS.includes(src.scorestreakId) ? src.scorestreakId : (def.scorestreakId || 'rpg');
+      const lethalId = LETHAL_IDS.includes(src.lethalId) ? src.lethalId : (def.lethalId || 'frag');
+      const tacticalId = TACTICAL_IDS.includes(src.tacticalId) ? src.tacticalId : (def.tacticalId || 'stun');
+      const perks = sanitizePerksArray(src.perks, def.perks);
 
       loadouts.push({
         id: 'loadout_' + (i + 1),
@@ -2594,7 +2629,10 @@
         melee: {
           knifeItemId: sanitizeIdStr(mSrc.knifeItemId, 64)
         },
-        scorestreakId: streakId
+        scorestreakId: streakId,
+        lethalId: lethalId,
+        tacticalId: tacticalId,
+        perks: perks
       });
     }
 
@@ -2621,6 +2659,35 @@
     const idx = clamp(Math.floor(Number(loadoutIndex) || 0), 0, LOADOUT_COUNT - 1);
     if (!SCORESTREAK_IDS.includes(streakId)) return next;
     next.loadouts[idx].scorestreakId = streakId;
+    return next;
+  }
+
+  function setLoadoutLethal(state, loadoutIndex, lethalId) {
+    const next = sanitizeLoadoutState(state);
+    const idx = clamp(Math.floor(Number(loadoutIndex) || 0), 0, LOADOUT_COUNT - 1);
+    if (!LETHAL_IDS.includes(lethalId)) return next;
+    next.loadouts[idx].lethalId = lethalId;
+    return next;
+  }
+
+  function setLoadoutTactical(state, loadoutIndex, tacticalId) {
+    const next = sanitizeLoadoutState(state);
+    const idx = clamp(Math.floor(Number(loadoutIndex) || 0), 0, LOADOUT_COUNT - 1);
+    if (!TACTICAL_IDS.includes(tacticalId)) return next;
+    next.loadouts[idx].tacticalId = tacticalId;
+    return next;
+  }
+
+  function setLoadoutPerk(state, loadoutIndex, slotIdx, perkId) {
+    const next = sanitizeLoadoutState(state);
+    const idx = clamp(Math.floor(Number(loadoutIndex) || 0), 0, LOADOUT_COUNT - 1);
+    const slot = slotIdx === 0 || slotIdx === 1 || slotIdx === 2 ? slotIdx : -1;
+    if (slot < 0) return next;
+    const allowed = slot === 0 ? PERK_SLOT_1_IDS : slot === 1 ? PERK_SLOT_2_IDS : PERK_SLOT_3_IDS;
+    if (!allowed.includes(perkId)) return next;
+    const cur = sanitizePerksArray(next.loadouts[idx].perks, DEFAULT_PERKS);
+    cur[slot] = perkId;
+    next.loadouts[idx].perks = cur;
     return next;
   }
 
@@ -2738,7 +2805,10 @@
         melee: {
           knifeItemId: l.melee.knifeItemId || ''
         },
-        scorestreakId: l.scorestreakId || 'rpg'
+        scorestreakId: l.scorestreakId || 'rpg',
+        lethalId: l.lethalId || 'frag',
+        tacticalId: l.tacticalId || 'stun',
+        perks: sanitizePerksArray(l.perks, DEFAULT_PERKS)
       })),
       weaponXp: Object.assign({}, clean.weaponXp),
       equippedWeaponSkins: Object.assign({}, clean.equippedWeaponSkins),
@@ -2747,10 +2817,25 @@
     };
   }
 
-  function mergeLoadoutStates(localState, cloudState) {
+  function totalCamoProgressOf(state) {
+    let sum = 0;
+    const cp = state && state.camoProgress;
+    if (!cp || typeof cp !== 'object') return 0;
+    for (const wid of WEAPON_IDS) {
+      const entry = cp[wid];
+      if (!entry || typeof entry !== 'object') continue;
+      for (const cid of CAMO_CHALLENGE_IDS) {
+        sum += Number(entry[cid]) || 0;
+      }
+    }
+    return sum;
+  }
+
+  function mergeLoadoutStates(localState, cloudState, opts) {
     const local = sanitizeLoadoutState(localState);
     if (!cloudState || typeof cloudState !== 'object') return local;
     const cloud = sanitizeLoadoutState(cloudState);
+    const options = opts && typeof opts === 'object' ? opts : {};
 
     // Always keep the max XP per weapon so progress is never lost across devices or reloads
     const weaponXp = {};
@@ -2771,7 +2856,11 @@
 
     const localTotalXp = WEAPON_IDS.reduce((s, id) => s + (local.weaponXp[id] || 0), 0);
     const cloudTotalXp = WEAPON_IDS.reduce((s, id) => s + (cloud.weaponXp[id] || 0), 0);
-    const preferLocal = localTotalXp > cloudTotalXp;
+    const localTotalCamo = totalCamoProgressOf(local);
+    const cloudTotalCamo = totalCamoProgressOf(cloud);
+    const preferLocal = Boolean(options.localDirty)
+      || localTotalXp > cloudTotalXp
+      || (localTotalXp === cloudTotalXp && localTotalCamo > cloudTotalCamo);
 
     const equippedWeaponSkins = Object.assign({}, cloud.equippedWeaponSkins);
     for (const wid of WEAPON_IDS) {
@@ -2784,7 +2873,9 @@
     const equippedWeaponCamos = Object.assign({}, cloud.equippedWeaponCamos);
     for (const wid of WEAPON_IDS) {
       const localCamo = local.equippedWeaponCamos[wid];
-      if (localCamo && (preferLocal || !equippedWeaponCamos[wid])) {
+      if (preferLocal) {
+        equippedWeaponCamos[wid] = localCamo || '';
+      } else if (localCamo && !equippedWeaponCamos[wid]) {
         equippedWeaponCamos[wid] = localCamo;
       }
     }
@@ -2846,9 +2937,29 @@
     return fresh;
   }
 
-  function saveLocal(state, storage) {
+  function isLocalDirty(storage) {
+    const store = resolveStorage(storage);
+    if (!store) return false;
+    try {
+      return store.getItem(DIRTY_STORAGE_KEY) === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function setLocalDirty(dirty, storage) {
+    const store = resolveStorage(storage);
+    if (!store) return;
+    try {
+      if (dirty) store.setItem(DIRTY_STORAGE_KEY, '1');
+      else store.removeItem(DIRTY_STORAGE_KEY);
+    } catch (_) {}
+  }
+
+  function saveLocal(state, storage, opts) {
     const clean = sanitizeLoadoutState(state);
     const store = resolveStorage(storage);
+    const options = opts && typeof opts === 'object' ? opts : {};
     if (store) {
       const serialized = JSON.stringify(clean);
       try { store.setItem(STORAGE_KEY, serialized); } catch (_) {}
@@ -2858,6 +2969,11 @@
           store.setItem(BACKUP_STORAGE_KEY, serialized);
         }
       } catch (_) {}
+      if (options.markDirty === true) {
+        setLocalDirty(true, store);
+      } else if (options.markDirty === false) {
+        setLocalDirty(false, store);
+      }
     }
     return clean;
   }
@@ -2865,6 +2981,7 @@
   return {
     STORAGE_KEY,
     BACKUP_STORAGE_KEY,
+    DIRTY_STORAGE_KEY,
     MAX_ATTACHMENTS,
     LOADOUT_COUNT,
     MAX_WEAPON_LEVEL,
@@ -2881,6 +2998,12 @@
     SCORESTREAKS,
     SCORESTREAK_IDS,
     SCORESTREAK_POINTS,
+    LETHAL_IDS,
+    TACTICAL_IDS,
+    PERK_SLOT_1_IDS,
+    PERK_SLOT_2_IDS,
+    PERK_SLOT_3_IDS,
+    DEFAULT_PERKS,
     CAMO_KILL_WEIGHT_PVP,
     CAMO_KILL_WEIGHT_BOT,
     CAMO_CHALLENGES,
@@ -2921,12 +3044,17 @@
     sanitizeLoadoutState,
     getActiveLoadout,
     setLoadoutScorestreak,
+    setLoadoutLethal,
+    setLoadoutTactical,
+    setLoadoutPerk,
     equipAttachment,
     setLoadoutWeapon,
     awardWeaponXp,
     toCloudLoadoutsPayload,
     mergeLoadoutStates,
     loadLocal,
-    saveLocal
+    saveLocal,
+    isLocalDirty,
+    setLocalDirty
   };
 });

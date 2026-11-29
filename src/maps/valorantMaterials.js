@@ -67,16 +67,72 @@
     ctx.fillStyle = rgbStr(base.r, base.g, base.b);
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle painterly value patches (Valorant clean matte warmth/depth without noisy grit)
-    const patchCount = pattern === 'glass' ? 6 : 26;
-    for (let i = 0; i < patchCount; i++) {
-      const x = rng() * size;
-      const y = rng() * size;
-      const rw = (40 + rng() * 110) * s;
-      const rh = (30 + rng() * 90) * s;
-      const d = (rng() - 0.5) * 18;
-      ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.24);
-      ctx.fillRect(x - rw * 0.5, y - rh * 0.5, rw, rh);
+    // Pure metric graybox dev-grid textures (1m minor cells + 4m major frame, zero organic noise)
+    if (pattern === 'devgrid' || pattern === 'devwallrun') {
+      const lum = base.r * 0.299 + base.g * 0.587 + base.b * 0.114;
+      const lineSign = lum > 135 ? -1 : 1;
+      const cell = 128 * s; // 4 cells across 512px -> 1m per cell when tileSize = 4
+      // Subtle 1m checkerboard value shift for clear speed & distance perception
+      for (let gy = 0; gy < 4; gy++) {
+        for (let gx = 0; gx < 4; gx++) {
+          const shift = ((gx + gy) % 2 === 0 ? 5 : -5);
+          ctx.fillStyle = rgbStr(base.r + shift, base.g + shift, base.b + shift);
+          ctx.fillRect(gx * cell, gy * cell, cell, cell);
+        }
+      }
+      // 1m minor grid lines
+      ctx.strokeStyle = rgbStr(base.r + lineSign * 34, base.g + lineSign * 34, base.b + lineSign * 34, 0.55);
+      ctx.lineWidth = Math.max(1.5, 2 * s);
+      for (let i = cell; i < size; i += cell) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
+      }
+      // Subtle 1m center crosshair ticks
+      ctx.strokeStyle = rgbStr(base.r + lineSign * 42, base.g + lineSign * 42, base.b + lineSign * 42, 0.35);
+      ctx.lineWidth = Math.max(1, 1.5 * s);
+      const tick = 8 * s;
+      for (let gy = 0; gy < 4; gy++) {
+        for (let gx = 0; gx < 4; gx++) {
+          const cx = (gx + 0.5) * cell;
+          const cy = (gy + 0.5) * cell;
+          ctx.beginPath(); ctx.moveTo(cx - tick, cy); ctx.lineTo(cx + tick, cy); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(cx, cy - tick); ctx.lineTo(cx, cy + tick); ctx.stroke();
+        }
+      }
+      // 4m major outer border frame
+      ctx.strokeStyle = rgbStr(base.r + lineSign * 64, base.g + lineSign * 64, base.b + lineSign * 64, 0.85);
+      ctx.lineWidth = Math.max(3, 5 * s);
+      ctx.strokeRect(2.5 * s, 2.5 * s, size - 5 * s, size - 5 * s);
+
+      if (pattern === 'devwallrun') {
+        // Bold horizontal safety-orange runner stripe & directional chevrons for instant wallrun read
+        ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.92);
+        ctx.fillRect(0, size * 0.42, size, 32 * s);
+        ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.35);
+        ctx.fillRect(0, size * 0.36, size, 10 * s);
+        ctx.fillRect(0, size * 0.50, size, 10 * s);
+        ctx.strokeStyle = 'rgba(255,255,255,0.88)';
+        ctx.lineWidth = Math.max(3, 6 * s);
+        for (let x = 44 * s; x < size; x += 128 * s) {
+          ctx.beginPath();
+          ctx.moveTo(x - 18 * s, size * 0.42 - 14 * s);
+          ctx.lineTo(x + 12 * s, size * 0.452);
+          ctx.lineTo(x - 18 * s, size * 0.484 + 14 * s);
+          ctx.stroke();
+        }
+      }
+    } else {
+      // Subtle painterly value patches (Valorant clean matte warmth/depth without noisy grit)
+      const patchCount = pattern === 'glass' ? 6 : 26;
+      for (let i = 0; i < patchCount; i++) {
+        const x = rng() * size;
+        const y = rng() * size;
+        const rw = (40 + rng() * 110) * s;
+        const rh = (30 + rng() * 90) * s;
+        const d = (rng() - 0.5) * 18;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.24);
+        ctx.fillRect(x - rw * 0.5, y - rh * 0.5, rw, rh);
+      }
     }
 
     if (pattern === 'concrete' || pattern === 'stucco' || pattern === 'sandstone') {
@@ -277,6 +333,25 @@
           ctx.fillRect(x + off + 1.5 * s, y + 2 * s, rw - 3 * s, rh - 3 * s);
         }
       }
+    } else if (pattern === 'hazard') {
+      // Crisp 1950s test-site / civil-defense diagonal yellow-and-charcoal hazard stripes
+      const stripeW = 48 * s;
+      ctx.fillStyle = rgbStr(base.r, base.g, base.b);
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b);
+      for (let x = -size; x < size * 2; x += stripeW * 2) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + stripeW, 0);
+        ctx.lineTo(x + stripeW - size, size);
+        ctx.lineTo(x - size, size);
+        ctx.closePath();
+        ctx.fill();
+      }
+      // Subtle matte edge wear frame
+      ctx.fillStyle = 'rgba(28,32,38,0.45)';
+      ctx.fillRect(0, 0, size, 14 * s);
+      ctx.fillRect(0, size - 14 * s, size, 14 * s);
     }
 
     const tex = new T.CanvasTexture(c);
@@ -284,7 +359,7 @@
     tex.wrapT = T.RepeatWrapping;
     tex.colorSpace = T.SRGBColorSpace;
     if (typeof renderer !== 'undefined' && renderer && renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function') {
-      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
     }
     _texCache.set(key, tex);
     return tex;

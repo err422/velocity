@@ -145,6 +145,25 @@
     return out;
   }
 
+  const VALID_MEDAL_IDS = Object.freeze([
+    'first_blood', 'headshot', 'point_blank', 'longshot', 'one_shot',
+    'death_from_above', 'low_blow', 'wallrunner', 'high_velocity', 'katana_dash',
+    'deflect_kill', 'avenger', 'revenge', 'buzzkill', 'comeback', 'survivor',
+    'double_kill', 'triple_kill', 'fury_kill', 'frenzy_kill',
+    'triple_streak', 'bloodthirsty', 'merciless', 'ruthless', 'unstoppable'
+  ]);
+
+  function sanitizeMedalsMap(raw) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    const src = (raw.counts && typeof raw.counts === 'object') ? raw.counts : raw;
+    for (const id of VALID_MEDAL_IDS) {
+      const n = clamp(Math.floor(Number(src[id]) || 0), 0, 999999);
+      if (n > 0) out[id] = n;
+    }
+    return out;
+  }
+
   function createDefaultStats() {
     return {
       xp: 0,
@@ -163,14 +182,15 @@
       ffaWins: 0,
       ffaKills: 0,
       skillRating: DEFAULT_SR,
-      recentForm: []
+      recentForm: [],
+      medals: {}
     };
   }
 
   function sanitizeStats(raw) {
     const base = createDefaultStats();
     const s = (raw && typeof raw === 'object') ? raw : {};
-    const xp = clamp(Math.floor(Number(s.xp) || 0), 0, 9999999);
+    const xp = clamp(Math.floor(Number(s.xp) || 0), 0, 5000000);
     const lvInfo = levelFromXp(xp);
     const prestige = clamp(Math.floor(Number(s.prestige) || 0), 0, MAX_PRESTIGE);
     const kills = clamp(Math.floor(Number(s.kills) || 0), 0, 9999999);
@@ -189,6 +209,7 @@
     const recentForm = rawForm
       .slice(-10)
       .map((v) => clamp(Math.round(Number(v) || DEFAULT_SR), MIN_SR, MAX_SR));
+    const medals = sanitizeMedalsMap(s.medals);
 
     const out = Object.assign(base, {
       xp,
@@ -206,7 +227,8 @@
       tdmKills,
       ffaWins,
       ffaKills,
-      recentForm
+      recentForm,
+      medals
     });
     out.skillRating = Number.isFinite(Number(s.skillRating))
       ? clamp(Math.round(Number(s.skillRating)), MIN_SR, MAX_SR)
@@ -566,7 +588,8 @@
       ffaWins: s.ffaWins,
       ffaKills: s.ffaKills,
       skillRating: s.skillRating,
-      recentForm: s.recentForm.slice(-10)
+      recentForm: s.recentForm.slice(-10),
+      medals: sanitizeMedalsMap(s.medals)
     };
   }
 
@@ -581,6 +604,11 @@
       xp = b.xp;
     } else if (b.prestige === a.prestige) {
       xp = Math.max(a.xp, b.xp);
+    }
+    const mergedMedals = {};
+    for (const id of VALID_MEDAL_IDS) {
+      const n = Math.max((a.medals && a.medals[id]) || 0, (b.medals && b.medals[id]) || 0);
+      if (n > 0) mergedMedals[id] = n;
     }
     const merged = sanitizeStats({
       xp,
@@ -597,7 +625,8 @@
       tdmKills: Math.max(a.tdmKills, b.tdmKills),
       ffaWins: Math.max(a.ffaWins, b.ffaWins),
       ffaKills: Math.max(a.ffaKills, b.ffaKills),
-      recentForm: (b.matchesPlayed > a.matchesPlayed ? b.recentForm : a.recentForm)
+      recentForm: (b.matchesPlayed > a.matchesPlayed ? b.recentForm : a.recentForm),
+      medals: mergedMedals
     });
     merged.skillRating = computeSkillRating(merged);
     return merged;
@@ -677,6 +706,8 @@
     getSkillBracket,
     createDefaultStats,
     sanitizeStats,
+    sanitizeMedalsMap,
+    VALID_MEDAL_IDS,
     computeSkillRating,
     recordMatchResult,
     recordLiveKillDelta,

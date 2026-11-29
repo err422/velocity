@@ -27,6 +27,9 @@
     { id: 'slotAwp', label: 'Secondary Weapon (Slot 2)', group: 'Combat' },
     { id: 'slotDeagle', label: 'Melee Knife (Slot 3)', group: 'Combat' },
     { id: 'slotKnife', label: 'Quick Switch (Slot 4)', group: 'Combat' },
+    { id: 'lethal', label: 'Lethal Equipment (Grenade)', group: 'Combat' },
+    { id: 'tactical', label: 'Tactical Equipment', group: 'Combat' },
+    { id: 'plate', label: 'Insert Armor Plate', group: 'Combat' },
     { id: 'restart', label: 'Restart Run', group: 'Shortcuts' },
     { id: 'checkpoint', label: 'Last Checkpoint', group: 'Shortcuts' },
     { id: 'ghost', label: 'Cycle Ghost Mode', group: 'Shortcuts' },
@@ -51,9 +54,12 @@
     slotAwp: 'Digit2',
     slotDeagle: 'Digit3',
     slotKnife: 'Digit4',
+    lethal: 'KeyG',
+    tactical: 'KeyX',
+    plate: 'KeyV',
     restart: 'KeyT',
     checkpoint: 'KeyC',
-    ghost: 'KeyG',
+    ghost: 'KeyB',
     inspect: 'KeyF'
   });
 
@@ -186,6 +192,10 @@
     if (rawKb.reload === 'KeyC') rawKb.reload = 'KeyR';
     if (rawKb.restart === 'KeyR') rawKb.restart = 'KeyT';
     if (rawKb.checkpoint === 'KeyT') rawKb.checkpoint = 'KeyC';
+    if (!rawKb.lethal && rawKb.ghost === 'KeyG') {
+      rawKb.ghost = 'KeyB';
+      rawKb.lethal = 'KeyG';
+    }
     const keybinds = {};
     const used = new Set();
 
@@ -325,6 +335,9 @@
         slotAwp: clean.keybinds.slotAwp,
         slotDeagle: clean.keybinds.slotDeagle,
         slotKnife: clean.keybinds.slotKnife,
+        lethal: clean.keybinds.lethal,
+        tactical: clean.keybinds.tactical,
+        plate: clean.keybinds.plate,
         restart: clean.keybinds.restart,
         checkpoint: clean.keybinds.checkpoint,
         ghost: clean.keybinds.ghost,

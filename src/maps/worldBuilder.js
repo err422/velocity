@@ -19,6 +19,7 @@ function registerSolid(m,extra){
     surfNormal:extra&&extra.surfNormal?extra.surfNormal.clone():null,
     disabled:false
   };
+  m.userData.worldBox=entry.box;
   solids.push(entry);
   solidMeshes.push(m);
   return entry;
@@ -74,7 +75,16 @@ function createWorldBuilder(opts){
     if(mat&&mat.userData&&mat.userData.tileSize)tileBoxUVs(geom,sx,sy,sz,mat.userData.tileSize);
     const m=new THREE.Mesh(geom,mat);
     m.position.set(x,y,z);
-    if(!isPreview){m.castShadow=true;m.receiveShadow=true;}
+    m.matrixAutoUpdate=false;
+    m.updateMatrix();
+    if(!isPreview){
+      const yTop=y+sy*0.5;
+      const isGroundSlab=yTop<=0.15&&sy<=2.4;
+      const isUnderground=yTop<-0.35;
+      const isSmallDetail=Math.max(sx,sy,sz)<0.85;
+      m.castShadow=collide!==false&&!isGroundSlab&&!isUnderground&&!isSmallDetail;
+      m.receiveShadow=true;
+    }
     group.add(m);
     if(allowCollide&&collide)registerSolid(m);
     return m;
@@ -94,10 +104,14 @@ function createWorldBuilder(opts){
 
   function addRamp(a,b,w,mat=tm.deck,thick=1.2){
     const A=V3(...a),B=V3(...b),dir=B.clone().sub(A),len=dir.length();dir.divideScalar(len);
-    const m=new THREE.Mesh(new THREE.BoxGeometry(w,thick,len),mat);
+    const geom=new THREE.BoxGeometry(w,thick,len);
+    if(mat&&mat.userData&&mat.userData.tileSize)tileBoxUVs(geom,w,thick,len,mat.userData.tileSize);
+    const m=new THREE.Mesh(geom,mat);
     m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(dir,V3(),V3(0,1,0)));
     const up=V3(0,1,0).applyQuaternion(m.quaternion);
     m.position.copy(A).add(B).multiplyScalar(.5).addScaledVector(up,-thick/2);
+    m.matrixAutoUpdate=false;
+    m.updateMatrix();
     if(!isPreview){m.castShadow=true;m.receiveShadow=true;}
     group.add(m);
     if(allowCollide)registerSolid(m);
@@ -534,7 +548,16 @@ function createWorldBuilder(opts){
     const m = new THREE.Mesh(geom, mat);
     m.position.set(x, y, z);
     m.rotation.y = yaw;
-    if (!isPreview) { m.castShadow = true; m.receiveShadow = true; }
+    m.matrixAutoUpdate = false;
+    m.updateMatrix();
+    if (!isPreview) {
+      const yTop = y + sy * 0.5;
+      const isGroundSlab = yTop <= 0.15 && sy <= 2.4;
+      const isUnderground = yTop < -0.35;
+      const isSmallDetail = Math.max(sx, sy, sz) < 0.85;
+      m.castShadow = collide !== false && !isGroundSlab && !isUnderground && !isSmallDetail;
+      m.receiveShadow = true;
+    }
     group.add(m);
     if (allowCollide && collide) registerSolid(m);
     return m;

@@ -290,10 +290,13 @@
   .inv-card.bulk-selected .inv-check{background:#f5c542;border-color:#f5c542}
   .inv-equipped{position:absolute;top:6px;right:6px;font-size:8px;font-weight:900;letter-spacing:.14em;color:#06121b;background:var(--cyan);padding:2px 5px}
   .inv-thumb{width:100%;height:62px;object-fit:contain;display:block}
+  .inv-thumb.loading{background:linear-gradient(120deg,rgba(14,32,48,.75) 25%,rgba(28,62,88,.45) 50%,rgba(14,32,48,.75) 75%);border-radius:2px;opacity:.55}
   .inv-name{font-size:11px;font-weight:800;color:#effaff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .inv-meta{font-size:10px;color:#8aa7ba;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .inv-price{color:#f5c542;font-weight:700}
   .inv-empty{grid-column:1 / -1;padding:20px 14px;font-size:12px;color:#8aa6b8;background:rgba(8,18,28,.55);border:1px solid rgba(111,210,238,.12)}
+  .inv-load-more{grid-column:1 / -1;padding:10px 12px;font-size:10.5px;font-weight:800;letter-spacing:.12em;color:var(--cyan);background:rgba(10,26,40,.86);border:1px solid rgba(101,231,255,.32);cursor:pointer;text-align:center}
+  .inv-load-more:hover{background:rgba(18,44,66,.94);border-color:var(--cyan)}
 
   /* Sell Confirmation Modal */
   #sellConfirmModal{position:fixed;inset:0;z-index:50;background:rgba(3,9,16,.84);backdrop-filter:blur(6px);display:grid;place-items:center;padding:20px}
@@ -2799,11 +2802,19 @@
   #loadoutsOverviewView,
   #gunsmithView {
     position: relative;
+    z-index: 2;
     width: 100%;
     height: 100%;
     display: flex;
     flex-direction: column;
     overflow: hidden;
+    pointer-events: none;
+  }
+  #loadoutsOverviewView > .cod-topbar,
+  #loadoutsOverviewView > .cod-footer,
+  #gunsmithView > .cod-topbar,
+  #gunsmithView > .cod-footer {
+    pointer-events: auto;
   }
   .ld-name-inline {
     width: 210px;
@@ -8317,6 +8328,550 @@
   .kc-loadout-strip { border-left: none; padding: 4px 0 0; }
   .kc-skip-btn { width: 100%; text-align: center; }
 }
+
+/* =========================================================================
+   SAFEHOUSE WORKBENCH LOADOUTS, 3-PERK CRESTS, EQUIPMENT & ARMOR PLATES HUD
+   ========================================================================= */
+
+#loadoutsPanel .cod-stage-vignette {
+  background:
+    linear-gradient(180deg, rgba(10, 8, 6, 0.72) 0%, rgba(10, 8, 6, 0) 14%, rgba(10, 8, 6, 0) 78%, rgba(8, 6, 5, 0.84) 100%),
+    linear-gradient(90deg, rgba(10, 9, 8, 0.78) 0%, rgba(10, 9, 8, 0.32) 34%, rgba(10, 9, 8, 0) 54%);
+}
+#loadoutsPanel .cod-stage-vignette.gunsmith-vig {
+  background:
+    linear-gradient(180deg, rgba(8, 7, 6, 0.78) 0%, rgba(8, 7, 6, 0) 16%, rgba(8, 7, 6, 0) 76%, rgba(8, 7, 6, 0.86) 100%),
+    radial-gradient(ellipse at 52% 48%, rgba(8, 7, 6, 0) 44%, rgba(6, 5, 4, 0.64) 100%);
+}
+
+/* MW2019 Workbench Cards (Zero backdrop-filter over WebGL canvas) */
+#loadoutsPanel .cod-slot-card {
+  background: rgba(12, 15, 20, 0.88);
+  border-color: rgba(180, 198, 212, 0.18);
+  padding: 9px 11px;
+  gap: 6px;
+}
+#loadoutsPanel .cod-slot-card:hover,
+#loadoutsPanel .cod-slot-card.wb-focused {
+  border-color: rgba(240, 196, 114, 0.68);
+  background: rgba(18, 22, 29, 0.94);
+}
+#loadoutsPanel .cod-slot-thumb {
+  height: 52px;
+  background: radial-gradient(circle at 50% 50%, rgba(44, 38, 30, 0.45), rgba(8, 10, 14, 0.92));
+  border-color: rgba(210, 190, 155, 0.14);
+}
+#loadoutsPanel .cod-slot-thumb.equip-thumb {
+  width: 64px;
+  height: 46px;
+  color: #e6dcc8;
+}
+#loadoutsPanel .cod-slot-thumb.equip-thumb svg {
+  width: 34px;
+  height: 34px;
+  display: block;
+}
+#loadoutsPanel .cod-slot-mid.equip-mid {
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+}
+
+/* 3-Perk Crest Row (MW2019 Blue / Red / Amber) */
+.cod-perks-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+#overlay .cod-perk-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 4px;
+  border: 1px solid rgba(160, 185, 204, 0.18);
+  border-radius: 2px;
+  background: rgba(10, 14, 20, 0.86);
+  color: #dce9f2;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+#overlay .cod-perk-pill:hover,
+#overlay .cod-perk-pill.open {
+  border-color: var(--perk-col, #38b6ff);
+  background: rgba(20, 28, 38, 0.95);
+  transform: none;
+}
+.cod-perk-ico {
+  width: 24px;
+  height: 24px;
+  color: var(--perk-col, #38b6ff);
+  display: grid;
+  place-items: center;
+}
+.cod-perk-ico svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+.cod-perk-slot-lbl {
+  font-size: 7.5px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #7d96aa;
+  text-transform: uppercase;
+}
+.cod-perk-name {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+/* Inline Expandable Perk / Equipment Picker inside Card */
+.cod-inline-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(180, 198, 212, 0.14);
+}
+#overlay .cod-pick-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 8px;
+  border: 1px solid rgba(155, 178, 196, 0.18);
+  border-radius: 2px;
+  background: rgba(8, 12, 18, 0.9);
+  color: #d4e4ef;
+  text-align: left;
+  cursor: pointer;
+}
+#overlay .cod-pick-opt:hover {
+  border-color: rgba(240, 196, 114, 0.65);
+  background: rgba(20, 26, 34, 0.96);
+  transform: none;
+}
+#overlay .cod-pick-opt.active {
+  border-color: var(--pick-col, #f0c472);
+  background: rgba(34, 30, 22, 0.94);
+  color: #fff8ea;
+}
+.cod-pick-ico {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  display: grid;
+  place-items: center;
+  color: var(--pick-col, #e6dcc8);
+}
+.cod-pick-ico svg {
+  width: 22px;
+  height: 22px;
+  display: block;
+}
+.cod-pick-copy {
+  min-width: 0;
+  flex: 1;
+}
+.cod-pick-name {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.cod-pick-desc {
+  font-size: 9px;
+  color: #8fa6b8;
+  line-height: 1.25;
+  margin-top: 1px;
+}
+
+/* Compact Melee + Gloves Quick Bar at bottom of Loadout stack */
+.cod-cosmetic-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+#overlay .cod-mini-slot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0;
+  padding: 7px 9px;
+  border: 1px solid rgba(160, 185, 204, 0.18);
+  border-radius: 2px;
+  background: rgba(11, 15, 21, 0.86);
+  color: #dce9f2;
+  text-align: left;
+  cursor: pointer;
+}
+#overlay .cod-mini-slot:hover {
+  border-color: rgba(101, 231, 255, 0.55);
+  background: rgba(16, 24, 34, 0.94);
+  transform: none;
+}
+.cod-mini-k {
+  font-size: 7.5px;
+  font-weight: 850;
+  letter-spacing: 0.14em;
+  color: #7d9ab0;
+  text-transform: uppercase;
+}
+.cod-mini-v {
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  color: #eef7ff;
+  text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Live 3D-Projected CoD Callout Pins on Workbench Gunsmith */
+#overlay .gs-node.projected {
+  transition: border-color 0.14s ease, background 0.14s ease, opacity 0.14s ease;
+  background: rgba(12, 15, 20, 0.88);
+  border-color: rgba(210, 196, 170, 0.34);
+  padding: 5px 9px;
+  gap: 7px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.52);
+}
+#overlay .gs-node.projected::before {
+  content: '';
+  position: absolute;
+  left: -5px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e6dcc8;
+  border: 1px solid rgba(12, 15, 20, 0.95);
+  transform: translateY(-50%);
+  box-shadow: 0 0 8px rgba(240, 196, 114, 0.65);
+}
+#overlay .gs-node.projected.equipped {
+  border-color: rgba(240, 196, 114, 0.78);
+  background: rgba(24, 21, 16, 0.92);
+}
+#overlay .gs-node.projected.equipped::before,
+#overlay .gs-node.projected.active::before {
+  background: #ffb84d;
+}
+#overlay .gs-node.projected.active {
+  border-color: #65e7ff;
+  background: rgba(12, 26, 38, 0.94);
+}
+#overlay .gs-node-apex.projected {
+  transform: translate(-50%, -50%);
+}
+#overlay .gs-node-apex.projected:hover {
+  transform: translate(-50%, -50%) scale(1.04);
+}
+
+/* =========================================================================
+   COD CURVED-TOP 2-PLATE BLUE ARMOR HUD + BLUE ARMOR HITMARKERS
+   ========================================================================= */
+.armor-plate-wrap {
+  margin-bottom: 6px;
+}
+.armor-plates-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.armor-seg {
+  width: 61px;
+  height: 15px;
+  position: relative;
+}
+.armor-seg-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+}
+.armor-seg-bg {
+  fill: rgba(7, 16, 28, 0.88);
+}
+.armor-seg-fill {
+  fill: #2ba8ff;
+  transition: width 0.08s linear;
+  filter: drop-shadow(0 0 4px rgba(56, 182, 255, 0.55));
+}
+.armor-seg.full .armor-seg-fill {
+  fill: #38b6ff;
+}
+.armor-seg.empty .armor-seg-stroke {
+  stroke: rgba(110, 148, 178, 0.35);
+}
+.armor-seg-stroke {
+  fill: none;
+  stroke: rgba(125, 214, 255, 0.72);
+  stroke-width: 1.4;
+}
+.armor-spare-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 3px;
+  padding: 2px 5px;
+  border: 1px solid rgba(56, 182, 255, 0.34);
+  border-radius: 2px;
+  background: rgba(7, 17, 29, 0.85);
+  color: #7cd4ff;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  line-height: 1;
+}
+.armor-spare-badge.empty {
+  opacity: 0.48;
+  border-color: rgba(120, 145, 165, 0.24);
+  color: #7c95aa;
+}
+.armor-mini-ico {
+  width: 12px;
+  height: 12px;
+  color: #38b6ff;
+}
+.armor-keycap {
+  padding: 1px 3px;
+  border-radius: 2px;
+  background: rgba(56, 182, 255, 0.2);
+  color: #e8f8ff;
+  font-size: 9px;
+  font-weight: 900;
+}
+.armor-plating-bar {
+  position: relative;
+  margin-top: 4px;
+  width: 128px;
+  height: 12px;
+  background: rgba(7, 15, 25, 0.9);
+  border: 1px solid rgba(56, 182, 255, 0.55);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.armor-plating-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 0%;
+  background: linear-gradient(90deg, #1b82e6, #56ccff);
+}
+.armor-plating-label {
+  position: relative;
+  z-index: 1;
+  display: block;
+  text-align: center;
+  font-size: 8px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  color: #f0faff;
+  line-height: 11px;
+}
+
+/* Blue Armor Hitmarker & Cracked Pulse */
+#hitmarker.armor-hit {
+  --hm-col: #38b6ff;
+}
+#hitmarker.armor-cracked {
+  --hm-col: #56ccff;
+  width: 28px;
+  height: 28px;
+}
+#hitmarker.armor-cracked::before,
+#hitmarker.armor-cracked::after {
+  width: 28px;
+  height: 3px;
+  box-shadow: 0 0 12px #38b6ff, 0 0 20px rgba(56, 182, 255, 0.85);
+}
+
+/* =========================================================================
+   LETHAL & TACTICAL EQUIPMENT HUD, FRAG COOK RING, GRENADE WARNING & OVERLAYS
+   ========================================================================= */
+.equip-strip {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 6px;
+}
+.equip-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border: 1px solid rgba(155, 192, 215, 0.24);
+  border-radius: 2px;
+  background: rgba(7, 14, 22, 0.84);
+  color: #e4f3fc;
+  min-width: 82px;
+}
+.equip-cell.empty {
+  opacity: 0.42;
+  border-color: rgba(120, 145, 165, 0.16);
+}
+.equip-cell.armed {
+  border-color: #ff6e4a;
+  background: rgba(45, 15, 12, 0.9);
+  color: #ffd9cc;
+}
+.equip-key {
+  font-size: 10px;
+  font-weight: 950;
+  padding: 1px 4px;
+  border-radius: 2px;
+  background: rgba(101, 231, 255, 0.16);
+  color: #8eeeff;
+}
+.equip-ico {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  color: #e6dcc8;
+}
+.equip-ico svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+}
+.equip-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.05;
+  text-align: left;
+}
+.equip-name {
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.equip-count {
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffd166;
+}
+.equip-cell.empty .equip-count {
+  color: #7c95aa;
+}
+
+/* Frag Grenade Cook Fuse Ring around Crosshair */
+#fragCookWrap {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 58px;
+  height: 58px;
+  pointer-events: none;
+  z-index: 12;
+}
+#fragCookRing {
+  width: 58px;
+  height: 58px;
+  transform: rotate(-90deg);
+}
+#fragCookRing .fc-bg {
+  fill: none;
+  stroke: rgba(12, 18, 26, 0.65);
+  stroke-width: 3.5;
+}
+#fragCookRing .fc-arc {
+  fill: none;
+  stroke: #ffb84d;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  stroke-dasharray: 131.95;
+  stroke-dashoffset: 0;
+  transition: stroke 0.12s ease;
+}
+#fragCookWrap.hot #fragCookRing .fc-arc {
+  stroke: #ff4558;
+}
+.fc-label {
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 4px);
+  transform: translateX(-50%);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  color: #ffd166;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+  white-space: nowrap;
+}
+#fragCookWrap.hot .fc-label {
+  color: #ff5e6c;
+}
+
+/* Incoming Grenade Proximity Warning Indicator */
+#grenadeWarning {
+  position: absolute;
+  left: 50%;
+  top: 60%;
+  transform: translate(-50%, -50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid rgba(255, 78, 88, 0.85);
+  border-radius: 3px;
+  background: rgba(34, 8, 12, 0.88);
+  color: #ffd8dc;
+  font-size: 11px;
+  font-weight: 950;
+  letter-spacing: 0.1em;
+  pointer-events: none;
+  z-index: 14;
+  box-shadow: 0 0 18px rgba(255, 58, 72, 0.45);
+}
+.gw-arrow {
+  display: inline-block;
+  color: #ff4d5c;
+  font-size: 13px;
+  line-height: 1;
+}
+
+/* Tactical Screen Overlays: Classic CoD Bright Whiteout Flashbang, Stun, Stim */
+#flashbangOverlay,
+#stunOverlay,
+#stimOverlay {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 26;
+}
+#flashbangOverlay {
+  background: radial-gradient(circle at 50% 50%, #ffffff 0%, #fffef8 68%, #f3f7ff 100%);
+  transition: opacity 0.04s linear;
+}
+#stunOverlay {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(185, 225, 255, 0.08) 28%, rgba(36, 86, 130, 0.62) 100%);
+  box-shadow: inset 0 0 90px rgba(90, 180, 255, 0.55);
+  transition: opacity 0.08s linear;
+}
+#stimOverlay {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(56, 240, 180, 0) 56%, rgba(44, 232, 162, 0.36) 100%);
+  box-shadow: inset 0 0 60px rgba(64, 255, 185, 0.35);
+  transition: opacity 0.12s ease;
+}
+
 
 
 

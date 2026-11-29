@@ -639,15 +639,59 @@
       .slice(0, max);
   }
 
+  const MEDAL_IDS = Object.freeze(MEDAL_CATALOG.map((m) => m.id));
+
+  function toCloudMedalsMap(ledgerOrMap) {
+    const out = {};
+    if (!ledgerOrMap || typeof ledgerOrMap !== 'object') return out;
+    const src = (ledgerOrMap.counts && typeof ledgerOrMap.counts === 'object') ? ledgerOrMap.counts : ledgerOrMap;
+    for (const m of MEDAL_CATALOG) {
+      const n = Math.max(0, Math.min(999999, Math.floor(Number(src[m.id]) || 0)));
+      if (n > 0) out[m.id] = n;
+    }
+    return out;
+  }
+
+  function fromCloudMedalsMap(rawMap) {
+    if (!rawMap || typeof rawMap !== 'object') return createDefaultLedger();
+    if (rawMap.counts && typeof rawMap.counts === 'object') {
+      return sanitizeLedger(rawMap);
+    }
+    return sanitizeLedger({ counts: rawMap, lastUpdatedAt: Date.now() });
+  }
+
+  function mergeLedgers(localLedger, cloudLedgerOrMap) {
+    const local = sanitizeLedger(localLedger);
+    const cloud = fromCloudMedalsMap(cloudLedgerOrMap);
+    const counts = {};
+    let total = 0;
+    for (const m of MEDAL_CATALOG) {
+      const n = Math.max(local.counts[m.id] || 0, cloud.counts[m.id] || 0);
+      if (n > 0) {
+        counts[m.id] = n;
+        total += n;
+      }
+    }
+    return {
+      counts,
+      totalEarned: total,
+      lastUpdatedAt: Math.max(local.lastUpdatedAt || 0, cloud.lastUpdatedAt || 0)
+    };
+  }
+
   return {
     MULTI_KILL_WINDOW_MS,
     MEDAL_CATALOG,
+    MEDAL_IDS,
     MEDAL_BY_ID,
     getMedalDef,
     evaluateKillMedals,
     buildMedalSvg,
     createDefaultLedger,
     sanitizeLedger,
+    toCloudMedalsMap,
+    fromCloudMedalsMap,
+    mergeLedgers,
     loadLocal,
     saveLocal,
     recordMedals,

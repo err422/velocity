@@ -132,6 +132,7 @@ function renderKeybindGrid(){
   const kb=window.activeSettings.keybinds;
   keybindGridEl.textContent='';
   for(const act of VelocitySettings.ACTIONS){
+    if(act.id==='lethal'||act.id==='tactical')continue;
     const row=document.createElement('div');
     row.className='kb-row';
 
@@ -232,6 +233,7 @@ function openSettings(returnTo){
   stopRouletteAnimation();
   stopServersSubscription();
   ArmoryPreview.stop();
+  if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.stop();
   if(typeof CoursePreview3D!=='undefined')CoursePreview3D.stop();
   settingsReturnTarget=returnTo==='pause'?'pause':'menu';
   overlay.style.display='grid';

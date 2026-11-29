@@ -185,6 +185,83 @@ function buildPipsElement(equippedCount,hasApex,isPhase){
   return wrap;
 }
 
+let workbenchNeedsSnap=true;
+let overviewOpenPicker=null; // null | 'perk1' | 'perk2' | 'perk3' | 'lethal' | 'tactical'
+
+function buildWorkbenchPayload(ld,overrides){
+  const ov=overrides||{};
+  const pEntry=ld.primary;
+  const sEntry=ld.secondary;
+  const pSkin=ov.primarySkin||getWeaponSkinForLoadoutEntry(pEntry.weaponId,pEntry.skinItemId);
+  const sSkin=ov.secondarySkin||getWeaponSkinForLoadoutEntry(sEntry.weaponId,sEntry.skinItemId);
+  return {
+    primarySkin:pSkin,
+    primaryAttachments:ov.primaryAttachments||pEntry.attachments,
+    secondarySkin:sSkin,
+    secondaryAttachments:ov.secondaryAttachments||sEntry.attachments,
+    lethalId:ov.lethalId||ld.lethalId||'frag',
+    tacticalId:ov.tacticalId||ld.tacticalId||'stim'
+  };
+}
+
+function updateWorkbenchBadge(kicker,title,sub){
+  if(ldWorkbenchKickerEl&&kicker)ldWorkbenchKickerEl.textContent=kicker;
+  if(ldRunnerWeaponTitleEl&&title)ldRunnerWeaponTitleEl.textContent=title;
+  if(ldRunnerMetaEl&&sub)ldRunnerMetaEl.textContent=sub;
+}
+
+const PIN_CALLOUT_OFFSETS={
+  optic:       {dx:0,   dy:-9},
+  barrel:      {dx:-3,  dy:-7},
+  muzzle:      {dx:7,   dy:-3},
+  stock:       {dx:-8,  dy:-2},
+  rearGrip:    {dx:2,   dy:9},
+  underbarrel: {dx:-2,  dy:10},
+  magazine:    {dx:1,   dy:12},
+  ammo:        {dx:9,   dy:8},
+  apex:        {dx:0,   dy:-13}
+};
+
+function syncGunsmithProjectedPins(){
+  if(!gunsmithMode||gunsmithTab!=='gunsmith'||!gsSpatialNodesEl)return;
+  if(typeof WorkbenchPreview==='undefined'||typeof WorkbenchPreview.getProjectedSlotPositions!=='function')return;
+  const nodes=gsSpatialNodesEl.querySelectorAll('[data-slot]');
+  if(!nodes.length)return;
+  const slotIds=[];
+  nodes.forEach(n=>{if(n.dataset.slot)slotIds.push(n.dataset.slot);});
+  const proj=WorkbenchPreview.getProjectedSlotPositions(slotIds);
+  const drawerOpen=Boolean(gunsmithDrawerSlot);
+  const maxX=drawerOpen?64:88;
+  nodes.forEach(node=>{
+    const sid=node.dataset.slot;
+    const p=proj[sid];
+    if(!p||!p.visible){
+      if(node.dataset._pv!=='0'){
+        node.dataset._pv='0';
+        node.style.opacity='0';
+        node.style.pointerEvents='none';
+      }
+      return;
+    }
+    const off=PIN_CALLOUT_OFFSETS[sid]||{dx:0,dy:0};
+    const x=Math.max(10,Math.min(maxX,p.xPct+off.dx));
+    const y=Math.max(12,Math.min(72,p.yPct+off.dy));
+    const prevX=Number(node.dataset._px);
+    const prevY=Number(node.dataset._py);
+    if(!Number.isFinite(prevX)||!Number.isFinite(prevY)||Math.abs(x-prevX)>=0.15||Math.abs(y-prevY)>=0.15){
+      node.dataset._px=x.toFixed(2);
+      node.dataset._py=y.toFixed(2);
+      node.style.left=node.dataset._px+'%';
+      node.style.top=node.dataset._py+'%';
+    }
+    if(node.dataset._pv!=='1'){
+      node.dataset._pv='1';
+      node.style.opacity='1';
+      node.style.pointerEvents='auto';
+    }
+  });
+}
+
 function openLoadoutsPanel(returnTo,initialSlotCategory){
   cancelRebind();
   stopRouletteAnimation();
@@ -192,6 +269,7 @@ function openLoadoutsPanel(returnTo,initialSlotCategory){
   stopServersSubscription();
   ArmoryPreview.stop();
   if(typeof CoursePreview3D!=='undefined')CoursePreview3D.stop();
+  if(typeof ArenaPreview3D!=='undefined')ArenaPreview3D.stop();
   loadoutsReturnTarget=returnTo==='pause'&&inLevel?'pause':'menu';
   selectedLoadoutIdx=window.activeLoadouts.activeIndex||0;
   gunsmithMode=Boolean(initialSlotCategory);
@@ -199,6 +277,8 @@ function openLoadoutsPanel(returnTo,initialSlotCategory){
   gunsmithTab='gunsmith';
   gunsmithDrawerSlot=null;
   gunsmithHoverAttId=null;
+  overviewOpenPicker=null;
+  workbenchNeedsSnap=true;
 
   overlay.style.display='grid';
   overlayCard.classList.remove('wide','browser-wide');
@@ -221,9 +301,15 @@ function openLoadoutsPanel(returnTo,initialSlotCategory){
 
 function closeLoadoutsPanel(){
   ArmoryPreview.stop();
+  if(typeof WorkbenchPreview!=='undefined'){
+    WorkbenchPreview.setPinProjectionCallback(null);
+    WorkbenchPreview.stop();
+  }
   gunsmithMode=false;
   gunsmithDrawerSlot=null;
   gunsmithHoverAttId=null;
+  overviewOpenPicker=null;
+  if(typeof flushCloudLoadoutsSave==='function')flushCloudLoadoutsSave();
   if(loadoutsReturnTarget==='pause'&&inLevel){
     showPause();
   }else{
@@ -239,9 +325,14 @@ function launchFiringRangeFromStudio(){
   };
   const next=LoadoutsSystem.sanitizeLoadoutState(window.activeLoadouts);
   next.activeIndex=selectedLoadoutIdx;
-  window.activeLoadouts=LoadoutsSystem.saveLocal(next);
+  window.activeLoadouts=LoadoutsSystem.saveLocal(next,undefined,{markDirty:true});
+  scheduleCloudLoadoutsSave(true);
   applyActiveLoadoutToRuntime({immediate:true});
   ArmoryPreview.stop();
+  if(typeof WorkbenchPreview!=='undefined'){
+    WorkbenchPreview.setPinProjectionCallback(null);
+    WorkbenchPreview.stop();
+  }
   gunsmithDrawerSlot=null;
   gunsmithHoverAttId=null;
 
@@ -268,6 +359,8 @@ function renderLoadoutsOverview(){
   gunsmithHoverAttId=null;
   loadoutsOverviewViewEl.style.display='';
   gunsmithViewEl.style.display='none';
+  if(loadoutsTableVignetteEl)loadoutsTableVignetteEl.classList.remove('gunsmith-vig');
+  if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.setPinProjectionCallback(null);
 
   const st=window.activeLoadouts;
   const ld=st.loadouts[selectedLoadoutIdx]||st.loadouts[0];
@@ -295,6 +388,7 @@ function renderLoadoutsOverview(){
       mini.textContent=item.name;
       btn.append(idx,mini);
       btn.onclick=()=>{
+        overviewOpenPicker=null;
         selectActiveLoadout(i,{silent:true});
         renderLoadoutsOverview();
       };
@@ -309,6 +403,26 @@ function renderLoadoutsOverview(){
   if(!loadoutsSlotsGridEl)return;
   loadoutsSlotsGridEl.textContent='';
 
+  const pEntry=ld.primary;
+  const pSpec=LoadoutsSystem.getWeaponSpec(pEntry.weaponId);
+  const pBuild=LoadoutsSystem.resolveWeaponBuild(pEntry.weaponId,pEntry.attachments);
+  const pSkin=getWeaponSkinForLoadoutEntry(pEntry.weaponId,pEntry.skinItemId);
+  const pSkinName=pSkin&&KnivesSystem.WEAPON_SKINS[pSkin.skinId]?KnivesSystem.WEAPON_SKINS[pSkin.skinId].name:'Factory Issue';
+  const defaultBadgeMeta=`${pBuild.attachmentCount}/5 ATTACHMENTS${pBuild.hasChronoKit?' + APEX':''} · ${pSkinName.toUpperCase()}`;
+
+  const focusTable=(focusKey,badgeKicker,badgeTitle,badgeSub)=>{
+    if(typeof WorkbenchPreview!=='undefined'){
+      WorkbenchPreview.setFocus('overview',focusKey,'primary',{resetOrbit:true});
+    }
+    if(badgeTitle)updateWorkbenchBadge(badgeKicker,badgeTitle,badgeSub);
+  };
+
+  loadoutsSlotsGridEl.onmouseleave=()=>{
+    if(!gunsmithMode){
+      focusTable('none','SAFEHOUSE WORKBENCH · LIVE KIT',pSpec.name,defaultBadgeMeta);
+    }
+  };
+
   const buildFirearmSlotCard=(slotCategory)=>{
     const isPrimary=slotCategory==='primary';
     const entry=ld[slotCategory];
@@ -322,13 +436,21 @@ function renderLoadoutsOverview(){
 
     const card=document.createElement('div');
     card.className='cod-slot-card clickable';
+    card.onmouseenter=()=>{
+      focusTable(
+        slotCategory,
+        isPrimary?'WORKBENCH · PRIMARY CRADLE':'WORKBENCH · SECONDARY CRADLE',
+        spec.name,
+        `${build.attachmentCount}/5 ATTACHMENTS${build.hasChronoKit?' + APEX':''} · ${skinName.toUpperCase()}`
+      );
+    };
     card.onclick=()=>openGunsmith(slotCategory);
 
     const top=document.createElement('div');
     top.className='cod-slot-top';
     const lbl=document.createElement('span');
     lbl.className='cod-slot-label';
-    lbl.textContent=isPrimary?'PRIMARY':'SECONDARY';
+    lbl.textContent=isPrimary?'PRIMARY WEAPON':'SECONDARY WEAPON';
     top.append(lbl,buildPipsElement(build.attachmentCount,build.hasChronoKit,build.chronoTier>=2));
 
     const mid=document.createElement('div');
@@ -404,6 +526,7 @@ function renderLoadoutsOverview(){
         ev.stopPropagation();
         const updated=LoadoutsSystem.setLoadoutWeapon(window.activeLoadouts,selectedLoadoutIdx,slotCategory,wid);
         commitLoadoutsState(updated,{silentToast:true});
+        if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.triggerSnapFeedback(slotCategory,false);
         renderLoadoutsOverview();
       };
       pickers.appendChild(wb);
@@ -414,100 +537,172 @@ function renderLoadoutsOverview(){
     return card;
   };
 
-  const buildMeleeSlotCard=()=>{
-    const knife=getMeleeKnifeForLoadout(ld);
-    const kt=KnivesSystem.KNIFE_TYPES[knife.knifeType]||KnivesSystem.KNIFE_TYPES.default;
-    const sk=KnivesSystem.SKINS[knife.skinId]||KnivesSystem.SKINS.vanilla;
-
+  const buildPerksCard=()=>{
+    const ES=window.EquipmentSpecs||window.EquipmentSystemSpecs;
     const card=document.createElement('div');
-    card.className='cod-slot-card clickable';
-    card.onclick=()=>{
-      invCategory='knives';
-      invFilterType='all';
-      openArmory(loadoutsReturnTarget,'inventory');
+    card.className='cod-slot-card';
+    card.onmouseenter=()=>{
+      focusTable('none','TACTICAL PERK PACKAGE','COMBAT PERKS','CLICK ANY PERK CREST TO CUSTOMIZE');
     };
 
     const top=document.createElement('div');
     top.className='cod-slot-top';
-    top.innerHTML='<span class="cod-slot-label">MELEE</span><span class="cod-slot-label" style="color:#6effa6">100% PURE SURF</span>';
+    top.innerHTML='<span class="cod-slot-label">PERKS</span><span class="cod-slot-label" style="color:#7cd4ff">3-TIER PACKAGE</span>';
 
-    const mid=document.createElement('div');
-    mid.className='cod-slot-mid';
-    const thumb=document.createElement('div');
-    thumb.className='cod-slot-thumb';
-    const img=document.createElement('img');
-    img.alt=kt.name;
-    img.src=getThumbForItem(knife);
-    thumb.appendChild(img);
+    const row=document.createElement('div');
+    row.className='cod-perks-row';
+    const perksArr=Array.isArray(ld.perks)&&ld.perks.length===3?ld.perks:(ES?ES.DEFAULT_PERKS:['eod','restock','amped']);
+    const slotDefs=[
+      {key:'perk1',idx:0,label:'PERK 1',color:'#38b6ff'},
+      {key:'perk2',idx:1,label:'PERK 2',color:'#ff5a6b'},
+      {key:'perk3',idx:2,label:'PERK 3',color:'#ffb84d'}
+    ];
 
-    const info=document.createElement('div');
-    info.className='cod-slot-info';
-    const cls=document.createElement('div');
-    cls.className='cod-slot-class';
-    cls.textContent=`Knife · ${sk.name}${knife.statTrak?` · StatTrak™ (${knife.statTrakKills||0})`:''}`;
-    const name=document.createElement('div');
-    name.className='cod-slot-name';
-    name.textContent=kt.name;
-    const uRow=document.createElement('div');
-    uRow.className='cod-slot-unlocks';
-    uRow.innerHTML='<span>0.35 KG · ZERO AIR PENALTY</span><span class="cod-gs-link">ARMORY →</span>';
-    info.append(cls,name,uRow);
-    mid.append(thumb,info);
-
-    const pickers=document.createElement('div');
-    pickers.className='cod-wep-row';
-    const ownedKnives=(window.activeInventory.knives||[]).slice(0,5);
-    for(const k of ownedKnives){
-      const kb=document.createElement('button');
-      kb.type='button';
-      kb.className='cod-wep-chip'+(k.id===knife.id?' active':'');
-      const kMeta=KnivesSystem.KNIFE_TYPES[k.knifeType]||KnivesSystem.KNIFE_TYPES.default;
-      kb.textContent=kMeta.name.replace(' Knife','');
-      kb.title=KnivesSystem.formatKnifeFullName(k);
-      kb.onclick=(ev)=>{
+    for(const sd of slotDefs){
+      const curId=perksArr[sd.idx]||(ES?ES.DEFAULT_PERKS[sd.idx]:'eod');
+      const spec=ES?ES.getPerkSpec(curId):{name:curId,color:sd.color,desc:''};
+      const isOpen=overviewOpenPicker===sd.key;
+      const btn=document.createElement('button');
+      btn.type='button';
+      btn.className='cod-perk-pill'+(isOpen?' open':'');
+      btn.style.setProperty('--perk-col',spec.color||sd.color);
+      btn.title=`${spec.name}: ${spec.desc||''}`;
+      const ico=document.createElement('span');
+      ico.className='cod-perk-ico';
+      ico.innerHTML=ES?ES.getPerkIconSvg(curId):'';
+      const sl=document.createElement('span');
+      sl.className='cod-perk-slot-lbl';
+      sl.textContent=sd.label;
+      const nm=document.createElement('span');
+      nm.className='cod-perk-name';
+      nm.textContent=spec.shortName||spec.name;
+      btn.append(ico,sl,nm);
+      btn.onclick=(ev)=>{
         ev.stopPropagation();
-        const next=LoadoutsSystem.sanitizeLoadoutState(window.activeLoadouts);
-        next.loadouts[selectedLoadoutIdx].melee.knifeItemId=k.id;
-        window.activeInventory.equippedKnifeId=k.id;
-        persistInventorySummary(true);
-        ViewmodelSystem.equipKnife(k,false);
-        commitLoadoutsState(next,{silentToast:true});
+        overviewOpenPicker=isOpen?null:sd.key;
         renderLoadoutsOverview();
       };
-      pickers.appendChild(kb);
+      row.appendChild(btn);
     }
 
-    card.append(top,mid,pickers);
+    card.append(top,row);
+
+    const openSlot=slotDefs.find(sd=>sd.key===overviewOpenPicker);
+    if(openSlot&&ES){
+      const picker=document.createElement('div');
+      picker.className='cod-inline-picker';
+      const perkDefs=ES.getPerksForSlot(openSlot.idx)||[];
+      const curId=perksArr[openSlot.idx];
+      for(const pSpec of perkDefs){
+        if(!pSpec)continue;
+        const pid=pSpec.id;
+        const opt=document.createElement('button');
+        opt.type='button';
+        opt.className='cod-pick-opt'+(pid===curId?' active':'');
+        opt.style.setProperty('--pick-col',pSpec.color||openSlot.color);
+        opt.innerHTML=`
+          <span class="cod-pick-ico">${ES.getPerkIconSvg(pid)}</span>
+          <div class="cod-pick-copy">
+            <div class="cod-pick-name">${pSpec.name}</div>
+            <div class="cod-pick-desc">${pSpec.desc}</div>
+          </div>
+        `;
+        opt.onclick=(ev)=>{
+          ev.stopPropagation();
+          const updated=LoadoutsSystem.setLoadoutPerk(window.activeLoadouts,selectedLoadoutIdx,openSlot.idx,pid);
+          commitLoadoutsState(updated,{silentToast:true});
+          overviewOpenPicker=null;
+          showToast(`${openSlot.label}: ${pSpec.name.toUpperCase()}`);
+          renderLoadoutsOverview();
+        };
+        picker.appendChild(opt);
+      }
+      card.appendChild(picker);
+    }
     return card;
   };
 
-  const buildGlovesMobilityCard=()=>{
-    const glove=KnivesSystem.getEquippedGlove(window.activeInventory);
-    const gt=KnivesSystem.GLOVE_TYPES[glove.gloveType]||KnivesSystem.GLOVE_TYPES.sport;
-    const gsk=KnivesSystem.GLOVE_SKINS[glove.skinId]||KnivesSystem.GLOVE_SKINS.carbon_weave;
-    const primaryBuild=LoadoutsSystem.resolveWeaponBuild(ld.primary.weaponId,ld.primary.attachments);
+  const buildEquipmentCard=(kind)=>{
+    const ES=window.EquipmentSpecs;
+    const isLethal=kind==='lethal';
+    const curId=isLethal?(ld.lethalId||'frag'):(ld.tacticalId||'stim');
+    const curSpec=ES?(isLethal?ES.getLethalSpec(curId):ES.getTacticalSpec(curId)):{name:curId,shortName:curId,desc:''};
+    const allIds=ES?(isLethal?ES.LETHAL_IDS:ES.TACTICAL_IDS):[];
+    const kb=window.activeSettings&&window.activeSettings.keybinds?window.activeSettings.keybinds:{};
+    const keyLabel=VelocitySettings.formatInputToken(isLethal?(kb.lethal||'KeyG'):(kb.tactical||'KeyX'));
+    const isOpen=overviewOpenPicker===kind;
 
     const card=document.createElement('div');
-    card.className='cod-slot-card clickable';
+    card.className='cod-slot-card clickable'+(isOpen?' wb-focused':'');
+    card.onmouseenter=()=>{
+      focusTable(
+        kind,
+        isLethal?'WORKBENCH · LETHAL ORDNANCE':'WORKBENCH · TACTICAL GEAR',
+        curSpec.name,
+        `${keyLabel} TO DEPLOY · 1 PER LIFE + SCAVENGE`
+      );
+    };
     card.onclick=()=>{
-      invCategory='gloves';
-      invFilterType='all';
-      openArmory(loadoutsReturnTarget,'inventory');
+      overviewOpenPicker=isOpen?null:kind;
+      renderLoadoutsOverview();
     };
 
     const top=document.createElement('div');
     top.className='cod-slot-top';
-    top.innerHTML=`<span class="cod-slot-label">GLOVES &amp; MOBILITY</span><span class="cod-slot-label" style="color:#ffb84d">${gt.shortName.toUpperCase()} · ${gsk.name.toUpperCase()}</span>`;
+    top.innerHTML=`<span class="cod-slot-label">${isLethal?'LETHAL':'TACTICAL'} [${keyLabel}]</span><span class="cod-gs-link">${isOpen?'CLOSE ▲':'SELECT ▾'}</span>`;
 
-    const mob=document.createElement('div');
-    mob.className='cod-mob-grid';
-    const surfPct=Math.round(primaryBuild.surfAirMult*100);
-    mob.innerHTML=`
-      <div class="cod-mob-cell"><div class="cod-mob-k">Surf Control</div><div class="cod-mob-v ${surfPct>=95?'good':''}">${surfPct}%</div></div>
-      <div class="cod-mob-cell"><div class="cod-mob-k">Primary Weight</div><div class="cod-mob-v">${primaryBuild.weightKg.toFixed(1)} kg</div></div>
-      <div class="cod-mob-cell"><div class="cod-mob-k">ADS Snap</div><div class="cod-mob-v">${Math.round(primaryBuild.adsTimeSec*1000)} ms</div></div>
-    `;
-    card.append(top,mob);
+    const mid=document.createElement('div');
+    mid.className='cod-slot-mid equip-mid';
+    const thumb=document.createElement('div');
+    thumb.className='cod-slot-thumb equip-thumb';
+    thumb.innerHTML=ES?(isLethal?ES.getLethalIconSvg(curId):ES.getTacticalIconSvg(curId)):'';
+
+    const info=document.createElement('div');
+    info.className='cod-slot-info';
+    const name=document.createElement('div');
+    name.className='cod-slot-name';
+    name.textContent=curSpec.name;
+    const desc=document.createElement('div');
+    desc.className='cod-slot-class';
+    desc.textContent=curSpec.desc||'';
+    info.append(name,desc);
+    mid.append(thumb,info);
+
+    card.append(top,mid);
+
+    if(isOpen&&ES){
+      const picker=document.createElement('div');
+      picker.className='cod-inline-picker';
+      for(const eid of allIds){
+        const eSpec=isLethal?ES.getLethalSpec(eid):ES.getTacticalSpec(eid);
+        const opt=document.createElement('button');
+        opt.type='button';
+        opt.className='cod-pick-opt'+(eid===curId?' active':'');
+        opt.style.setProperty('--pick-col',isLethal?'#ff865c':'#65e7ff');
+        opt.innerHTML=`
+          <span class="cod-pick-ico">${isLethal?ES.getLethalIconSvg(eid):ES.getTacticalIconSvg(eid)}</span>
+          <div class="cod-pick-copy">
+            <div class="cod-pick-name">${eSpec.name}</div>
+            <div class="cod-pick-desc">${eSpec.desc}</div>
+          </div>
+        `;
+        opt.onclick=(ev)=>{
+          ev.stopPropagation();
+          const updated=isLethal
+            ?LoadoutsSystem.setLoadoutLethal(window.activeLoadouts,selectedLoadoutIdx,eid)
+            :LoadoutsSystem.setLoadoutTactical(window.activeLoadouts,selectedLoadoutIdx,eid);
+          commitLoadoutsState(updated,{silentToast:true});
+          overviewOpenPicker=null;
+          if(typeof WeaponAudio!=='undefined'&&typeof WeaponAudio.playWorkbenchSnap==='function'){
+            WeaponAudio.playWorkbenchSnap(false);
+          }
+          showToast(`${isLethal?'LETHAL':'TACTICAL'} EQUIPPED: ${eSpec.name.toUpperCase()}`);
+          renderLoadoutsOverview();
+        };
+        picker.appendChild(opt);
+      }
+      card.appendChild(picker);
+    }
     return card;
   };
 
@@ -554,26 +749,57 @@ function renderLoadoutsOverview(){
     return card;
   };
 
+  const buildCompactCosmeticsStrip=()=>{
+    const knife=getMeleeKnifeForLoadout(ld);
+    const kt=KnivesSystem.KNIFE_TYPES[knife.knifeType]||KnivesSystem.KNIFE_TYPES.default;
+    const glove=KnivesSystem.getEquippedGlove(window.activeInventory);
+    const gt=KnivesSystem.GLOVE_TYPES[glove.gloveType]||KnivesSystem.GLOVE_TYPES.sport;
+
+    const strip=document.createElement('div');
+    strip.className='cod-cosmetic-strip';
+
+    const kBtn=document.createElement('button');
+    kBtn.type='button';
+    kBtn.className='cod-mini-slot';
+    kBtn.innerHTML=`<div><div class="cod-mini-k">MELEE [3]</div><div class="cod-mini-v">${kt.name.replace(' Knife','')}</div></div><span class="cod-gs-link">→</span>`;
+    kBtn.onclick=()=>{
+      invCategory='knives';
+      invFilterType='all';
+      openArmory(loadoutsReturnTarget,'inventory');
+    };
+
+    const gBtn=document.createElement('button');
+    gBtn.type='button';
+    gBtn.className='cod-mini-slot';
+    gBtn.innerHTML=`<div><div class="cod-mini-k">GLOVES</div><div class="cod-mini-v">${gt.shortName}</div></div><span class="cod-gs-link">→</span>`;
+    gBtn.onclick=()=>{
+      invCategory='gloves';
+      invFilterType='all';
+      openArmory(loadoutsReturnTarget,'inventory');
+    };
+
+    strip.append(kBtn,gBtn);
+    return strip;
+  };
+
+  // MW2019-style middle loadout stack: Primary, Secondary, 3 Perks, Scorestreak + compact Melee/Gloves
   loadoutsSlotsGridEl.appendChild(buildFirearmSlotCard('primary'));
   loadoutsSlotsGridEl.appendChild(buildFirearmSlotCard('secondary'));
+  loadoutsSlotsGridEl.appendChild(buildPerksCard());
   loadoutsSlotsGridEl.appendChild(buildScorestreakSlotCard());
-  loadoutsSlotsGridEl.appendChild(buildMeleeSlotCard());
-  loadoutsSlotsGridEl.appendChild(buildGlovesMobilityCard());
+  loadoutsSlotsGridEl.appendChild(buildCompactCosmeticsStrip());
 
-  // Update 3D Runner showcase on the right half holding the equipped Primary
-  const pEntry=ld.primary;
-  const pSpec=LoadoutsSystem.getWeaponSpec(pEntry.weaponId);
-  const pBuild=LoadoutsSystem.resolveWeaponBuild(pEntry.weaponId,pEntry.attachments);
-  const pSkin=getWeaponSkinForLoadoutEntry(pEntry.weaponId,pEntry.skinItemId);
-  const pSkinName=pSkin&&KnivesSystem.WEAPON_SKINS[pSkin.skinId]?KnivesSystem.WEAPON_SKINS[pSkin.skinId].name:'Factory Issue';
-  const activeGlove=KnivesSystem.getEquippedGlove(window.activeInventory);
-  if(ldRunnerWeaponTitleEl)ldRunnerWeaponTitleEl.textContent=pSpec.name;
-  if(ldRunnerMetaEl){
-    const apexTag=pBuild.hasChronoKit?' + APEX':'';
-    ldRunnerMetaEl.textContent=`${pBuild.attachmentCount}/5 ATTACHMENTS${apexTag} · ${pSkinName.toUpperCase()}`;
-  }
-  if(loadoutsRunnerCanvasEl){
-    ArmoryPreview.showRunnerShowcase(loadoutsRunnerCanvasEl,pSkin,pEntry.attachments,activeGlove);
+  updateWorkbenchBadge('SAFEHOUSE WORKBENCH · LIVE KIT',pSpec.name,defaultBadgeMeta);
+
+  if(loadoutsTableCanvasEl&&typeof WorkbenchPreview!=='undefined'){
+    WorkbenchPreview.showWorkbenchLoadout(loadoutsTableCanvasEl,buildWorkbenchPayload(ld),{
+      mode:'overview',
+      gunsmithTarget:'primary',
+      focusKey:'none',
+      resetOrbit:true,
+      instantCamera:workbenchNeedsSnap
+    });
+    workbenchNeedsSnap=false;
   }
 }
 
@@ -585,6 +811,7 @@ let gunsmithPinnedFinishKey='';
 function openGunsmith(slotCategory){
   gunsmithMode=true;
   gunsmithSlotCategory=slotCategory==='secondary'?'secondary':'primary';
+  overviewOpenPicker=null;
   const entry=getGunsmithEntry();
   const spec=LoadoutsSystem.getWeaponSpec(entry.weaponId);
   gunsmithTab=(spec&&Array.isArray(spec.allowedSlots)&&spec.allowedSlots.length===0)?'appearance':'gunsmith';
@@ -603,7 +830,8 @@ function getGunsmithEntry(){
 }
 
 function updateGunsmith3DPreview(previewAttachments,focusSlotOverride,opts){
-  if(!gunsmithCanvasEl||!gunsmithMode)return;
+  if(!loadoutsTableCanvasEl||!gunsmithMode||typeof WorkbenchPreview==='undefined')return;
+  const ld=window.activeLoadouts.loadouts[selectedLoadoutIdx]||window.activeLoadouts.loadouts[0];
   const entry=getGunsmithEntry();
   const options=opts||{};
   const skinItem=options.previewSkinItem||getWeaponSkinForLoadoutEntry(entry.weaponId,entry.skinItemId);
@@ -611,10 +839,18 @@ function updateGunsmith3DPreview(previewAttachments,focusSlotOverride,opts){
   const focus=focusSlotOverride!==undefined
     ?focusSlotOverride
     :(gunsmithTab==='appearance'?'appearance':(gunsmithTab==='gunsmith'?(gunsmithDrawerSlot||'none'):'none'));
-  ArmoryPreview.showGunsmithWeapon(gunsmithCanvasEl,skinItem,atts,{
-    focusSlot:focus,
-    resetCamera:options.resetCamera===false?false:true
+  const overrides=gunsmithSlotCategory==='secondary'
+    ?{secondarySkin:skinItem,secondaryAttachments:atts}
+    :{primarySkin:skinItem,primaryAttachments:atts};
+  const previewMode=(gunsmithTab==='appearance'||focus==='appearance')?'appearance':'gunsmith';
+  WorkbenchPreview.showWorkbenchLoadout(loadoutsTableCanvasEl,buildWorkbenchPayload(ld,overrides),{
+    mode:previewMode,
+    gunsmithTarget:gunsmithSlotCategory,
+    focusKey:focus,
+    resetOrbit:options.resetCamera===false?false:true,
+    instantCamera:workbenchNeedsSnap
   });
+  workbenchNeedsSnap=false;
 }
 
 function renderGunsmithStats(currentBuild,previewBuild){
@@ -768,6 +1004,7 @@ function renderGunsmithDrawer(entry,spec,xp,currentBuild){
     rmBtn.onclick=()=>{
       const res=LoadoutsSystem.equipAttachment(window.activeLoadouts,selectedLoadoutIdx,gunsmithSlotCategory,gunsmithDrawerSlot,null);
       commitLoadoutsState(res.state,{silentToast:true});
+      if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.triggerSnapFeedback(gunsmithSlotCategory,true);
       renderGunsmith();
     };
     gsAttachmentListEl.appendChild(rmBtn);
@@ -834,6 +1071,7 @@ function renderGunsmithDrawer(entry,spec,xp,currentBuild){
         return;
       }
       commitLoadoutsState(res.state,{silentToast:true});
+      if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.triggerSnapFeedback(gunsmithSlotCategory,false);
       renderGunsmith();
     };
     gsAttachmentListEl.appendChild(card);
@@ -894,6 +1132,7 @@ function renderGunsmith(){
   if(!loadoutsOverviewViewEl||!gunsmithViewEl)return;
   loadoutsOverviewViewEl.style.display='none';
   gunsmithViewEl.style.display='';
+  if(loadoutsTableVignetteEl)loadoutsTableVignetteEl.classList.add('gunsmith-vig');
 
   const st=window.activeLoadouts;
   const ld=st.loadouts[selectedLoadoutIdx]||st.loadouts[0];
@@ -904,7 +1143,7 @@ function renderGunsmith(){
   const unlocks=countWeaponUnlocks(entry.weaponId,xp);
   const currentBuild=LoadoutsSystem.resolveWeaponBuild(entry.weaponId,entry.attachments);
 
-  if(gsCrumbEl)gsCrumbEl.textContent=`CREATE A CLASS / ${ld.name.toUpperCase()} / ${gunsmithSlotCategory.toUpperCase()}`;
+  if(gsCrumbEl)gsCrumbEl.textContent=`WORKBENCH GUNSMITH / ${ld.name.toUpperCase()} / ${gunsmithSlotCategory.toUpperCase()}`;
   if(gsWeaponTitleEl)gsWeaponTitleEl.textContent=spec.name;
   if(gsWeaponLevelLabelEl)gsWeaponLevelLabelEl.textContent=lvlInfo.isMax?`LV. ${lvlInfo.level} MAX`:`LV. ${lvlInfo.level}`;
   if(gsWeaponXpFillEl)gsWeaponXpFillEl.style.width=`${Math.round(lvlInfo.progress*100)}%`;
@@ -913,7 +1152,7 @@ function renderGunsmith(){
     gsWeaponXpTextEl.textContent=lvlInfo.isMax?`${lvlInfo.xp} XP · MAXED`:`${lvlInfo.xpIntoLevel} / ${xpNeeded} XP`;
   }
   if(gsWeaponSubEl)gsWeaponSubEl.textContent=`${spec.classLabel} · ${unlocks.unlocked} / ${unlocks.total} UNLOCKS`;
-  if(gsStageLabelEl)gsStageLabelEl.textContent=`DRAG TO ROTATE · ${spec.shortName.toUpperCase()}`;
+  if(gsStageLabelEl)gsStageLabelEl.textContent=`DRAG TO ORBIT · SCROLL TO ZOOM · ${spec.shortName.toUpperCase()}`;
 
   // Sync top 3 tabs (GUNSMITH | APPEARANCE | PROGRESSION)
   document.querySelectorAll('[data-gs-tab]').forEach(btn=>{
@@ -938,6 +1177,7 @@ function renderGunsmith(){
   if(isAppTab){
     if(gsAttDrawerEl)gsAttDrawerEl.style.display='none';
     if(gsAppearanceHeadingEl)gsAppearanceHeadingEl.textContent=`${spec.shortName.toUpperCase()} FINISHES`;
+    if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.setPinProjectionCallback(null);
     renderGunsmithSkins(entry);
     updateGunsmith3DPreview(entry.attachments,'appearance',{resetCamera:tabChanged});
     return;
@@ -945,12 +1185,13 @@ function renderGunsmith(){
 
   if(isProgTab){
     if(gsAttDrawerEl)gsAttDrawerEl.style.display='none';
+    if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.setPinProjectionCallback(null);
     renderGunsmithProgression(entry,spec,lvlInfo);
     updateGunsmith3DPreview(entry.attachments,'none',{resetCamera:tabChanged});
     return;
   }
 
-  // Render floating 8 perimeter nodes + centered bottom APEX diamond node
+  // Render live 3D-projected CoD callout pins anchored to actual parts on the table cradle
   if(gsSpatialNodesEl){
     gsSpatialNodesEl.textContent='';
     const allowed=new Set(spec.allowedSlots||[]);
@@ -963,16 +1204,13 @@ function renderGunsmith(){
       if(slotMeta.isApex){
         const btn=document.createElement('button');
         btn.type='button';
-        btn.className='gs-node-apex'+(equippedDef?' equipped':'')+(isSelected?' active':'');
+        btn.className='gs-node-apex projected'+(equippedDef?' equipped':'')+(isSelected?' active':'');
         btn.dataset.slot=slotMeta.id;
         btn.innerHTML=`
           <div class="gs-apex-diamond"><span>${equippedDef?'◆':'◇'}</span></div>
           <span class="gs-apex-label">APEX</span>
           <span class="gs-apex-sub">${equippedDef?equippedDef.name:'CHRONO MODULE'}</span>
         `;
-        btn.onmouseenter=()=>{
-          if(!gunsmithDrawerSlot)updateGunsmith3DPreview(entry.attachments,'apex');
-        };
         btn.onclick=()=>{
           gunsmithDrawerSlot=isSelected?null:slotMeta.id;
           gunsmithAttCategory=slotMeta.id;
@@ -984,7 +1222,7 @@ function renderGunsmith(){
 
       const btn=document.createElement('button');
       btn.type='button';
-      btn.className='gs-node'+(equippedDef?' equipped':'')+(isSelected?' active':'');
+      btn.className='gs-node projected'+(equippedDef?' equipped':'')+(isSelected?' active':'');
       btn.dataset.slot=slotMeta.id;
 
       if(equippedDef){
@@ -1012,9 +1250,6 @@ function renderGunsmith(){
       copy.append(title,sub);
 
       btn.append(plus,copy);
-      btn.onmouseenter=()=>{
-        if(!gunsmithDrawerSlot)updateGunsmith3DPreview(entry.attachments,slotMeta.id);
-      };
       btn.onclick=()=>{
         gunsmithDrawerSlot=isSelected?null:slotMeta.id;
         gunsmithAttCategory=slotMeta.id;
@@ -1027,6 +1262,10 @@ function renderGunsmith(){
   renderGunsmithDrawer(entry,spec,xp,currentBuild);
   renderGunsmithStats(currentBuild,currentBuild);
   updateGunsmith3DPreview(entry.attachments,gunsmithDrawerSlot||'none');
+  if(typeof WorkbenchPreview!=='undefined'){
+    WorkbenchPreview.setPinProjectionCallback(syncGunsmithProjectedPins);
+    syncGunsmithProjectedPins();
+  }
 }
 
 function formatCamoProgressNum(val){
@@ -1139,6 +1378,7 @@ function renderGunsmithSkins(entry){
     }
     gunsmithPinnedFinishKey='';
     commitLoadoutsState(res.state,{silentToast:true});
+    if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.triggerSnapFeedback(gunsmithSlotCategory,!nextCamo);
     showToast(nextCamo?`EQUIPPED ${camoName.toUpperCase()} CAMO`:'CAMO REMOVED · USING ARMORY FINISH');
     renderGunsmith();
   };
@@ -1156,6 +1396,7 @@ function renderGunsmithSkins(entry){
     ViewmodelSystem.equipWeaponSkin(item);
     gunsmithPinnedFinishKey='';
     commitLoadoutsState(next,{silentToast:true});
+    if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.triggerSnapFeedback(gunsmithSlotCategory,false);
     showToast(`EQUIPPED ${KnivesSystem.formatWeaponFullName(item).toUpperCase()}`);
     renderGunsmith();
   };

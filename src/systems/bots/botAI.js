@@ -809,6 +809,17 @@
       activeWeaponSlot: 'primary',
       visual: o.visual || null,
       hp: Number.isFinite(o.hp) ? o.hp : 100,
+      armor: Number.isFinite(o.armor) ? o.armor : 100,
+      maxArmor: 100,
+      sparePlates: 2,
+      platingTimer: 0,
+      blindTimer: 0,
+      stunTimer: 0,
+      grenadeCd: 4.5 + (o.index || 0) * 1.4,
+      tacticalCd: 6.5 + (o.index || 0) * 1.6,
+      evadeCalloutCd: 0,
+      evadeHazardPos: null,
+      evadeTimer: 0,
       alive: o.alive !== false,
       respawnTimer: 0,
 
@@ -992,6 +1003,14 @@
     bot.strafeLean = 0;
     bot.wasSeeingTarget = false;
     bot.flickOvershootTimer = 0;
+    bot.blindTimer = 0;
+    bot.stunTimer = 0;
+    bot.platingTimer = 0;
+    bot.sparePlates = 2;
+    bot.grenadeCd = 4.0 + Math.random() * 3.0;
+    bot.tacticalCd = 6.0 + Math.random() * 3.5;
+    bot.evadeTimer = 0;
+    bot.evadeHazardPos = null;
     if (bot.visual && bot.visual.group) {
       bot.visual.group.position.set(bot.pos.x, bot.pos.y, bot.pos.z);
       bot.visual.group.rotation.y = bot.yaw;
@@ -1043,6 +1062,44 @@
     return null;
   }
 
+  const _vBoxHit = hasTHREE ? new root.THREE.Vector3() : null;
+  const _hitScratch = [];
+
+  // Fast AABB-filtered solid raycast: skips >95% of non-intersecting boxes before triangle tests
+  // and supports instant early-out for line-of-sight checks.
+  function raycastSolids(raycaster, solidMeshes, anyHit) {
+    if (!raycaster || !solidMeshes || solidMeshes.length === 0) return null;
+    const ray = raycaster.ray;
+    const near = raycaster.near || 0;
+    const far = raycaster.far || Infinity;
+    const orig = ray.origin;
+    let bestHit = null;
+    let bestDist = far;
+
+    for (let i = 0; i < solidMeshes.length; i++) {
+      const m = solidMeshes[i];
+      if (!m || m.visible === false || (m.userData && m.userData.disabled)) continue;
+      const wb = m.userData && m.userData.worldBox;
+      if (wb && _vBoxHit) {
+        const pt = ray.intersectBox(wb, _vBoxHit);
+        if (!pt) continue;
+        const dSq = orig.distanceToSquared(pt);
+        if (dSq > bestDist * bestDist) continue;
+      }
+      _hitScratch.length = 0;
+      raycaster.intersectObject(m, false, _hitScratch);
+      if (_hitScratch.length > 0) {
+        const h = _hitScratch[0];
+        if (h.distance >= near && h.distance <= bestDist) {
+          if (anyHit) return h;
+          bestDist = h.distance;
+          bestHit = h;
+        }
+      }
+    }
+    return bestHit;
+  }
+
   // ---------- Vision, Navigation & Grapple Ray Helpers ----------
   function hasLineOfSight(origin, targetPt, solidMeshes) {
     if (!_raySight || !solidMeshes || solidMeshes.length === 0) return true;
@@ -1053,7 +1110,7 @@
     _raySight.set(origin, _vDir);
     _raySight.near = 0.08;
     _raySight.far = Math.max(0.08, d - 0.35);
-    return !firstActiveHit(_raySight.intersectObjects(solidMeshes, false));
+    return !raycastSolids(_raySight, solidMeshes, true);
   }
 
   function probeClearance(origin, dir, maxDist, solidMeshes) {
@@ -1061,7 +1118,7 @@
     _rayNav.set(origin, dir);
     _rayNav.near = 0.08;
     _rayNav.far = maxDist;
-    const hit = firstActiveHit(_rayNav.intersectObjects(solidMeshes, false));
+    const hit = raycastSolids(_rayNav, solidMeshes, false);
     return hit ? hit.distance : maxDist;
   }
 
@@ -1071,11 +1128,9 @@
     _rayNav.set(_vOrigin, _vDown);
     _rayNav.near = 0.05;
     _rayNav.far = 22.0;
-    const hits = _rayNav.intersectObjects(solidMeshes, false);
-    for (let i = 0; i < hits.length; i++) {
-      const o = hits[i] && hits[i].object;
-      if (!o || o.visible === false || (o.userData && o.userData.disabled)) continue;
-      const fy = hits[i].point.y;
+    const hit = raycastSolids(_rayNav, solidMeshes, false);
+    if (hit) {
+      const fy = hit.point.y;
       if (fy <= y + 1.2 && fy >= y - 18.0) return fy;
     }
     return null;
@@ -1110,10 +1165,9 @@
         _rayGrapple.set(_vOrigin, _vDir);
         _rayGrapple.near = 6.5;
         _rayGrapple.far = 42.0;
-        const hits = _rayGrapple.intersectObjects(solidMeshes, false);
-        if (!hits.length) continue;
+        const hit = raycastSolids(_rayGrapple, solidMeshes, false);
+        if (!hit) continue;
 
-        const hit = hits[0];
         const pt = hit.point;
         const gainY = pt.y - bot.pos.y;
         if (gainY < 1.8 || gainY > 22) continue;
@@ -1544,7 +1598,7 @@
         _rayShot.set(_vOrigin, _vShotDir);
         _rayShot.near = 0.08;
         _rayShot.far = maxRange;
-        const wh = firstActiveHit(_rayShot.intersectObjects(solidMeshes, false));
+        const wh = raycastSolids(_rayShot, solidMeshes, false);
         if (wh) {
           worldDist = wh.distance;
           worldHitObj = wh.object;
@@ -1671,7 +1725,8 @@
     const targetPos = target && target.position;
     const targetAlive = Boolean(target && target.alive && targetPos);
     const abilitiesAllowed = !ctx || ctx.abilitiesAllowed !== false;
-    const isBlinded = false;
+    const isBlinded = (bot.blindTimer || 0) > 0;
+    const isStunned = (bot.stunTimer || 0) > 0;
     const holdMovement = Boolean(ctx && ctx.holdMovement);
     const tacticalGoalPos = (ctx && ctx.tacticalGoalPos) || null;
     const callbacks = (ctx && ctx.callbacks) || {};
@@ -1686,6 +1741,19 @@
     if (bot.grappleCd > 0) bot.grappleCd = Math.max(0, bot.grappleCd - clampedDt);
     if (bot.chronoCooldown > 0) bot.chronoCooldown = Math.max(0, bot.chronoCooldown - clampedDt);
     if (bot.coverTimer > 0) bot.coverTimer = Math.max(0, bot.coverTimer - clampedDt);
+    if (bot.blindTimer > 0) bot.blindTimer = Math.max(0, bot.blindTimer - clampedDt);
+    if (bot.stunTimer > 0) bot.stunTimer = Math.max(0, bot.stunTimer - clampedDt);
+    if (bot.grenadeCd > 0) bot.grenadeCd = Math.max(0, bot.grenadeCd - clampedDt);
+    if (bot.tacticalCd > 0) bot.tacticalCd = Math.max(0, bot.tacticalCd - clampedDt);
+    if (bot.evadeCalloutCd > 0) bot.evadeCalloutCd = Math.max(0, bot.evadeCalloutCd - clampedDt);
+    if (bot.evadeTimer > 0) bot.evadeTimer = Math.max(0, bot.evadeTimer - clampedDt);
+    if (bot.platingTimer > 0) {
+      bot.platingTimer = Math.max(0, bot.platingTimer - clampedDt);
+      if (bot.platingTimer === 0 && (bot.sparePlates || 0) > 0 && (bot.armor || 0) < (bot.maxArmor || 100)) {
+        bot.sparePlates -= 1;
+        bot.armor = Math.min(bot.maxArmor || 100, (bot.armor || 0) + 50);
+      }
+    }
     if (bot.peekTimer > 0) {
       bot.peekTimer = Math.max(0, bot.peekTimer - clampedDt);
       if (bot.peekTimer === 0) bot.peekMode = 'none';
@@ -1744,16 +1812,27 @@
       bot.lastTargetPos.y = targetPos.y;
       bot.lastTargetPos.z = targetPos.z;
 
-      // Vision cone + raycast LOS (blocked by flashbang blind or volumetric smoke)
+      // Vision cone + staggered raycast LOS (~13Hz per bot, instant refresh at close range or target switch)
       if (!isBlinded && dist <= bot.profile.sightRange) {
         const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
         const dot = horizDist > 0.001 ? (dx * fx + dz * fz) / horizDist : 1;
         const inFov = dot >= -0.25 || bot.alertTimer > 0 || dist < 13.5 || Boolean(target.chronoTier > 0);
         if (inFov) {
-          _vOrigin.set(bot.pos.x, bot.pos.y + (bot.low ? 1.05 : 1.52), bot.pos.z);
-          _vTmpB.set(targetPos.x, targetPos.y + Math.min(1.42, (target.eye || 1.6) * 0.82), targetPos.z);
-          canSee = hasLineOfSight(_vOrigin, _vTmpB, solidMeshes);
+          bot._losTimer = (bot._losTimer != null ? bot._losTimer : ((bot.index || 0) * 0.011)) - clampedDt;
+          const targetChanged = bot._losTargetUid !== bot.trackedTargetUid;
+          if (bot._losTimer <= 0 || targetChanged || dist < 9.0) {
+            bot._losTimer = dist < 16 ? 0.055 : 0.085;
+            bot._losTargetUid = bot.trackedTargetUid;
+            _vOrigin.set(bot.pos.x, bot.pos.y + (bot.low ? 1.05 : 1.52), bot.pos.z);
+            _vTmpB.set(targetPos.x, targetPos.y + Math.min(1.42, (target.eye || 1.6) * 0.82), targetPos.z);
+            bot._losCached = hasLineOfSight(_vOrigin, _vTmpB, solidMeshes);
+          }
+          canSee = Boolean(bot._losCached);
+        } else {
+          bot._losCached = false;
         }
+      } else {
+        bot._losCached = false;
       }
 
       if (canSee) {
@@ -1852,8 +1931,14 @@
     bot.chronoActive = bot.chronoWeight > 0.08;
     bot.chronoTier = bot.chronoActive ? (activeBuild.chronoTier || 1) : 0;
 
-    // Personal slow-mo moveDt preserves 100% velocity vector on release!
-    const moveDt = clampedDt * bot.chronoTimeScale;
+    // Personal slow-mo moveDt preserves 100% velocity vector on release! (Stun slows bot movement!)
+    const stunSlowMul = isStunned ? 0.42 : 1.0;
+    const moveDt = clampedDt * bot.chronoTimeScale * stunSlowMul;
+
+    // Bots behind cover with cracked armor plate up!
+    if (!canSee && (bot.armor || 0) < 40 && (bot.sparePlates || 0) > 0 && (bot.platingTimer || 0) <= 0 && bot.reloadTimer <= 0) {
+      bot.platingTimer = 1.65;
+    }
 
     // 4. Tactical Movement Brain: Rank-Scaled Humanlike Peeking, Slide-Cancel, Counter-Strafe, Cover Retreat, Jumpshot & Dropshot
     _vMove.set(0, 0, 0);
@@ -2110,9 +2195,18 @@
       wantsSlide = false;
     }
 
-    // Obstacle avoidance steering + stuck escape
+    // Obstacle avoidance steering (throttled per bot to avoid 60Hz multi-ray frame spikes) + stuck escape
     if (!bot.grapplePoint && _vMove.lengthSq() > 0.01) {
-      steerAroundObstacles(bot, _vMove, solidMeshes);
+      bot._steerTimer = (bot._steerTimer || 0) - clampedDt;
+      if (bot._steerTimer <= 0) {
+        bot._steerTimer = 0.095;
+        steerAroundObstacles(bot, _vMove, solidMeshes);
+        bot._steerCachedX = _vMove.x;
+        bot._steerCachedZ = _vMove.z;
+      } else if (Number.isFinite(bot._steerCachedX) && Number.isFinite(bot._steerCachedZ)) {
+        _vMove.x = bot._steerCachedX;
+        _vMove.z = bot._steerCachedZ;
+      }
     }
 
     bot.stuckTimer += clampedDt;
@@ -2207,7 +2301,7 @@
       });
 
       const currentErr = Math.acos(clamp(bot.aimDir.dot(_vAimDesired), -1, 1));
-      if (bot.reactionTimer <= 0 && bot.reloadTimer <= 0 && bot.fireCooldown <= 0 &&
+      if (!isBlinded && (bot.platingTimer || 0) <= 0 && bot.reactionTimer <= 0 && bot.reloadTimer <= 0 && bot.fireCooldown <= 0 &&
           bot.burstPause <= 0 && currentErr <= shotParams.maxFireAngle) {
         if (bot.burstRemaining <= 0) {
           const span = Math.max(1, bot.profile.burstMax - bot.profile.burstMin + 1);

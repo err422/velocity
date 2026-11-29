@@ -3213,9 +3213,66 @@
     }
   }
 
+  function isDevSandboxItemId(id) {
+    return typeof id === 'string' && /^dev_[kgw]_/.test(id);
+  }
+
+  function stripDevSandboxItems(inventory) {
+    const clean = sanitizeInventory(inventory);
+    const removedKnives = [];
+    const removedGloves = [];
+    const removedWeapons = [];
+
+    const knives = clean.knives.filter((k) => {
+      if (isDevSandboxItemId(k.id)) {
+        removedKnives.push(k.id);
+        return false;
+      }
+      return true;
+    });
+    const gloves = clean.gloves.filter((g) => {
+      if (isDevSandboxItemId(g.id)) {
+        removedGloves.push(g.id);
+        return false;
+      }
+      return true;
+    });
+    const weapons = clean.weapons.filter((w) => {
+      if (isDevSandboxItemId(w.id)) {
+        removedWeapons.push(w.id);
+        return false;
+      }
+      return true;
+    });
+
+    const removedCount = removedKnives.length + removedGloves.length + removedWeapons.length;
+    if (removedCount === 0) {
+      return {
+        inventory: clean,
+        removed: { knives: removedKnives, gloves: removedGloves, weapons: removedWeapons },
+        removedCount: 0
+      };
+    }
+
+    const sanitized = sanitizeInventory({
+      ...clean,
+      knives,
+      gloves,
+      weapons
+    });
+    return {
+      inventory: sanitized,
+      removed: { knives: removedKnives, gloves: removedGloves, weapons: removedWeapons },
+      removedCount
+    };
+  }
+
   function mergeInventories(localInv, cloudInv, options) {
     const opts = options && typeof options === 'object' ? options : {};
-    const local = sanitizeInventory(localInv);
+    const allowDevItems = Boolean(opts.allowDevItems);
+    const rawLocal = sanitizeInventory(localInv);
+    const localStrip = allowDevItems ? { inventory: rawLocal, removedCount: 0 } : stripDevSandboxItems(rawLocal);
+    const local = localStrip.inventory;
     const knivesLoaded = opts.knivesLoaded !== false;
     const glovesLoaded = opts.glovesLoaded !== false;
     const weaponsLoaded = opts.weaponsLoaded !== false;
@@ -3232,9 +3289,9 @@
     }
 
     if (!cloudInv || typeof cloudInv !== 'object') {
-      const missingKnives = local.knives.filter((k) => !k.id.startsWith('starter_') && !soldIdSet.has(k.id));
-      const missingGloves = local.gloves.filter((g) => !g.id.startsWith('starter_') && !soldIdSet.has(g.id));
-      const missingWeapons = local.weapons.filter((w) => !w.id.startsWith('starter_') && !soldIdSet.has(w.id));
+      const missingKnives = local.knives.filter((k) => !k.id.startsWith('starter_') && !isDevSandboxItemId(k.id) && !soldIdSet.has(k.id));
+      const missingGloves = local.gloves.filter((g) => !g.id.startsWith('starter_') && !isDevSandboxItemId(g.id) && !soldIdSet.has(g.id));
+      const missingWeapons = local.weapons.filter((w) => !w.id.startsWith('starter_') && !isDevSandboxItemId(w.id) && !soldIdSet.has(w.id));
       return {
         inventory: local,
         missingInCloud: {
@@ -3243,6 +3300,7 @@
           weapons: missingWeapons
         },
         staleInCloud: { knives: [], gloves: [], weapons: [] },
+        removedDevCount: localStrip.removedCount,
         needsSummarySync: true,
         partialCloudLoad: false
       };
@@ -3255,8 +3313,10 @@
       const seen = new Set();
       const missingInCloud = [];
       const staleInCloud = [];
+      let cloudDevRemoved = 0;
 
       for (const item of localList) {
+        if (!allowDevItems && isDevSandboxItemId(item.id)) continue;
         if (!item.id.startsWith('starter_') && soldIdSet.has(item.id)) continue;
         if (!seen.has(item.id)) {
           seen.add(item.id);
@@ -3268,6 +3328,11 @@
         const cloudIds = new Set();
         for (const item of cloudList) {
           cloudIds.add(item.id);
+          if (!allowDevItems && isDevSandboxItemId(item.id)) {
+            staleInCloud.push(item.id);
+            cloudDevRemoved += 1;
+            continue;
+          }
           if (!item.id.startsWith('starter_') && soldIdSet.has(item.id)) {
             staleInCloud.push(item.id);
             continue;
@@ -3278,18 +3343,23 @@
           }
         }
         for (const item of merged) {
-          if (!item.id.startsWith('starter_') && !cloudIds.has(item.id)) {
+          if (!item.id.startsWith('starter_') && !isDevSandboxItemId(item.id) && !cloudIds.has(item.id)) {
             missingInCloud.push(item);
           }
         }
       }
 
-      return { merged, missingInCloud, staleInCloud };
+      return { merged, missingInCloud, staleInCloud, cloudDevRemoved };
     };
 
     const kMerge = mergeCategory(local.knives, cloud.knives, knivesLoaded);
     const gMerge = mergeCategory(local.gloves, cloud.gloves, glovesLoaded);
     const wMerge = mergeCategory(local.weapons, cloud.weapons, weaponsLoaded);
+    const removedDevCount =
+      localStrip.removedCount +
+      kMerge.cloudDevRemoved +
+      gMerge.cloudDevRemoved +
+      wMerge.cloudDevRemoved;
 
     const hasMissingInCloud =
       kMerge.missingInCloud.length > 0 ||
@@ -3382,7 +3452,8 @@
         gloves: gMerge.staleInCloud,
         weapons: wMerge.staleInCloud
       },
-      needsSummarySync: summaryDiffersFromCloud || hasMissingInCloud || localDirty,
+      removedDevCount,
+      needsSummarySync: summaryDiffersFromCloud || hasMissingInCloud || localDirty || removedDevCount > 0,
       partialCloudLoad
     };
   }
@@ -3541,6 +3612,8 @@
     loadPendingSoldItems,
     recordPendingSoldItems,
     clearPendingSoldItem,
+    isDevSandboxItemId,
+    stripDevSandboxItems,
     mergeInventories,
     loadLocal,
     saveLocal

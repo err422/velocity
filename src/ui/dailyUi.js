@@ -79,7 +79,12 @@ async function hydrateCloudInventoryForUser(user){
       }
     );
 
-    window.activeInventory=KnivesSystem.saveLocal(merged.inventory);
+    const purgedDevCount=Number(merged.removedDevCount)||0;
+    window.activeInventory=KnivesSystem.saveLocal(
+      merged.inventory,
+      undefined,
+      purgedDevCount>0?{allowBackupReset:true}:undefined
+    );
     ViewmodelSystem.equipGlove(KnivesSystem.getEquippedGlove(window.activeInventory));
     ViewmodelSystem.equipKnife(KnivesSystem.getEquippedKnife(window.activeInventory),false);
     syncEquippedWeaponsToViewmodel();
@@ -128,7 +133,7 @@ async function hydrateCloudInventoryForUser(user){
       }
     }
 
-    // Reconcile any locally-sold items whose cloud delete was interrupted by a reload
+    // Reconcile any locally-sold items or leaked dev_* sandbox items in fast concurrent batches
     const deleteTasks=[];
     const queuedDeleteIds=new Set();
     for(const entry of pendingSold){
@@ -145,22 +150,30 @@ async function hydrateCloudInventoryForUser(user){
       if(!queuedDeleteIds.has(id)){queuedDeleteIds.add(id);deleteTasks.push({id,kind:'weapon'});}
     }
 
-    for(const task of deleteTasks){
-      try{
-        const delRes=task.kind==='weapon'
-          ?await window.DailyBackend.deleteCloudWeapon(task.id)
-          :task.kind==='glove'
-            ?await window.DailyBackend.deleteCloudGlove(task.id)
-            :await window.DailyBackend.deleteCloudKnife(task.id);
-        if(delRes&&delRes.deleted){
-          KnivesSystem.clearPendingSoldItem(task.id);
-        }else{
+    const DELETE_BATCH_SIZE=20;
+    for(let i=0;i<deleteTasks.length;i+=DELETE_BATCH_SIZE){
+      const batch=deleteTasks.slice(i,i+DELETE_BATCH_SIZE);
+      await Promise.all(batch.map(async(task)=>{
+        try{
+          const delRes=task.kind==='weapon'
+            ?await window.DailyBackend.deleteCloudWeapon(task.id)
+            :task.kind==='glove'
+              ?await window.DailyBackend.deleteCloudGlove(task.id)
+              :await window.DailyBackend.deleteCloudKnife(task.id);
+          if(delRes&&delRes.deleted){
+            KnivesSystem.clearPendingSoldItem(task.id);
+          }else{
+            allCloudOpsOk=false;
+          }
+        }catch(err){
           allCloudOpsOk=false;
+          console.warn('Cloud stale item cleanup failed:',task.id,err);
         }
-      }catch(err){
-        allCloudOpsOk=false;
-        console.warn('Cloud stale sold-item cleanup failed:',task.id,err);
-      }
+      }));
+    }
+
+    if(purgedDevCount>0&&typeof showToast==='function'){
+      showToast(`CLEANED ${purgedDevCount} LEAKED DEV SKINS FROM ACCOUNT`);
     }
 
     if(allCloudOpsOk&&KnivesSystem.loadPendingSoldItems().length===0){
@@ -182,28 +195,67 @@ function updateLoadoutsSyncLabel(override){
   loadoutsSyncNoteEl.textContent=(st.user&&st.user.uid)?(st.user.isAnonymous?'PRIVATE GUEST · SYNCED':'CLOUD SYNCED'):'LOCAL ONLY';
 }
 
-function scheduleCloudLoadoutsSave(){
+function performCloudLoadoutsSave(){
+  if(window.VELOCITY_TEST_MODE){
+    updateLoadoutsSyncLabel('DEV SANDBOX · LOCAL ONLY');
+    return Promise.resolve(false);
+  }
+  const st=window.DailyBackend?window.DailyBackend.getState():{user:null};
+  if(!st.user||!st.user.uid||!window.DailyBackend||!window.DailyBackend.saveUserLoadouts){
+    updateLoadoutsSyncLabel('LOCAL ONLY');
+    return Promise.resolve(false);
+  }
+  updateLoadoutsSyncLabel('SAVING...');
+  return window.DailyBackend.saveUserLoadouts(window.activeLoadouts).then((saved)=>{
+    if(saved){
+      if(typeof LoadoutsSystem.setLocalDirty==='function')LoadoutsSystem.setLocalDirty(false);
+      updateLoadoutsSyncLabel(st.user.isAnonymous?'PRIVATE GUEST · SYNCED':'CLOUD SYNCED');
+    }else{
+      updateLoadoutsSyncLabel('LOCAL FALLBACK');
+    }
+    return saved;
+  }).catch((err)=>{
+    console.warn('Cloud loadouts save failed:',err);
+    updateLoadoutsSyncLabel('LOCAL FALLBACK');
+    return false;
+  });
+}
+
+function scheduleCloudLoadoutsSave(immediate){
   if(window.VELOCITY_TEST_MODE){
     updateLoadoutsSyncLabel('DEV SANDBOX · LOCAL ONLY');
     return;
   }
+  if(typeof LoadoutsSystem.setLocalDirty==='function')LoadoutsSystem.setLocalDirty(true);
   const st=window.DailyBackend?window.DailyBackend.getState():{user:null};
   if(!st.user||!st.user.uid||!window.DailyBackend||!window.DailyBackend.saveUserLoadouts){
     updateLoadoutsSyncLabel('LOCAL ONLY');
     return;
   }
+  if(immediate){
+    if(cloudLoadoutsSaveTimer){clearTimeout(cloudLoadoutsSaveTimer);cloudLoadoutsSaveTimer=null;}
+    performCloudLoadoutsSave();
+    return;
+  }
   updateLoadoutsSyncLabel('SAVING...');
   if(cloudLoadoutsSaveTimer)clearTimeout(cloudLoadoutsSaveTimer);
-  cloudLoadoutsSaveTimer=setTimeout(async()=>{
+  cloudLoadoutsSaveTimer=setTimeout(()=>{
     cloudLoadoutsSaveTimer=null;
-    try{
-      const saved=await window.DailyBackend.saveUserLoadouts(window.activeLoadouts);
-      updateLoadoutsSyncLabel(saved?'CLOUD SYNCED':'LOCAL FALLBACK');
-    }catch(_){
-      updateLoadoutsSyncLabel('LOCAL FALLBACK');
-    }
-  },420);
+    performCloudLoadoutsSave();
+  },260);
 }
+
+function flushCloudLoadoutsSave(){
+  if(window.VELOCITY_TEST_MODE)return Promise.resolve(false);
+  const hadTimer=Boolean(cloudLoadoutsSaveTimer);
+  if(cloudLoadoutsSaveTimer){clearTimeout(cloudLoadoutsSaveTimer);cloudLoadoutsSaveTimer=null;}
+  const dirty=typeof LoadoutsSystem.isLocalDirty==='function'&&LoadoutsSystem.isLocalDirty();
+  if(!hadTimer&&!dirty)return Promise.resolve(true);
+  return performCloudLoadoutsSave();
+}
+
+window.scheduleCloudLoadoutsSave=scheduleCloudLoadoutsSave;
+window.flushCloudLoadoutsSave=flushCloudLoadoutsSave;
 
 async function hydrateCloudLoadoutsForUser(user){
   if(window.VELOCITY_TEST_MODE){
@@ -215,12 +267,6 @@ async function hydrateCloudLoadoutsForUser(user){
   lastLoadoutsSyncedUid=user.uid;
   try{
     if(window.DailyBackend.ready)await window.DailyBackend.ready;
-    const preState=window.DailyBackend.getState?window.DailyBackend.getState():null;
-    if(preState&&!preState.online){
-      lastLoadoutsSyncedUid=null;
-      updateLoadoutsSyncLabel('LOCAL FALLBACK');
-      return;
-    }
     const cloudDoc=await window.DailyBackend.loadUserLoadouts();
     const postState=window.DailyBackend.getState?window.DailyBackend.getState():null;
     if(!cloudDoc&&postState&&!postState.online){
@@ -228,8 +274,9 @@ async function hydrateCloudLoadoutsForUser(user){
       updateLoadoutsSyncLabel('LOCAL FALLBACK');
       return;
     }
-    const mergedState=LoadoutsSystem.mergeLoadoutStates(window.activeLoadouts,cloudDoc);
-    window.activeLoadouts=LoadoutsSystem.saveLocal(mergedState);
+    const localDirty=typeof LoadoutsSystem.isLocalDirty==='function'&&LoadoutsSystem.isLocalDirty();
+    const mergedState=LoadoutsSystem.mergeLoadoutStates(window.activeLoadouts,cloudDoc,{localDirty});
+    window.activeLoadouts=LoadoutsSystem.saveLocal(mergedState,undefined,{markDirty:localDirty});
     selectedLoadoutIdx=window.activeLoadouts.activeIndex;
     applyActiveLoadoutToRuntime({keepSlot:true});
     renderQuickLoadoutStrips();
@@ -238,7 +285,7 @@ async function hydrateCloudLoadoutsForUser(user){
       else renderLoadoutsOverview();
     }
     const cloudSanitized=cloudDoc?LoadoutsSystem.sanitizeLoadoutState(cloudDoc):null;
-    const needsSync=!cloudSanitized||JSON.stringify(mergedState)!==JSON.stringify(cloudSanitized);
+    const needsSync=!cloudSanitized||localDirty||JSON.stringify(mergedState)!==JSON.stringify(cloudSanitized);
     if(needsSync){
       if(cloudLoadoutsSaveTimer){clearTimeout(cloudLoadoutsSaveTimer);cloudLoadoutsSaveTimer=null;}
       const saved=await window.DailyBackend.saveUserLoadouts(window.activeLoadouts);
@@ -248,7 +295,8 @@ async function hydrateCloudLoadoutsForUser(user){
         return;
       }
     }
-    updateLoadoutsSyncLabel('CLOUD SYNCED');
+    if(typeof LoadoutsSystem.setLocalDirty==='function')LoadoutsSystem.setLocalDirty(false);
+    updateLoadoutsSyncLabel(user.isAnonymous?'PRIVATE GUEST · SYNCED':'CLOUD SYNCED');
   }catch(err){
     lastLoadoutsSyncedUid=null;
     console.warn('Cloud loadouts hydration failed; keeping local loadouts intact:',err);

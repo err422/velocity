@@ -312,3 +312,198 @@ test('BotBanterEngine generates BO2 reactions for final_killcam, camo_flex, clos
   assert.ok(micReply && micReply.primary && micReply.primary.text.length > 0);
   assert.equal(micReply.analysis.intent, 'mic_banter');
 });
+
+test('KillcamSystem renders 1P articulated hands rig + direct THREE.Group weapon/knife models with camo & lethal fallback', () => {
+  class MockVec3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; }
+    copy(v) { this.x = v.x; this.y = v.y; this.z = v.z; return this; }
+    length() { return Math.hypot(this.x, this.y, this.z); }
+    divideScalar(s) { this.x /= s; this.y /= s; this.z /= s; return this; }
+    lerp(v, t) { this.x += (v.x - this.x) * t; this.y += (v.y - this.y) * t; this.z += (v.z - this.z) * t; return this; }
+  }
+  class MockObj {
+    constructor() {
+      this.children = [];
+      this.parent = null;
+      this.position = new MockVec3();
+      this.rotation = { x: 0, y: 0, z: 0, order: 'XYZ', set(x, y, z) { this.x = x; this.y = y; this.z = z; } };
+      this.quaternion = { x: 0, y: 0, z: 0, w: 1, copy() { return this; } };
+      this.scale = { x: 1, y: 1, z: 1, setScalar(s) { this.x = s; this.y = s; this.z = s; } };
+      this.visible = true;
+      this.userData = {};
+    }
+    add(child) { child.parent = this; this.children.push(child); return this; }
+    remove(child) {
+      const idx = this.children.indexOf(child);
+      if (idx >= 0) this.children.splice(idx, 1);
+      child.parent = null;
+      return this;
+    }
+    updateMatrixWorld() {}
+    localToWorld(v) { return v; }
+    worldToLocal(v) { return v; }
+    lookAt() {}
+  }
+  class MockCamera extends MockObj {
+    constructor(fov, aspect, near, far) { super(); this.fov = fov; this.aspect = aspect; this.near = near; this.far = far; }
+    updateProjectionMatrix() {}
+  }
+  class MockLight extends MockObj {
+    constructor(c, intensity = 1) { super(); this.color = c; this.intensity = intensity; }
+  }
+
+  const prevTHREE = globalThis.THREE;
+  const prevVI = globalThis.VelocityInternal;
+  const prevKS = globalThis.KnivesSystem;
+
+  let builtWeaponItem = null;
+  let builtKnifeCount = 0;
+  let socketAppliedCount = 0;
+  let supportLockedCount = 0;
+  let gloveAppliedCount = 0;
+  let renderCalls = 0;
+  let clearDepthCalls = 0;
+
+  try {
+    globalThis.THREE = {
+      Vector3: MockVec3,
+      Scene: MockObj,
+      Group: MockObj,
+      Mesh: MockObj,
+      PerspectiveCamera: MockCamera,
+      HemisphereLight: MockLight,
+      DirectionalLight: MockLight,
+      PointLight: MockLight,
+      OctahedronGeometry: class {},
+      MeshBasicMaterial: class {}
+    };
+    globalThis.KnivesSystem = {
+      WEAPON_TYPES: { rifle: {}, smg: {}, awp: {} },
+      sanitizeWeaponItem(raw) {
+        return {
+          weaponType: raw.weaponType || 'rifle',
+          skinId: raw.skinId || 'factory_slate',
+          floatValue: raw.floatValue || 0.05,
+          patternSeed: raw.patternSeed || 1
+        };
+      },
+      sanitizeGloveItem(raw) {
+        return { gloveType: (raw && raw.gloveType) || 'standard', skinId: (raw && raw.skinId) || 'tactical_slate', patternSeed: 12 };
+      },
+      createStarterKnife() { return { knifeType: 'karambit', skinId: 'factory_slate' }; },
+      sanitizeKnifeItem(raw) { return { knifeType: (raw && raw.knifeType) || 'karambit', skinId: 'factory_slate' }; }
+    };
+    globalThis.VelocityInternal = {
+      RIGHT_HAND_GRIP_ROLL: -1.42,
+      buildHandsRig() {
+        const rootRig = new MockObj();
+        const rightHandPivot = new MockObj();
+        const leftHandPivot = new MockObj();
+        const knifeSocket = new MockObj();
+        rightHandPivot.add(knifeSocket);
+        rootRig.add(rightHandPivot);
+        rootRig.add(leftHandPivot);
+        return {
+          rootRig,
+          rightHandPivot,
+          rightHand: new MockObj(),
+          leftHandPivot,
+          leftHand: new MockObj(),
+          knifeSocket,
+          setHandPose() {},
+          applyGlove() { gloveAppliedCount += 1; }
+        };
+      },
+      // Returns a THREE.Group DIRECTLY (matching real firearmModels.js), NOT { group }!
+      buildWeaponModel(item) {
+        builtWeaponItem = item;
+        const g = new MockObj();
+        g.userData.opticEyePoint = new MockVec3(0, 0.06, -0.1);
+        g.userData.muzzleFlash = new MockObj();
+        return g;
+      },
+      buildKnifeModel() {
+        builtKnifeCount += 1;
+        return new MockObj();
+      },
+      applyWeaponSocketTransform() { socketAppliedCount += 1; },
+      applyWeaponMechanicalParts() {},
+      lockSupportHandToWeapon() { supportLockedCount += 1; },
+      applyContactGripSocket() {},
+      createAnimOut() { return { rx: 0, ry: 0, rz: 0, rRotX: 0, rRotY: 0, rRotZ: 0, lx: 0, ly: 0, lz: 0, lRotX: 0, lRotY: 0, lRotZ: 0, kPosX: 0, kPosY: 0, kPosZ: 0, kRotX: 0, kRotY: 0, kRotZ: 0, rPose: {}, lPose: {} }; },
+      evaluateViewmodelChoreography() {},
+      disposeGroupResources() {}
+    };
+
+    const mockRenderer = {
+      autoClear: true,
+      clearDepth() { clearDepthCalls += 1; },
+      render() { renderCalls += 1; }
+    };
+
+    KillcamSystem.clearBuffer();
+    KillcamSystem.recordSnapshot(50.0, {
+      uid: 'local_1', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, eye: 1.62, ads: 0, posture: 'standing', weaponId: 'rifle', camoId: 'factory', alive: true
+    }, [
+      { uid: 'bot_a', x: 8, y: 0, z: -10, yaw: 0.4, slot: 'smg', camoId: 'camo_dark_matter', alive: true }
+    ]);
+
+    // 1) Final killcam with firearm + Dark Matter camo
+    KillcamSystem.startFinalKillcam({
+      nowSec: 50.5,
+      attackerUid: 'bot_a',
+      attackerName: 'SniperWolf04',
+      attackerLevel: 48,
+      attackerPrestige: 4,
+      camoId: 'camo_dark_matter',
+      victimUid: 'local_1',
+      victimName: 'You',
+      weaponId: 'rifle',
+      headshot: true
+    });
+    assert.equal(KillcamSystem.renderKillerViewmodel(mockRenderer), true, 'firearm killcam viewmodel must build & render');
+    const dbgGun = KillcamSystem.getDebugState();
+    assert.equal(dbgGun.hasKillerViewmodel, true, 'killer 3D weapon mesh must be mounted');
+    assert.equal(dbgGun.hasKillerHands, true, 'killer 3D articulated hands rig must be mounted');
+    assert.equal(builtWeaponItem.weaponType, 'rifle');
+    assert.equal(builtWeaponItem.skinId, 'camo_dark_matter', 'killer camo must map to skinId');
+    assert.ok(gloveAppliedCount >= 1, 'killer gloves must be applied');
+    assert.ok(socketAppliedCount >= 1, 'weapon socket transform must align gun into hand');
+    assert.ok(supportLockedCount >= 1, 'left support hand IK must lock onto weapon');
+    assert.equal(renderCalls, 1);
+    assert.equal(clearDepthCalls, 1);
+
+    // 2) Knife killcam renders 3D knife + hands
+    KillcamSystem.stop();
+    KillcamSystem.startFinalKillcam({
+      nowSec: 50.5,
+      attackerUid: 'bot_a',
+      attackerName: 'SniperWolf04',
+      victimUid: 'local_1',
+      victimName: 'You',
+      weaponId: 'knife'
+    });
+    assert.equal(KillcamSystem.renderKillerViewmodel(mockRenderer), true, 'knife killcam viewmodel must build & render');
+    assert.equal(builtKnifeCount, 1);
+
+    // 3) Lethal frag kill falls back to killer's recorded held weapon ('smg') so hands & gun still render
+    KillcamSystem.stop();
+    KillcamSystem.startFinalKillcam({
+      nowSec: 50.5,
+      attackerUid: 'bot_a',
+      attackerName: 'SniperWolf04',
+      camoId: 'camo_dark_matter',
+      victimUid: 'local_1',
+      victimName: 'You',
+      weaponId: 'frag'
+    });
+    assert.equal(KillcamSystem.renderKillerViewmodel(mockRenderer), true, 'lethal killcam must still render killer held gun + hands');
+    assert.equal(builtWeaponItem.weaponType, 'smg', 'lethal kill should resolve killer held weapon from snapshot');
+    KillcamSystem.stop();
+  } finally {
+    globalThis.THREE = prevTHREE;
+    globalThis.VelocityInternal = prevVI;
+    globalThis.KnivesSystem = prevKS;
+  }
+});

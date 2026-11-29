@@ -175,3 +175,116 @@ test('all 8 remastered FPS map builders execute cleanly with full geometry, spaw
     else globalThis.createWorldBuilder = prevCreate;
   }
 });
+
+test('Nuketown graybox rework enforces tightened 118m x 78m footprint, widened 7.2m/4.4m underpass, zero trench Z-fighting, and 4-tier circulation', () => {
+  const prevCreate = globalThis.createWorldBuilder;
+  try {
+    const addedBoxes = [];
+    const staircases = [];
+    const ramps = [];
+    const noopMesh = () => ({ rotation: { x: 0, y: 0, z: 0 }, position: { x: 0, y: 0, z: 0 } });
+    globalThis.createWorldBuilder = () => ({
+      group: { add: () => {} },
+      isPreview: true,
+      mats: { deck: {}, dark: {}, under: {}, accent: {}, lip: {}, wall: {} },
+      getArchMat: () => ({}),
+      getColorMat: () => ({}),
+      addBox: (x, y, z, sx, sy, sz, _mat, collide) => {
+        if (collide !== false) addedBoxes.push({ x, y, z, sx, sy, sz });
+        return noopMesh();
+      },
+      addRotBox: () => noopMesh(),
+      addRamp: (a, b, width) => {
+        ramps.push({ a, b, width });
+        return noopMesh();
+      },
+      addDeck: () => noopMesh(),
+      addThinDeck: () => noopMesh(),
+      addBuilding: () => {},
+      addStaircase: (x0, y0, z0, x1, y1, z1, width) => {
+        staircases.push({ x0, y0, z0, x1, y1, z1, width });
+      }
+    });
+
+    const nuketownMeta = ArenaCatalog.getArenaMeta('arena_nuketown');
+    const built = nuketownMeta.build({ collide: true, isPreview: true });
+
+    // Tightened 118m x 78m Velocity-calibrated bounds
+    assert.deepEqual(built.minimapBounds, { minX: -60, maxX: 60, minZ: -40, maxZ: 40 });
+    assert.equal(built.bound, 66);
+
+    // 4 smooth wide underpass entry ramps (>= 7m wide, down to y = -5.0m) + 4 house staircases (2 interior + 2 exterior)
+    const underpassRamps = ramps.filter((r) => Math.min(r.a[1], r.b[1]) <= -4.5 && r.width >= 7.0);
+    assert.equal(underpassRamps.length, 4, `expected 4 wide smooth underpass ramps, got ${underpassRamps.length}`);
+    assert.equal(staircases.length, 4, `expected 4 house staircases (2 interior + 2 exterior), got ${staircases.length}`);
+
+    // Verify zero ground-plane (y=0) colliders seal or overlap the 5 widened underpass cutouts (incl. ±4.2m curb boundary)
+    const cutouts = [
+      { name: 'mid skylight', x: 0, z: 0 },
+      { name: 'north underpass ramp', x: 0, z: -22 },
+      { name: 'north ramp curb boundary', x: 3.9, z: -22 },
+      { name: 'south underpass ramp', x: 0, z: 22 },
+      { name: 'west underpass ramp', x: -43, z: 0 },
+      { name: 'west ramp curb boundary', x: -43, z: 3.9 },
+      { name: 'east underpass ramp', x: 43, z: 0 }
+    ];
+    for (const c of cutouts) {
+      const blocker = addedBoxes.find((b) => {
+        const yTop = b.y + b.sy * 0.5;
+        const yBot = b.y - b.sy * 0.5;
+        const hitsGroundSlab = yTop >= -0.05 && yTop <= 0.05 && yBot <= -0.5 && b.sy <= 0.8;
+        if (!hitsGroundSlab) return false;
+        return Math.abs(c.x - b.x) < b.sx * 0.5 - 0.02 && Math.abs(c.z - b.z) < b.sz * 0.5 - 0.02;
+      });
+      assert.equal(blocker, undefined, `ground slab must not block or overlap ${c.name} at (${c.x}, ${c.z})`);
+    }
+
+    // Verify multi-tier botNodes span underground (Tier -1 at y=-4.9), ground (Tier 0), and 2nd floor (Tier +1)
+    assert.ok(built.botNodes.some((n) => n.y < -4.0), 'Nuketown botNodes must cover widened Tier -1 underground underpass');
+    assert.ok(built.botNodes.some((n) => Math.abs(n.y) < 1.0), 'Nuketown botNodes must cover Tier 0 ground level');
+    assert.ok(built.botNodes.some((n) => n.y > 4.0), 'Nuketown botNodes must cover Tier +1 house second floors');
+
+    // Verify overhead mid grapple gantry exists at y >= 11m
+    assert.ok(addedBoxes.some((b) => b.y >= 11.0 && b.sx >= 30), 'expected overhead mid grapple gantry crossbeam');
+  } finally {
+    if (prevCreate === undefined) delete globalThis.createWorldBuilder;
+    else globalThis.createWorldBuilder = prevCreate;
+  }
+});
+
+test('NetcodeSystem Quick Fix kill heal invokes healLocalPlayer without throwing ReferenceError', () => {
+  const prevCombat = globalThis.CombatSystem;
+  try {
+    globalThis.CombatSystem = new Proxy(
+      {
+        hasPerk: (id) => id === 'quick_fix',
+        absorbLocalPlayerDamage: (d) => ({ hpDamage: d, hitArmor: false, armorCracked: false })
+      },
+      { get(target, prop) { return prop in target ? target[prop] : () => {}; } }
+    );
+    NetcodeSystem.startSoloTdm({ mapId: 'arena_nuketown', localName: 'Tester' });
+    const st = NetcodeSystem.getState();
+    const enemy = st.players.find((p) => p.uid !== st.localUid && p.team !== st.localTeam);
+    assert.ok(enemy, 'expected an enemy bot in solo TDM');
+    // Damage local player first, then score a lethal kill with quick_fix enabled
+    NetcodeSystem.applyBotDamage(enemy.uid, st.localUid, 50, 'rifle', false);
+    assert.equal(NetcodeSystem.getState().localHp, 50);
+    NetcodeSystem.reportShot({
+      fired: true,
+      origin: { x: 0, y: 1.6, z: 0 },
+      endPoint: { x: 12, y: 1.6, z: 0 },
+      slot: 'rifle',
+      hitKind: 'player',
+      hitId: enemy.uid,
+      damage: 250,
+      isHeadshot: true,
+      distance: 12
+    });
+    assert.equal(NetcodeSystem.getState().localHp, 95, 'Quick Fix should heal +45 HP on kill without throwing');
+    NetcodeSystem.leaveSession();
+  } finally {
+    if (prevCombat === undefined) delete globalThis.CombatSystem;
+    else globalThis.CombatSystem = prevCombat;
+  }
+});
+

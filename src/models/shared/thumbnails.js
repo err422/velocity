@@ -6,11 +6,190 @@
   const KS = root.KnivesSystem;
   const VI = root.VelocityInternal || (root.VelocityInternal = {});
   const { thumbCache, skinCacheKey, paintSkinToCanvases, gloveCacheKey, paintGloveToCanvases, weaponCacheKey, paintWeaponToCanvases } = VI;
-  // ---------- 2D Patterned Firearm Silhouette Thumbnail ----------
+  // ---------- True 3D Orthographic Side-Profile Camo Snapshot Renderer ----------
+  const SNAP_W = 368;
+  const SNAP_H = 192;
+  let snapRig = null;
+  let snapFailed = false;
+
+  function ensureWeaponSnapRig() {
+    if (snapFailed) return null;
+    if (snapRig) return snapRig;
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = SNAP_W;
+      canvas.height = SNAP_H;
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true,
+        preserveDrawingBuffer: true,
+        powerPreference: 'high-performance'
+      });
+      renderer.setSize(SNAP_W, SNAP_H, false);
+      renderer.setPixelRatio(1);
+      if ('outputColorSpace' in renderer && THREE.SRGBColorSpace) {
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+      }
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.24;
+      renderer.setClearColor(0x000000, 0);
+
+      const scene = new THREE.Scene();
+      if (typeof VI.createStudioEnvMap === 'function') {
+        try {
+          scene.environment = VI.createStudioEnvMap(renderer);
+        } catch (_) {}
+      }
+
+      // Calibrated 3-point warm/cool studio rig so both dark metals and bright camos pop crisply
+      const hemi = new THREE.HemisphereLight(0xeef6ff, 0x2a2420, 1.05);
+      const key = new THREE.DirectionalLight(0xfff1dc, 2.35);
+      key.position.set(1.6, 2.2, 3.4);
+      const fill = new THREE.DirectionalLight(0x88c8ff, 0.95);
+      fill.position.set(-2.4, 0.6, 2.0);
+      const rim = new THREE.DirectionalLight(0xffdfb0, 1.45);
+      rim.position.set(0.2, 2.5, -2.8);
+      scene.add(hemi, key, fill, rim);
+
+      const camera = new THREE.OrthographicCamera(-0.5, 0.5, 0.26, -0.26, 0.05, 20);
+      camera.position.set(0, 0.01, 3.2);
+      camera.lookAt(0, 0, 0);
+
+      const holder = new THREE.Group();
+      scene.add(holder);
+
+      const outCanvas = document.createElement('canvas');
+      outCanvas.width = SNAP_W;
+      outCanvas.height = SNAP_H;
+      const outCtx = outCanvas.getContext('2d');
+
+      snapRig = { renderer, scene, camera, holder, glCanvas: canvas, outCanvas, outCtx };
+      return snapRig;
+    } catch (_) {
+      snapFailed = true;
+      return null;
+    }
+  }
+
+  function disposeSnapModel(rootObj) {
+    rootObj.traverse((node) => {
+      if (!node || !node.isMesh) return;
+      if (node.geometry && typeof node.geometry.dispose === 'function') {
+        node.geometry.dispose();
+      }
+      const mats = Array.isArray(node.material) ? node.material : [node.material];
+      for (const m of mats) {
+        // Keep shared cached textures intact; dispose only non-cached geometry/material wrappers
+        if (m && typeof m.dispose === 'function' && !m.userData?.sharedCached) {
+          m.dispose();
+        }
+      }
+    });
+  }
+
+  function renderWeaponThumb3D(item) {
+    if (typeof VI.buildWeaponModel !== 'function') return null;
+    const rig = ensureWeaponSnapRig();
+    if (!rig) return null;
+    let model = null;
+    try {
+      // Always clean stock geometry (attachments = {}) with the item's full equipped camo/skin finish
+      model = VI.buildWeaponModel(item, rig.renderer, {});
+      if (!model) return null;
+
+      // Orient weapon so barrel points cleanly right (+X) and top faces up (+Y)
+      const wt = item.weaponType;
+      if (wt === 'katana') {
+        model.rotation.set(0.08, -Math.PI * 0.5, -0.18);
+      } else if (wt === 'akimbo') {
+        model.rotation.set(0.06, -Math.PI * 0.44, 0.0);
+      } else {
+        // Slight 5-degree heroic 3/4 turn gives crisp depth to rails, barrels, and mags while staying pure side-profile
+        model.rotation.set(0.03, -Math.PI * 0.5 + 0.09, 0.0);
+      }
+
+      rig.holder.clear();
+      rig.holder.add(model);
+      rig.holder.updateMatrixWorld(true);
+
+      const box = new THREE.Box3().setFromObject(model);
+      if (box.isEmpty()) {
+        rig.holder.clear();
+        disposeSnapModel(model);
+        return null;
+      }
+
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+      model.position.sub(center);
+      rig.holder.updateMatrixWorld(true);
+
+      const aspect = SNAP_W / SNAP_H;
+      const pad = wt === 'pistol' || wt === 'deagle' || wt === 'g18' || wt === 'usps' || wt === 'revolver' || wt === 'akimbo'
+        ? 1.32
+        : 1.16;
+      const halfW = Math.max(0.08, size.x * 0.5 * pad);
+      const halfH = Math.max(0.05, size.y * 0.5 * pad);
+      let viewH = halfH;
+      let viewW = viewH * aspect;
+      if (viewW < halfW) {
+        viewW = halfW;
+        viewH = viewW / aspect;
+      }
+
+      rig.camera.left = -viewW;
+      rig.camera.right = viewW;
+      rig.camera.top = viewH;
+      rig.camera.bottom = -viewH;
+      rig.camera.position.set(0, 0, Math.max(2.4, size.z * 3.0 + 1.5));
+      rig.camera.lookAt(0, 0, 0);
+      rig.camera.updateProjectionMatrix();
+
+      rig.renderer.clear();
+      rig.renderer.render(rig.scene, rig.camera);
+
+      // Composite onto output canvas with subtle warm-slate studio drop glow so dark weapons read cleanly
+      const ctx = rig.outCtx;
+      ctx.clearRect(0, 0, SNAP_W, SNAP_H);
+      const bg = ctx.createRadialGradient(SNAP_W * 0.5, SNAP_H * 0.54, 14, SNAP_W * 0.5, SNAP_H * 0.54, SNAP_W * 0.52);
+      bg.addColorStop(0, 'rgba(218, 232, 246, 0.10)');
+      bg.addColorStop(0.55, 'rgba(34, 52, 72, 0.08)');
+      bg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, SNAP_W, SNAP_H);
+      ctx.save();
+      ctx.shadowColor = 'rgba(0, 0, 0, 0.58)';
+      ctx.shadowBlur = 14;
+      ctx.shadowOffsetY = 6;
+      ctx.drawImage(rig.glCanvas, 0, 0, SNAP_W, SNAP_H);
+      ctx.restore();
+
+      const dataUrl = rig.outCanvas.toDataURL('image/png');
+      rig.holder.clear();
+      disposeSnapModel(model);
+      return dataUrl;
+    } catch (_) {
+      if (model) {
+        try { rig.holder.remove(model); disposeSnapModel(model); } catch (__) {}
+      }
+      return null;
+    }
+  }
+
+  // ---------- 2D Patterned Firearm Silhouette Thumbnail (3D Primary + 2D Fallback) ----------
   function renderWeaponThumbDataUrl(weaponItem) {
     const item = KS.sanitizeWeaponItem(weaponItem || KS.createStarterWeapon('rifle'));
-    const key = weaponCacheKey(item);
+    const key = '3d_' + weaponCacheKey(item);
     if (thumbCache.has(key)) return thumbCache.get(key);
+
+    const url3d = renderWeaponThumb3D(item);
+    if (url3d) {
+      thumbCache.set(key, url3d);
+      return url3d;
+    }
 
     const W = 184, H = 96;
     const c = document.createElement('canvas');

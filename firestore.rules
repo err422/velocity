@@ -198,6 +198,9 @@ service cloud.firestore {
           'slotAwp',
           'slotDeagle',
           'slotKnife',
+          'lethal',
+          'tactical',
+          'plate',
           'restart',
           'checkpoint',
           'ghost',
@@ -218,6 +221,9 @@ service cloud.firestore {
         && isValidInputToken(k.slotAwp)
         && isValidInputToken(k.slotDeagle)
         && isValidInputToken(k.slotKnife)
+        && (!('lethal' in k) || isValidInputToken(k.lethal))
+        && (!('tactical' in k) || isValidInputToken(k.tactical))
+        && (!('plate' in k) || isValidInputToken(k.plate))
         && isValidInputToken(k.restart)
         && isValidInputToken(k.checkpoint)
         && isValidInputToken(k.ghost)
@@ -882,46 +888,39 @@ service cloud.firestore {
     }
 
     function isValidLoadoutSlot(slot, allowedWeapons, attSlots) {
-      let a = slot.attachments;
       return slot is map
         && slot.size() == 3
         && slot.weaponId in allowedWeapons
-        && a is map
-        && (a.size() <= 5 || (a.size() == 6 && 'apex' in a))
-        && a.keys().hasOnly(attSlots)
+        && slot.attachments is map
+        && slot.attachments.size() <= 6
+        && slot.attachments.keys().hasOnly(attSlots)
         && slot.skinItemId is string
         && slot.skinItemId.size() <= 64;
     }
 
     function isValidLoadoutEntry(l, expectedId, primWep, secWep, attSlots) {
-      let m = l.melee;
       return l is map
         && l.keys().hasAll(['id', 'name', 'primary', 'secondary', 'melee'])
-        && l.keys().hasOnly(['id', 'name', 'primary', 'secondary', 'melee', 'scorestreakId'])
+        && l.keys().hasOnly(['id', 'name', 'primary', 'secondary', 'melee', 'scorestreakId', 'lethalId', 'tacticalId', 'perks'])
         && l.id == expectedId
         && l.name is string
         && l.name.size() >= 1
         && l.name.size() <= 24
         && isValidLoadoutSlot(l.primary, primWep, attSlots)
         && isValidLoadoutSlot(l.secondary, secWep, attSlots)
-        && m is map
-        && m.size() == 1
-        && m.knifeItemId is string
-        && m.knifeItemId.size() <= 64
-        && (!('scorestreakId' in l) || (
-          l.scorestreakId is string
-          && l.scorestreakId.size() >= 3
-          && l.scorestreakId.size() <= 20
-          && l.scorestreakId in ['rpg', 'minigun', 'railcannon', 'grenadelauncher', 'nuke']
-        ));
-    }
-
-    function isValidOptXp(xp, key) {
-      return !(key in xp) || (xp[key] is int && xp[key] >= 0 && xp[key] <= 999999);
+        && l.melee is map
+        && l.melee.size() == 1
+        && l.melee.knifeItemId is string
+        && l.melee.knifeItemId.size() <= 64
+        && (!('scorestreakId' in l) || (l.scorestreakId is string && l.scorestreakId.size() <= 20 && l.scorestreakId in ['rpg', 'minigun', 'railcannon', 'grenadelauncher', 'nuke']))
+        && (!('lethalId' in l) || (l.lethalId is string && l.lethalId in ['frag', 'semtex', 'throwing_knife', 'c4', 'thermite', 'claymore']))
+        && (!('tacticalId' in l) || (l.tacticalId is string && l.tacticalId in ['stim', 'smoke', 'flashbang', 'stun']))
+        && (!('perks' in l) || (l.perks is list && l.perks.size() == 3 && l.perks[0] in ['eod', 'quick_fix', 'double_time'] && l.perks[1] in ['ghost', 'restock', 'hardline'] && l.perks[2] in ['amped', 'battle_hardened', 'tracker']));
     }
 
     function isValidWeaponXpMap(xp, baseWep, allWep) {
       return xp is map
+        && xp.size() <= 19
         && xp.keys().hasAll(baseWep)
         && xp.keys().hasOnly(allWep)
         && xp.rifle is int && xp.rifle >= 0 && xp.rifle <= 999999
@@ -929,28 +928,12 @@ service cloud.firestore {
         && xp.shotgun is int && xp.shotgun >= 0 && xp.shotgun <= 999999
         && xp.awp is int && xp.awp >= 0 && xp.awp <= 999999
         && xp.deagle is int && xp.deagle >= 0 && xp.deagle <= 999999
-        && xp.pistol is int && xp.pistol >= 0 && xp.pistol <= 999999
-        && isValidOptXp(xp, 'revolver')
-        && isValidOptXp(xp, 'famas')
-        && isValidOptXp(xp, 'scar')
-        && isValidOptXp(xp, 'honeybadger')
-        && isValidOptXp(xp, 'mp7')
-        && isValidOptXp(xp, 'sawedoff')
-        && isValidOptXp(xp, 'leverslug')
-        && isValidOptXp(xp, 'dmr')
-        && isValidOptXp(xp, 'scout')
-        && isValidOptXp(xp, 'katana')
-        && isValidOptXp(xp, 'g18')
-        && isValidOptXp(xp, 'akimbo')
-        && isValidOptXp(xp, 'usps');
-    }
-
-    function isValidOptSkin(skins, key) {
-      return !(key in skins) || (skins[key] is string && skins[key].size() <= 64);
+        && xp.pistol is int && xp.pistol >= 0 && xp.pistol <= 999999;
     }
 
     function isValidWeaponSkinsMap(skins, baseWep, allWep) {
       return skins is map
+        && skins.size() <= 19
         && skins.keys().hasAll(baseWep)
         && skins.keys().hasOnly(allWep)
         && skins.rifle is string && skins.rifle.size() <= 64
@@ -958,20 +941,7 @@ service cloud.firestore {
         && skins.shotgun is string && skins.shotgun.size() <= 64
         && skins.awp is string && skins.awp.size() <= 64
         && skins.deagle is string && skins.deagle.size() <= 64
-        && skins.pistol is string && skins.pistol.size() <= 64
-        && isValidOptSkin(skins, 'revolver')
-        && isValidOptSkin(skins, 'famas')
-        && isValidOptSkin(skins, 'scar')
-        && isValidOptSkin(skins, 'honeybadger')
-        && isValidOptSkin(skins, 'mp7')
-        && isValidOptSkin(skins, 'sawedoff')
-        && isValidOptSkin(skins, 'leverslug')
-        && isValidOptSkin(skins, 'dmr')
-        && isValidOptSkin(skins, 'scout')
-        && isValidOptSkin(skins, 'katana')
-        && isValidOptSkin(skins, 'g18')
-        && isValidOptSkin(skins, 'akimbo')
-        && isValidOptSkin(skins, 'usps');
+        && skins.pistol is string && skins.pistol.size() <= 64;
     }
 
     function isValidCamoProgressMap(cp, allWep) {
@@ -987,16 +957,14 @@ service cloud.firestore {
     }
 
     function isValidUserLoadoutsShape(data, uid) {
-      let reqKeys = ['uid', 'activeIndex', 'loadouts', 'weaponXp', 'equippedWeaponSkins', 'createdAt', 'updatedAt'];
-      let allKeys = ['uid', 'activeIndex', 'loadouts', 'weaponXp', 'equippedWeaponSkins', 'camoProgress', 'equippedWeaponCamos', 'createdAt', 'updatedAt'];
       let attSlots = ['optic', 'muzzle', 'barrel', 'underbarrel', 'magazine', 'ammo', 'rearGrip', 'stock', 'apex'];
       let primWep = ['rifle', 'famas', 'scar', 'honeybadger', 'smg', 'mp7', 'shotgun', 'sawedoff', 'leverslug', 'awp', 'dmr', 'scout', 'katana', 'revolver'];
       let secWep = ['deagle', 'pistol', 'g18', 'akimbo', 'usps'];
       let baseWep = ['rifle', 'smg', 'shotgun', 'awp', 'deagle', 'pistol'];
       let allWep = ['rifle', 'famas', 'scar', 'honeybadger', 'smg', 'mp7', 'shotgun', 'sawedoff', 'leverslug', 'awp', 'dmr', 'scout', 'katana', 'revolver', 'deagle', 'pistol', 'g18', 'akimbo', 'usps'];
       let ls = data.loadouts;
-      return data.keys().hasAll(reqKeys)
-        && data.keys().hasOnly(allKeys)
+      return data.keys().hasAll(['uid', 'activeIndex', 'loadouts', 'weaponXp', 'equippedWeaponSkins', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'activeIndex', 'loadouts', 'weaponXp', 'equippedWeaponSkins', 'camoProgress', 'equippedWeaponCamos', 'createdAt', 'updatedAt'])
         && data.uid == uid
         && data.uid == request.auth.uid
         && data.activeIndex is int
@@ -1028,8 +996,43 @@ service cloud.firestore {
         && data.updatedAt == request.time;
     }
 
+    function isValidMedalsMap(m) {
+      return m is map
+        && m.size() <= 25
+        && m.keys().hasOnly([
+          'first_blood',
+          'headshot',
+          'point_blank',
+          'longshot',
+          'one_shot',
+          'death_from_above',
+          'low_blow',
+          'wallrunner',
+          'high_velocity',
+          'katana_dash',
+          'deflect_kill',
+          'avenger',
+          'revenge',
+          'buzzkill',
+          'comeback',
+          'survivor',
+          'double_kill',
+          'triple_kill',
+          'fury_kill',
+          'frenzy_kill',
+          'triple_streak',
+          'bloodthirsty',
+          'merciless',
+          'ruthless',
+          'unstoppable'
+        ])
+        && (!('headshot' in m) || (m.headshot is int && m.headshot >= 0 && m.headshot <= 999999))
+        && (!('point_blank' in m) || (m.point_blank is int && m.point_blank >= 0 && m.point_blank <= 999999))
+        && (!('bloodthirsty' in m) || (m.bloodthirsty is int && m.bloodthirsty >= 0 && m.bloodthirsty <= 999999));
+    }
+
     function isValidUserStatsShape(data, uid) {
-      let keys = [
+      let reqKeys = [
         'uid',
         'xp',
         'level',
@@ -1051,8 +1054,31 @@ service cloud.firestore {
         'createdAt',
         'updatedAt'
       ];
-      return data.keys().hasAll(keys)
-        && data.keys().hasOnly(keys)
+      let allKeys = [
+        'uid',
+        'xp',
+        'level',
+        'prestige',
+        'kills',
+        'deaths',
+        'assists',
+        'headshots',
+        'wins',
+        'losses',
+        'matchesPlayed',
+        'bestStreak',
+        'tdmWins',
+        'tdmKills',
+        'ffaWins',
+        'ffaKills',
+        'skillRating',
+        'recentForm',
+        'medals',
+        'createdAt',
+        'updatedAt'
+      ];
+      return data.keys().hasAll(reqKeys)
+        && data.keys().hasOnly(allKeys)
         && data.uid is string
         && data.uid.size() >= 1
         && data.uid.size() <= 128
@@ -1078,6 +1104,7 @@ service cloud.firestore {
         && data.recentForm.size() >= 0
         && data.recentForm.size() <= 10
         && (data.recentForm.size() == 0 || (data.recentForm[0] is int && data.recentForm[0] >= 400 && data.recentForm[0] <= 2400))
+        && (!('medals' in data) || isValidMedalsMap(data.medals))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -1310,10 +1337,11 @@ service cloud.firestore {
         && isValidId(uid)
         && request.auth.uid == uid
         && isValidUserStatsUpdate(incoming(), uid)
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
+        && (!('uid' in existing()) || incoming().uid == existing().uid)
+        && (!('createdAt' in existing()) || incoming().createdAt == existing().createdAt)
         && incoming().prestige >= existing().prestige
         && incoming().diff(existing()).affectedKeys().hasOnly([
+          'uid',
           'xp',
           'level',
           'prestige',
@@ -1331,6 +1359,8 @@ service cloud.firestore {
           'ffaKills',
           'skillRating',
           'recentForm',
+          'medals',
+          'createdAt',
           'updatedAt'
         ]);
 

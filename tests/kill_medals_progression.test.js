@@ -290,3 +290,106 @@ test('KillcamSystem records rolling snapshots/tracers, transitions death_drop ->
   }
 });
 
+test('KillMedals & CareerStats serialize earned kill badges to Firestore userStats payload and merge max counts across devices', () => {
+  let localLedger = KillMedals.createDefaultLedger();
+  localLedger = KillMedals.recordMedals(localLedger, ['point_blank', 'point_blank', 'avenger', 'bloodthirsty']);
+  const localMedalsMap = KillMedals.toCloudMedalsMap(localLedger);
+  assert.deepEqual(localMedalsMap, { point_blank: 2, avenger: 1, bloodthirsty: 1 });
+
+  const cloudMedalsMap = { point_blank: 1, avenger: 4, headshot: 9 };
+  const mergedLedger = KillMedals.mergeLedgers(localLedger, cloudMedalsMap);
+  assert.equal(mergedLedger.counts.point_blank, 2);
+  assert.equal(mergedLedger.counts.avenger, 4);
+  assert.equal(mergedLedger.counts.bloodthirsty, 1);
+  assert.equal(mergedLedger.counts.headshot, 9);
+  assert.equal(mergedLedger.totalEarned, 16);
+
+  // CareerStats cloud payload & merge preserves and merges medals cleanly
+  const localStats = CareerStats.sanitizeStats({
+    xp: 2500,
+    kills: 20,
+    deaths: 8,
+    medals: localMedalsMap
+  });
+  const cloudStats = CareerStats.sanitizeStats({
+    xp: 2200,
+    kills: 18,
+    deaths: 9,
+    medals: cloudMedalsMap
+  });
+  const mergedStats = CareerStats.mergeStats(localStats, cloudStats);
+  assert.deepEqual(mergedStats.medals, {
+    point_blank: 2,
+    avenger: 4,
+    bloodthirsty: 1,
+    headshot: 9
+  });
+
+  const payload = CareerStats.toCloudStatsPayload(mergedStats, 'uid_medals_1');
+  assert.equal(payload.uid, 'uid_medals_1');
+  assert.deepEqual(payload.medals, {
+    point_blank: 2,
+    avenger: 4,
+    bloodthirsty: 1,
+    headshot: 9
+  });
+  for (const [k, v] of Object.entries(payload.medals)) {
+    assert.ok(KillMedals.MEDAL_IDS.includes(k), `Unexpected medal key ${k}`);
+    assert.equal(Number.isInteger(v), true, `Medal count for ${k} must be integer`);
+    assert.ok(v >= 0 && v <= 999999);
+  }
+});
+
+test('LoadoutsSystem localDirty flag protects unsynced loadout edits on reload and enforces integer weapon XP for Firestore rules', () => {
+  const store = createMockStorage();
+  let local = Loadouts.createDefaultLoadoutState();
+  local = Loadouts.setLoadoutWeapon(local, 0, 'primary', 'mp7');
+  local = Loadouts.setLoadoutScorestreak(local, 0, 'nuke');
+  local.loadouts[0].name = 'Ranked MP7';
+  // Simulate float weapon XP input — must sanitize to strict integer for Firestore `is int` rule
+  const xpRes = Loadouts.awardWeaponXp(local, 'mp7', 42.75);
+  local = Loadouts.saveLocal(xpRes.state, store, { markDirty: true });
+  assert.equal(Loadouts.isLocalDirty(store), true);
+  assert.equal(Number.isInteger(local.weaponXp.mp7), true);
+  assert.equal(local.weaponXp.mp7, 42);
+
+  // Cloud has equal total XP on a different weapon (so localTotalXp === cloudTotalXp),
+  // but localDirty is true -> local loadout edits must NOT be clobbered!
+  const cloud = Loadouts.createDefaultLoadoutState();
+  cloud.weaponXp.rifle = 42;
+  const merged = Loadouts.mergeLoadoutStates(local, cloud, { localDirty: Loadouts.isLocalDirty(store) });
+  assert.equal(merged.loadouts[0].primary.weaponId, 'mp7', 'Local weapon swap must survive cloud merge when localDirty=true');
+  assert.equal(merged.loadouts[0].scorestreakId, 'nuke', 'Local scorestreak edit must survive cloud merge when localDirty=true');
+  assert.equal(merged.loadouts[0].name, 'Ranked MP7');
+  assert.equal(merged.weaponXp.mp7, 42, 'Local weapon XP must be preserved');
+  assert.equal(merged.weaponXp.rifle, 42, 'Cloud weapon XP must also be preserved via Math.max');
+
+  // Verify Firestore payload strictly satisfies every schema constraint
+  const payload = Loadouts.toCloudLoadoutsPayload(merged, 'uid_loadout_1');
+  assert.equal(payload.uid, 'uid_loadout_1');
+  assert.equal(Number.isInteger(payload.activeIndex), true);
+  assert.equal(payload.loadouts.length, 5);
+  for (const wid of Loadouts.WEAPON_IDS) {
+    assert.equal(Number.isInteger(payload.weaponXp[wid]), true, `weaponXp.${wid} must be strict int`);
+  }
+
+  Loadouts.setLocalDirty(false, store);
+  assert.equal(Loadouts.isLocalDirty(store), false);
+});
+
+test('firestore.rules and firebase-blueprint.json support all 25 kill badges on userStats and all 19 weapons on userLoadouts', () => {
+  const rulesText = fs.readFileSync(path.join(__dirname, '..', 'firestore.rules'), 'utf8');
+  const blueprint = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'firebase-blueprint.json'), 'utf8'));
+
+  assert.ok(blueprint.entities.UserStats.properties.medals, 'firebase-blueprint.json UserStats must define medals');
+  assert.ok(rulesText.includes('function isValidMedalsMap(m)'), 'firestore.rules must validate medals map');
+  assert.ok(rulesText.includes("'medals'"), 'firestore.rules must allow medals in userStats');
+  for (const id of KillMedals.MEDAL_IDS) {
+    assert.ok(rulesText.includes(`'${id}'`), `firestore.rules must allow medal ID ${id}`);
+  }
+  for (const wid of Loadouts.WEAPON_IDS) {
+    assert.ok(rulesText.includes(`'${wid}'`), `firestore.rules must allow weapon ID ${wid}`);
+  }
+});
+
+

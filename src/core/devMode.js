@@ -571,6 +571,37 @@
     if (els.exitBtn) els.exitBtn.addEventListener('click', () => deactivate());
   }
 
+  function recoverOrphanSandbox(storage, KS, LS) {
+    const store = resolveStorage(storage);
+    let restoredSnapshot = false;
+    let strippedDevCount = 0;
+
+    if (store) {
+      try {
+        const raw = store.getItem(SNAPSHOT_STORAGE_KEY);
+        if (raw) {
+          restoreProfileSnapshot(store, JSON.parse(raw));
+          store.removeItem(SNAPSHOT_STORAGE_KEY);
+          restoredSnapshot = true;
+        }
+      } catch (err) {
+        console.warn('DevMode orphan snapshot recovery warning:', err);
+        try { store.removeItem(SNAPSHOT_STORAGE_KEY); } catch (_) {}
+      }
+    }
+
+    if (KS && typeof KS.loadLocal === 'function' && typeof KS.stripDevSandboxItems === 'function') {
+      const current = KS.loadLocal(store);
+      const res = KS.stripDevSandboxItems(current);
+      if (res.removedCount > 0) {
+        strippedDevCount = res.removedCount;
+        KS.saveLocal(res.inventory, store, { allowBackupReset: true });
+      }
+    }
+
+    return { restoredSnapshot, strippedDevCount };
+  }
+
   function init() {
     if (initialized) return;
     initialized = true;
@@ -582,6 +613,12 @@
     if (isDevUrl() || restoredSession) {
       activate(isDevUrl());
     } else {
+      const recovery = recoverOrphanSandbox(resolveStorage(), root.KnivesSystem, root.LoadoutsSystem);
+      if (recovery.restoredSnapshot || recovery.strippedDevCount > 0) {
+        if (root.KnivesSystem) root.activeInventory = root.KnivesSystem.loadLocal();
+        if (root.LoadoutsSystem) root.activeLoadouts = root.LoadoutsSystem.loadLocal();
+        refreshAllGameUi();
+      }
       syncDrawerUi();
     }
   }
@@ -595,6 +632,7 @@
     getSnapshotKeys,
     createProfileSnapshot,
     restoreProfileSnapshot,
+    recoverOrphanSandbox,
     buildMaxedLoadoutsState,
     buildUnlockedInventory,
     init,

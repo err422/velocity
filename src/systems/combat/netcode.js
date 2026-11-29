@@ -441,6 +441,12 @@
     railcannon: 'RAIL',
     grenadelauncher: 'MGL-6',
     nuke: 'NUKE',
+    frag: 'FRAG',
+    semtex: 'SEMTEX',
+    throwing_knife: 'T-KNIFE',
+    c4: 'C4',
+    thermite: 'THERMITE',
+    claymore: 'CLAYMORE',
     melee: 'MELEE',
     knife: 'MELEE',
     void: 'VOID'
@@ -878,18 +884,9 @@
     return emitChatMessage(peerUid, player.name, text, false);
   }
 
-  // ---------- UAV Minimap Radar ----------
-  function reportWeaponFire(uid, pos, team, suppressed) {
-    if (suppressed || !pos || !uid) return;
-    const x = Number(pos.x);
-    const z = Number(pos.z);
-    if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-    const rec = state.players.get(uid);
-    const resolvedTeam = team || (rec && rec.team) || '';
-    radarPings.set(uid, { uid, x, z, team: resolvedTeam, atMs: Date.now() });
-    if (state.role === 'host') {
-      broadcastGame({ t: 'radar_ping', uid, x: Number(x.toFixed(1)), z: Number(z.toFixed(1)), team: resolvedTeam });
-    }
+  // ---------- UAV Minimap Radar (Disabled) ----------
+  function reportWeaponFire() {
+    // UAV radar/minimap removed; no radar pings or broadcasts needed.
   }
 
   function getRadarState() {
@@ -1187,7 +1184,7 @@
   }
 
   // ---------- Warmup / Sandbox Damage ----------
-  function applyWarmupDamage(damage, botName, weapon, isHeadshot) {
+  function applyWarmupDamage(damage, botName, weapon, isHeadshot, opts) {
     const isWarmup = state.role === 'warmup' ||
       ((state.role === 'host' || state.role === 'client') && state.phase === 'warmup');
     if (!isWarmup || !state.localAlive || state.localHp <= 0) return false;
@@ -1196,7 +1193,12 @@
     }
 
     const previousHp = state.localHp;
-    const cleanDmg = Math.max(1, Math.min(260, Math.round(Number(damage) || 0)));
+    const rawDmg = Math.max(1, Math.min(260, Math.round(Number(damage) || 0)));
+    let cleanDmg = rawDmg;
+    if (root.CombatSystem && typeof root.CombatSystem.absorbLocalPlayerDamage === 'function') {
+      const armRes = root.CombatSystem.absorbLocalPlayerDamage(rawDmg, opts || {});
+      cleanDmg = armRes.hpDamage;
+    }
     lastLocalWarmupDamagedMs = Date.now();
     state.lastWarmupAttacker = {
       name: String(botName || 'AI BOT').slice(0, 24),
@@ -1532,6 +1534,7 @@
     const v = state.players.get(victimUid);
     if (!v || v.alive) return false;
     v.hp = 100;
+    v.armor = 100;
     v.alive = true;
     v.killedAtMs = 0;
     v.lastAttackerUid = null;
@@ -1561,6 +1564,9 @@
       state.localHp = 100;
       state.localAlive = true;
       state.respawnTimer = 0;
+      if (root.CombatSystem && typeof root.CombatSystem.resetLifeEquipmentAndArmor === 'function') {
+        root.CombatSystem.resetLifeEquipmentAndArmor();
+      }
       if (typeof callbacks.onLocalRespawn === 'function') callbacks.onLocalRespawn(sp, false);
       if (sp.flipped) {
         showBanner('SPAWNS FLIPPED', 'ENGAGING FROM OPPOSITE SIDE', 1500);
@@ -1575,6 +1581,7 @@
         z: sp.z,
         yaw: sp.yaw || 0,
         hp: 100,
+        armor: 100,
         alive: true,
         slot: v.slot,
         snap: true
@@ -1664,7 +1671,36 @@
     }
 
     const meta = (hitMeta && typeof hitMeta === 'object') ? hitMeta : {};
-    const cleanDmg = Math.max(1, Math.min(260, Math.round(Number(damage) || 0)));
+    const rawDmg = Math.max(1, Math.min(260, Math.round(Number(damage) || 0)));
+    let cleanDmg = rawDmg;
+    let hitArmor = false;
+    let armorCracked = false;
+    const isExplosiveHit = Boolean(meta.isExplosive || slot === 'frag' || slot === 'semtex' || slot === 'c4' || slot === 'thermite' || slot === 'claymore' || slot === 'rpg' || slot === 'grenadelauncher');
+    const bypassArmor = slot === 'throwing_knife';
+    if (victimUid === state.localUid) {
+      if (root.CombatSystem && typeof root.CombatSystem.absorbLocalPlayerDamage === 'function') {
+        const armRes = root.CombatSystem.absorbLocalPlayerDamage(rawDmg, { isExplosive: isExplosiveHit, bypassArmor });
+        cleanDmg = armRes.hpDamage;
+        hitArmor = armRes.hitArmor;
+        armorCracked = armRes.armorCracked;
+      }
+    } else {
+      if (!Number.isFinite(victim.armor)) victim.armor = 100;
+      if (victim.armor > 0 && !bypassArmor && root.EquipmentSystem && typeof root.EquipmentSystem.computeArmorDamage === 'function') {
+        const armRes = root.EquipmentSystem.computeArmorDamage(rawDmg, victim.armor, victim.hp, {});
+        victim.armor = armRes.armor;
+        cleanDmg = armRes.hpDamage;
+        hitArmor = armRes.hitArmor;
+        armorCracked = armRes.armorCracked;
+      }
+      if (root.CombatSystem && typeof root.CombatSystem.upsertRemoteAvatar === 'function') {
+        root.CombatSystem.upsertRemoteAvatar(victimUid, { armor: Math.round(victim.armor || 0) });
+      }
+      if (attackerUid === state.localUid && hitArmor && root.CombatSystem && typeof root.CombatSystem.triggerHitmarker === 'function') {
+        root.CombatSystem.triggerHitmarker(Boolean(isHeadshot), victim.hp - cleanDmg <= 0, { hitArmor, armorCracked });
+      }
+    }
+
     const now = Date.now();
     victim.lastDamagedAtMs = now;
     if (attacker && attackerUid !== victimUid) {
@@ -1676,6 +1712,14 @@
     const previousHp = victim.hp;
     victim.hp = Math.max(0, victim.hp - cleanDmg);
     const killed = victim.hp <= 0;
+    if (killed && victimUid !== state.localUid) {
+      if (root.EquipmentSystem && typeof root.EquipmentSystem.spawnEnemyDeathDrops === 'function') {
+        root.EquipmentSystem.spawnEnemyDeathDrops({ x: victim.x || 0, y: victim.y || 0, z: victim.z || 0 }, { armorEnabled: true });
+      }
+      if (attackerUid === state.localUid && root.CombatSystem && typeof root.CombatSystem.hasPerk === 'function' && root.CombatSystem.hasPerk('quick_fix')) {
+        healLocalPlayer(45);
+      }
+    }
     let killInfo = null;
 
     // Compute authentic CoD Kill Badge context on lethal elimination
@@ -3361,15 +3405,11 @@
   function update(dt, playerPose) {
     if (state.role === 'none') return;
 
-    // Match clock & periodic UAV radar sweep
+    // Match clock
     if (state.phase === 'live') {
       state.matchElapsedSec += dt;
-      uavSweepTimer = (uavSweepTimer + dt) % UAV_SWEEP_INTERVAL_SEC;
-      uavSweepPhase = uavSweepTimer / UAV_SWEEP_INTERVAL_SEC;
-      uavRevealActive = uavSweepTimer < UAV_SWEEP_DURATION_SEC;
-    } else {
-      uavRevealActive = false;
     }
+    uavRevealActive = false;
 
     // Standard CoD Health Regeneration (after 4.2s out of combat)
     const now = Date.now();
@@ -3599,6 +3639,18 @@
     }
   }
 
+  function healLocalPlayer(amount) {
+    const add = Math.max(0, Number(amount) || 0);
+    if (!state.localAlive || add <= 0) return false;
+    state.localHp = Math.min(100, Math.round(state.localHp + add));
+    const localRecord = state.players.get(state.localUid);
+    if (localRecord) {
+      localRecord.hp = state.localHp;
+    }
+    emitState();
+    return true;
+  }
+
   const exported = {
     TDM_WIN_KILLS,
     TDM_TEAM_SIZE,
@@ -3639,6 +3691,7 @@
     sendChatMessage,
     sendBotChatMessage,
     update,
+    healLocalPlayer,
     devHealLocal: () => {
       if (state.role === 'host' || state.role === 'client') return false;
       state.localHp = 100;

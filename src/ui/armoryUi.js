@@ -1,18 +1,97 @@
 // Armory hub, CS-style cases, roulette unboxing, bulk open/sell, and 3D inventory showcase UI.
 // ---------- Armory, CS Cases & 3D Weapon/Knife/Glove Showcase ----------
-function getThumbForItem(item){
+const THUMB_CACHE_MAX=800;
+const INV_BATCH_SIZE=48;
+let armoryThumbQueue=[];
+let armoryThumbRafId=0;
+let armoryThumbObserver=null;
+let armoryLoadMoreObserver=null;
+
+function getThumbKeyForItem(item){
   const isGlove=KnivesSystem.isGloveItem(item);
   const isWeapon=KnivesSystem.isWeaponItem(item);
-  const key=isWeapon
+  return isWeapon
     ?`weapon_${item.weaponType}_${item.skinId}_${item.patternSeed}_${item.statTrak?'st':''}_${item.specialTag}`
     :isGlove
       ?`glove_${item.gloveType}_${item.skinId}_${item.patternSeed}_${item.specialTag}`
       :`knife_${item.knifeType}_${item.skinId}_${item.patternSeed}_${item.statTrak?'st':''}_${item.specialTag}`;
+}
+
+function getThumbForItem(item){
+  const isGlove=KnivesSystem.isGloveItem(item);
+  const isWeapon=KnivesSystem.isWeaponItem(item);
+  const key=getThumbKeyForItem(item);
   if(thumbCache.has(key))return thumbCache.get(key);
   const url=isWeapon?renderWeaponThumbDataUrl(item):isGlove?renderGloveThumbDataUrl(item):renderKnifeThumbDataUrl(item);
-  if(thumbCache.size>240)thumbCache.clear();
+  if(thumbCache.size>=THUMB_CACHE_MAX){
+    const oldestKey=thumbCache.keys().next().value;
+    if(oldestKey!==undefined)thumbCache.delete(oldestKey);
+  }
   thumbCache.set(key,url);
   return url;
+}
+
+function resetArmoryThumbQueue(){
+  armoryThumbQueue=[];
+  if(armoryThumbRafId){
+    cancelAnimationFrame(armoryThumbRafId);
+    armoryThumbRafId=0;
+  }
+  if(armoryThumbObserver){
+    armoryThumbObserver.disconnect();
+    armoryThumbObserver=null;
+  }
+  if(armoryLoadMoreObserver){
+    armoryLoadMoreObserver.disconnect();
+    armoryLoadMoreObserver=null;
+  }
+}
+
+function pumpArmoryThumbQueue(){
+  armoryThumbRafId=0;
+  const start=performance.now();
+  let rendered=0;
+  while(armoryThumbQueue.length>0&&rendered<2&&(performance.now()-start)<8){
+    const entry=armoryThumbQueue.shift();
+    if(!entry||!entry.img||!entry.img.isConnected)continue;
+    try{
+      entry.img.src=getThumbForItem(entry.item);
+      entry.img.classList.remove('loading');
+    }catch(_){}
+    rendered++;
+  }
+  if(armoryThumbQueue.length>0){
+    armoryThumbRafId=requestAnimationFrame(pumpArmoryThumbQueue);
+  }
+}
+
+function enqueueArmoryThumb(img,item){
+  if(!img||!item)return;
+  const key=getThumbKeyForItem(item);
+  if(thumbCache.has(key)){
+    img.src=thumbCache.get(key);
+    img.classList.remove('loading');
+    return;
+  }
+  armoryThumbQueue.push({img,item});
+  if(!armoryThumbRafId){
+    armoryThumbRafId=requestAnimationFrame(pumpArmoryThumbQueue);
+  }
+}
+
+function ensureArmoryThumbObserver(){
+  if(armoryThumbObserver||typeof IntersectionObserver==='undefined')return armoryThumbObserver;
+  armoryThumbObserver=new IntersectionObserver((entries)=>{
+    for(const entry of entries){
+      if(!entry.isIntersecting)continue;
+      const img=entry.target;
+      if(armoryThumbObserver)armoryThumbObserver.unobserve(img);
+      const item=img._thumbItem;
+      img._thumbItem=null;
+      if(item)enqueueArmoryThumb(img,item);
+    }
+  },{root:armoryInvGrid||null,rootMargin:'160px 0px'});
+  return armoryThumbObserver;
 }
 
 function updateArmoryBadges(){
@@ -1167,8 +1246,48 @@ function renderInventoryFilterButtons(){
   }
 }
 
+function syncArmorySelectedInspector(selected,isWeaponCat,isGloveCat){
+  fillItemSpecs('inv',selected);
+  const isSelectedEquipped=KnivesSystem.isItemEquippedInInventory(window.activeInventory,selected);
+  const selCheck=KnivesSystem.isItemSellable(window.activeInventory,selected);
+  $('invEquipBtn').textContent=isSelectedEquipped?'EQUIPPED':(isWeaponCat?'EQUIP SKIN':isGloveCat?'EQUIP GLOVES':'EQUIP KNIFE');
+  $('invEquipBtn').disabled=isSelectedEquipped;
+  if(invSellBtn){
+    invSellBtn.disabled=!selCheck.sellable;
+    invSellBtn.textContent=selCheck.sellable
+      ?`SELL FOR +${fmtCoins(selCheck.value)}C`
+      :selCheck.reason;
+  }
+
+  const invTrickBtn=$('invTrickBtn'),invMythicBtn=$('invMythicBtn');
+  if(invTrickBtn){
+    invTrickBtn.style.display='';
+    invTrickBtn.textContent=isWeaponCat?'INSPECT':'PLAY TRICK';
+  }
+  if(invMythicBtn){
+    invMythicBtn.style.display='';
+    invMythicBtn.textContent=isWeaponCat?(selected&&selected.weaponType==='revolver'?'MYTHIC ★':'RARE TRICK ★'):'MYTHIC ★';
+  }
+
+  const effectiveMode=isGloveCat?'combo':invPreviewMode;
+  const modeComboBtn=$('invModeCombo'),modeSoloBtn=$('invModeSolo'),stageCap=$('invStageCaption');
+  if(modeComboBtn)modeComboBtn.classList.toggle('active',effectiveMode==='combo');
+  if(modeSoloBtn){
+    modeSoloBtn.classList.toggle('active',effectiveMode==='solo');
+    modeSoloBtn.disabled=isGloveCat;
+  }
+  if(stageCap){
+    stageCap.textContent=effectiveMode==='combo'?'LIVE COMBO 3D PREVIEW':(isWeaponCat?'SOLO FIREARM TURNTABLE':'SOLO BLADE TURNTABLE');
+  }
+
+  const previewGlove=isGloveCat?selected:KnivesSystem.getEquippedGlove(window.activeInventory);
+  const previewItem=isGloveCat?KnivesSystem.getEquippedKnife(window.activeInventory):selected;
+  mountArmoryCanvas(armoryInspectStage,previewItem,previewGlove,effectiveMode);
+}
+
 function renderArmoryInventory(){
   if(!armoryInvGrid)return;
+  resetArmoryThumbQueue();
   const isWeaponCat=invCategory==='weapons';
   const isGloveCat=invCategory==='gloves';
   document.querySelectorAll('[data-inv-cat]').forEach(btn=>{
@@ -1209,9 +1328,10 @@ function renderArmoryInventory(){
     selectedInvKnifeId=selected.id;
   }
 
-  const selectedId=selected.id;
+  let activeSelectedId=selected.id;
+  const thumbObs=ensureArmoryThumbObserver();
 
-  for(const item of list){
+  const buildCard=(item)=>{
     const rar=KnivesSystem.RARITIES[item.rarity]||KnivesSystem.RARITIES.milspec;
     const isEq=KnivesSystem.isItemEquippedInInventory(window.activeInventory,item);
     const sellCheck=KnivesSystem.isItemSellable(window.activeInventory,item);
@@ -1221,7 +1341,7 @@ function renderArmoryInventory(){
     const card=document.createElement('button');
     card.type='button';
     card.className='inv-card'
-      +(item.id===selectedId?' selected':'')
+      +(item.id===activeSelectedId?' selected':'')
       +(isBulkPicked?' bulk-selected':'')
       +(isBulkLocked?' bulk-locked':'');
     card.style.setProperty('--rar-col',rar.color);
@@ -1253,9 +1373,19 @@ function renderArmoryInventory(){
     }
 
     const img=document.createElement('img');
-    img.className='inv-thumb';
+    img.className='inv-thumb loading';
     img.alt=KnivesSystem.formatItemFullName(item);
-    img.src=getThumbForItem(item);
+    img.decoding='async';
+    const thumbKey=getThumbKeyForItem(item);
+    if(thumbCache.has(thumbKey)){
+      img.src=thumbCache.get(thumbKey);
+      img.classList.remove('loading');
+    }else if(thumbObs){
+      img._thumbItem=item;
+      thumbObs.observe(img);
+    }else{
+      enqueueArmoryThumb(img,item);
+    }
 
     const nm=document.createElement('div');
     nm.className='inv-name';
@@ -1281,6 +1411,7 @@ function renderArmoryInventory(){
       if(isWeaponCat)selectedInvWeaponId=item.id;
       else if(isGloveCat)selectedInvGloveId=item.id;
       else selectedInvKnifeId=item.id;
+      activeSelectedId=item.id;
       if(bulkSellMode){
         if(!sellCheck.sellable){
           showToast(sellCheck.reason==='STARTER ITEM'?'STARTER ITEMS CANNOT BE SOLD':'UNEQUIP ITEM FIRST TO SELL');
@@ -1289,48 +1420,63 @@ function renderArmoryInventory(){
         }else{
           bulkSelectedIds.add(item.id);
         }
+        card.classList.toggle('bulk-selected',bulkSelectedIds.has(item.id));
+        const chkEl=card.querySelector('.inv-check');
+        if(chkEl)chkEl.textContent=bulkSelectedIds.has(item.id)?'✓':'';
+        updateBulkSellBarUI();
       }
-      renderArmoryInventory();
+      const prevSel=armoryInvGrid.querySelector('.inv-card.selected');
+      if(prevSel&&prevSel!==card)prevSel.classList.remove('selected');
+      card.classList.add('selected');
+      syncArmorySelectedInspector(item,isWeaponCat,isGloveCat);
     };
-    armoryInvGrid.appendChild(card);
+    return card;
+  };
+
+  let renderedCount=0;
+  let loadMoreBtn=null;
+  const appendNextBatch=()=>{
+    if(loadMoreBtn&&loadMoreBtn.parentNode){
+      if(armoryLoadMoreObserver)armoryLoadMoreObserver.unobserve(loadMoreBtn);
+      loadMoreBtn.remove();
+      loadMoreBtn=null;
+    }
+    const end=Math.min(list.length,renderedCount+INV_BATCH_SIZE);
+    const frag=document.createDocumentFragment();
+    for(let i=renderedCount;i<end;i++){
+      frag.appendChild(buildCard(list[i]));
+    }
+    renderedCount=end;
+    armoryInvGrid.appendChild(frag);
+    if(renderedCount<list.length){
+      const remaining=list.length-renderedCount;
+      loadMoreBtn=document.createElement('button');
+      loadMoreBtn.type='button';
+      loadMoreBtn.className='inv-load-more';
+      loadMoreBtn.textContent=`LOAD MORE SKINS (+${remaining} REMAINING)`;
+      loadMoreBtn.onclick=()=>appendNextBatch();
+      armoryInvGrid.appendChild(loadMoreBtn);
+      if(typeof IntersectionObserver!=='undefined'){
+        if(!armoryLoadMoreObserver){
+          armoryLoadMoreObserver=new IntersectionObserver((entries)=>{
+            for(const entry of entries){
+              if(entry.isIntersecting){
+                appendNextBatch();
+                break;
+              }
+            }
+          },{root:armoryInvGrid,rootMargin:'120px 0px'});
+        }
+        armoryLoadMoreObserver.observe(loadMoreBtn);
+      }
+    }
+  };
+
+  if(list.length>0){
+    appendNextBatch();
   }
 
-  fillItemSpecs('inv',selected);
-  const isSelectedEquipped=KnivesSystem.isItemEquippedInInventory(window.activeInventory,selected);
-  const selCheck=KnivesSystem.isItemSellable(window.activeInventory,selected);
-  $('invEquipBtn').textContent=isSelectedEquipped?'EQUIPPED':(isWeaponCat?'EQUIP SKIN':isGloveCat?'EQUIP GLOVES':'EQUIP KNIFE');
-  $('invEquipBtn').disabled=isSelectedEquipped;
-  if(invSellBtn){
-    invSellBtn.disabled=!selCheck.sellable;
-    invSellBtn.textContent=selCheck.sellable
-      ?`SELL FOR +${fmtCoins(selCheck.value)}C`
-      :selCheck.reason;
-  }
-
-  const invTrickBtn=$('invTrickBtn'),invMythicBtn=$('invMythicBtn');
-  if(invTrickBtn){
-    invTrickBtn.style.display='';
-    invTrickBtn.textContent=isWeaponCat?'INSPECT':'PLAY TRICK';
-  }
-  if(invMythicBtn){
-    invMythicBtn.style.display='';
-    invMythicBtn.textContent=isWeaponCat?(selected&&selected.weaponType==='revolver'?'MYTHIC ★':'RARE TRICK ★'):'MYTHIC ★';
-  }
-
-  const effectiveMode=isGloveCat?'combo':invPreviewMode;
-  const modeComboBtn=$('invModeCombo'),modeSoloBtn=$('invModeSolo'),stageCap=$('invStageCaption');
-  if(modeComboBtn)modeComboBtn.classList.toggle('active',effectiveMode==='combo');
-  if(modeSoloBtn){
-    modeSoloBtn.classList.toggle('active',effectiveMode==='solo');
-    modeSoloBtn.disabled=isGloveCat;
-  }
-  if(stageCap){
-    stageCap.textContent=effectiveMode==='combo'?'LIVE COMBO 3D PREVIEW':(isWeaponCat?'SOLO FIREARM TURNTABLE':'SOLO BLADE TURNTABLE');
-  }
-
-  const previewGlove=isGloveCat?selected:KnivesSystem.getEquippedGlove(window.activeInventory);
-  const previewItem=isGloveCat?KnivesSystem.getEquippedKnife(window.activeInventory):selected;
-  mountArmoryCanvas(armoryInspectStage,previewItem,previewGlove,effectiveMode);
+  syncArmorySelectedInspector(selected,isWeaponCat,isGloveCat);
   updateArmoryBadges();
 }
 
@@ -1338,6 +1484,7 @@ function setArmoryTab(tab){
   stopRouletteAnimation();
   closeSellConfirmModal();
   if(tab!=='inventory'){
+    resetArmoryThumbQueue();
     bulkSellMode=false;
     bulkSelectedIds.clear();
   }
@@ -1368,6 +1515,7 @@ function openArmory(returnTo,initialTab){
   stopRouletteAnimation();
   closeSellConfirmModal();
   stopServersSubscription();
+  if(typeof WorkbenchPreview!=='undefined')WorkbenchPreview.stop();
   if(typeof CoursePreview3D!=='undefined')CoursePreview3D.stop();
   armoryReturnTarget=returnTo==='pause'?'pause':'menu';
   overlay.style.display='grid';
@@ -1392,6 +1540,7 @@ function openArmory(returnTo,initialTab){
 function closeArmory(){
   stopRouletteAnimation();
   closeSellConfirmModal();
+  resetArmoryThumbQueue();
   bulkSellMode=false;
   bulkSelectedIds.clear();
   ArmoryPreview.stop();
