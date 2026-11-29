@@ -1924,10 +1924,9 @@
           { itemKind: 'weapon', weaponType: 'rifle', skinId: 'cod_blood_cell' }
         ],
         classified: [
-          
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_aftershock' },
           { itemKind: 'weapon', weaponType: 'smg', skinId: 'cod_nebula' },
           { itemKind: 'weapon', weaponType: 'awp', skinId: 'cod_mercury' },
-          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_aftershock' },
           { itemKind: 'weapon', weaponType: 'honeybadger', skinId: 'cod_opal' },
           { itemKind: 'weapon', weaponType: 'deagle', skinId: 'cod_polyatomic' }
         ],
