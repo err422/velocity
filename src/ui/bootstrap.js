@@ -461,7 +461,8 @@ if(typeof CombatSystem.setOnCombatKill==='function'){
       }
     }catch(_){}
     if(!window.activeLoadouts||typeof LoadoutsSystem.recordCombatKillForCamos!=='function')return;
-    const res=LoadoutsSystem.recordCombatKillForCamos(window.activeLoadouts,killEv);
+    const camoKillEv=killEv.isBot?{...killEv,isBot:false}:killEv;
+    const res=LoadoutsSystem.recordCombatKillForCamos(window.activeLoadouts,camoKillEv);
     if(res&&res.changed){
       window.activeLoadouts=LoadoutsSystem.saveLocal(res.state);
       scheduleCloudLoadoutsSave();
