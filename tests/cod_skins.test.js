@@ -78,6 +78,36 @@ test('Prestige Vault and Phantom Relic cases drop curated new CoD weapon skins',
   }
 });
 
+
+test('Afterburn case includes the curated MP7 lineup and rolls StatTrak items', () => {
+  assert.ok(KnivesSystem.CASES.afterburn);
+  assert.equal(KnivesSystem.getCasePrice('afterburn'), 325);
+  const expected = [
+    'cod_bioluminescent', 'cod_polyatomic', 'cod_interstellar', 'cod_dark_spine',
+    'cod_retro_grid', 'cod_nebula', 'cod_borealis', 'cod_opal', 'cod_mercury',
+    'cod_kintsugi_porcelain', 'cod_constellation'
+  ];
+  const seen = new Set();
+  const mp7Skins = new Set();
+  let sawStatTrak = false;
+  const rng = makeRng(20261128);
+
+  for (let i = 0; i < 1200; i++) {
+    const drop = KnivesSystem.rollCaseDrop('afterburn', rng).winner;
+    assert.equal(drop.caseId, 'afterburn');
+    if (!KnivesSystem.isWeaponItem(drop)) continue;
+    seen.add(drop.skinId);
+    if (drop.weaponType === 'mp7') {
+      mp7Skins.add(drop.skinId);
+      if (drop.statTrak) sawStatTrak = true;
+    }
+  }
+
+  for (const skinId of expected) assert.ok(seen.has(skinId), `Afterburn should drop ${skinId}`);
+  assert.ok(mp7Skins.size >= 4, 'Afterburn should feature several distinct MP7 finishes');
+  assert.ok(sawStatTrak, 'MP7 drops should retain the existing StatTrak roll');
+});
+
 test('Weapon Prestige camos unlock strictly at Weapon Levels 8, 10, and 12', () => {
   const base = LoadoutsSystem.createDefaultLoadoutState();
   const lv1Status = LoadoutsSystem.getWeaponCamoStatus(base, 'rifle');
