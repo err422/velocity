@@ -390,7 +390,8 @@ function updateCombatHud(){
       hpFillEl.style.width=`${ns.localHp}%`;
       hpFillEl.style.background=ns.localHp>55?'#7dff9e':ns.localHp>25?'#ffd166':'#ff5470';
     }
-    const showSb=(window.isScoreboardHeld||ns.phase==='match_over')&&overlay.style.display==='none';
+    const finalKcPlaying=Boolean(window.KillcamSystem&&typeof window.KillcamSystem.isFinalKillcam==='function'&&window.KillcamSystem.isFinalKillcam());
+    const showSb=(window.isScoreboardHeld||(ns.phase==='match_over'&&!finalKcPlaying))&&overlay.style.display==='none';
     if(ns.phase==='match_over'&&overlay.style.display==='none'&&document.pointerLockElement===renderer.domElement){
       document.exitPointerLock?.();
     }

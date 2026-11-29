@@ -214,8 +214,21 @@ NetcodeSystem.setCallbacks({
   onBotEvent:(event)=>{if(window.ChatSystem)window.ChatSystem.handleGameEvent(event);},
   onBanner:(b)=>message(b.subtext?`${b.text} · ${b.subtext}`:b.text,{duration:b.durationMs||2000}),
   onLocalDamage:(pkt)=>{
-    if(!pkt||!pkt.killed)return;
+    if(!pkt)return;
     const ns=NetcodeSystem.getState();
+    const nowSec=performance.now()*0.001;
+    if(ns&&window.KillcamSystem&&typeof window.KillcamSystem.recordIncomingHit==='function'){
+      window.KillcamSystem.recordIncomingHit(ns.localUid,{
+        attackerUid:pkt.attackerUid||'env',
+        attackerName:pkt.attackerName||'HOSTILE',
+        damage:Number(pkt.damage)||0,
+        headshot:Boolean(pkt.headshot),
+        weaponId:pkt.slot||'rifle',
+        distance:Number(pkt.distance)||0,
+        nowSec
+      });
+    }
+    if(!pkt.killed)return;
     if(!ns||!ns.isArena||ns.phase==='match_over'||ns.mapId==='sandbox')return;
     if(window.KillcamSystem&&typeof window.KillcamSystem.startKillcam==='function'){
       window.KillcamSystem.startKillcam({
@@ -224,18 +237,28 @@ NetcodeSystem.setCallbacks({
         attackerTeam:pkt.attackerTeam||'',
         attackerLevel:pkt.attackerLevel||1,
         attackerPrestige:pkt.attackerPrestige||0,
+        camoId:pkt.attackerCamoId||'factory',
+        callingCardId:pkt.attackerCallingCardId||'cc_tactical_grid',
+        clanTag:pkt.attackerClanTag||'',
+        attachments:pkt.attackerAttachments||null,
         victimUid:ns.localUid,
+        victimName:ns.localName||'YOU',
         weaponId:pkt.slot||'rifle',
+        damage:Number(pkt.damage)||100,
         headshot:Boolean(pkt.headshot),
         distance:Number(pkt.distance)||0,
         killerPos:pkt.killerPos||null,
         victimPos:pkt.victimPos||{x:player.pos.x,y:player.pos.y,z:player.pos.z,yaw:player.yaw,pitch:player.pitch,eye:player.eye},
-        nowSec:performance.now()*0.001
+        nowSec
       });
     }
   },
   onLocalRespawn:(sp,refill)=>{
-    if(window.KillcamSystem&&typeof window.KillcamSystem.stop==='function')window.KillcamSystem.stop();
+    const ns=NetcodeSystem.getState();
+    if(window.KillcamSystem){
+      if(typeof window.KillcamSystem.clearDamageLedger==='function'&&ns)window.KillcamSystem.clearDamageLedger(ns.localUid);
+      if(typeof window.KillcamSystem.stop==='function')window.KillcamSystem.stop();
+    }
     respawnAtSpawn(sp,refill);
   },
   onSelectLoadout:(idx)=>{if(typeof window.applySavedLoadoutByIndex==='function')window.applySavedLoadoutByIndex(idx);},
@@ -269,7 +292,51 @@ NetcodeSystem.setCallbacks({
       :`${hs?'HEADSHOT':'ELIMINATION'} · +${fmtCoins(res.coinsEarned)}C`);
   },
   onMatchEnd:(info)=>{
-    if(window.KillcamSystem&&typeof window.KillcamSystem.stop==='function')window.KillcamSystem.stop();
+    const fk=info&&info.finalKill;
+    const canPlayFinal=Boolean(
+      fk&&fk.killerUid&&info&&info.mapId!=='sandbox'&&
+      window.KillcamSystem&&typeof window.KillcamSystem.startFinalKillcam==='function'
+    );
+    if(canPlayFinal){
+      window.KillcamSystem.startFinalKillcam({
+        attackerUid:fk.killerUid,
+        attackerName:fk.killerName||'WINNER',
+        attackerTeam:fk.killerTeam||fk.team||'',
+        attackerLevel:fk.killerLevel||1,
+        attackerPrestige:fk.killerPrestige||0,
+        camoId:fk.killerCamoId||'factory',
+        callingCardId:fk.killerCallingCardId||'cc_tactical_grid',
+        clanTag:fk.killerClanTag||'',
+        attachments:fk.killerAttachments||null,
+        victimUid:fk.victimUid||'',
+        victimName:fk.victimName||'TARGET',
+        weaponId:fk.slot||fk.weapon||'rifle',
+        damage:Number(fk.damage)||100,
+        headshot:Boolean(fk.headshot),
+        distance:Number(fk.distance)||0,
+        killerPos:fk.killerPos||null,
+        victimPos:fk.victimPos||null,
+        nowSec:performance.now()*0.001
+      },()=>{
+        if(typeof updateCombatHud==='function')updateCombatHud();
+      });
+      if(window.ChatSystem&&typeof window.ChatSystem.handleGameEvent==='function'){
+        window.ChatSystem.handleGameEvent({
+          type:'final_killcam',
+          killerUid:fk.killerUid,
+          killerName:fk.killerName||'WINNER',
+          victimUid:fk.victimUid||'',
+          victimName:fk.victimName||'TARGET',
+          weapon:fk.slot||fk.weapon||'rifle',
+          camoId:fk.killerCamoId||'factory',
+          headshot:Boolean(fk.headshot),
+          mapId:info.mapId,
+          mode:info.mode
+        });
+      }
+    }else if(window.KillcamSystem&&typeof window.KillcamSystem.stop==='function'){
+      window.KillcamSystem.stop();
+    }
     const reward=KnivesSystem.grantArenaReward(window.activeInventory,{won:Boolean(info&&info.isLocalWinner)});
     window.activeInventory=reward.inventory;
     persistInventorySummary(true);

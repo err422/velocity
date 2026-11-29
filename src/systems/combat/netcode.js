@@ -93,6 +93,14 @@
     return null;
   }
 
+  function getBotCosmeticsModule() {
+    if (root.BotCosmetics) return root.BotCosmetics;
+    if (typeof require === 'function') {
+      try { return require('../bots/botCosmetics.js'); } catch (_) { return null; }
+    }
+    return null;
+  }
+
   function planLobbyAutoFill(mode, currentPlayers, lobbyTargetSr, options) {
     const cleanMode = normalizeMode(mode);
     const list = Array.isArray(currentPlayers) ? currentPlayers.filter(Boolean) : [];
@@ -143,18 +151,35 @@
           };
       const botType = (slotIdx + idCounter) % 4;
       const uid = `${idPrefix}_${Date.now()}_${idCounter++}_${Math.floor(Math.random() * 999)}`;
+      const slotWep = weapons[(slotIdx + botType) % weapons.length];
+      const BC = getBotCosmeticsModule();
+      const cos = BC && typeof BC.buildBotIdentity === 'function'
+        ? BC.buildBotIdentity({
+            uid,
+            name: botName,
+            level: sbmm.level,
+            prestige: sbmm.prestige,
+            weaponId: slotWep,
+            skillRating: sbmm.skillRating
+          })
+        : { camoId: 'factory', callingCardId: 'cc_tactical_grid', clanTag: '', sweatFactor: 0.35, earlyFlex: false };
       return {
         uid,
         name: botName,
         isBot: true,
         botType,
         team: cleanMode === 'tdm_5v5' ? team : '',
-        slot: weapons[(slotIdx + botType) % weapons.length],
+        slot: slotWep,
         skillTier: sbmm.tier || 'solid',
         skillRating: sbmm.skillRating,
         level: sbmm.level,
         prestige: sbmm.prestige,
-        skillProfile: sbmm
+        skillProfile: sbmm,
+        camoId: cos.camoId,
+        callingCardId: cos.callingCardId,
+        clanTag: cos.clanTag,
+        sweatFactor: cos.sweatFactor,
+        earlyFlex: Boolean(cos.earlyFlex)
       };
     };
 
@@ -594,6 +619,7 @@
     hpSyncAccum = 0;
     scoreSyncAccum = 0;
     state.matchFirstBloodAwarded = false;
+    state._closeMatchEmitted = false;
     resetLocalMatchStats();
     resetMapVoteState();
   }
@@ -648,6 +674,12 @@
         level: Number(m.level) || 1,
         prestige: Number(m.prestige) || 0,
         skillProfile: m.skillProfile || null,
+        camoId: m.camoId || '',
+        callingCardId: m.callingCardId || '',
+        clanTag: typeof m.clanTag === 'string' ? m.clanTag : '',
+        sweatFactor: Number.isFinite(m.sweatFactor) ? m.sweatFactor : 0.35,
+        earlyFlex: Boolean(m.earlyFlex),
+        attachments: m.attachments || null,
         x: 0,
         y: 0,
         z: 0,
@@ -658,6 +690,24 @@
         lastAttackerSlot: 'void',
         lastDamagedAtMs: 0
       };
+      if (rec.isBot && !rec.camoId) {
+        const BC = getBotCosmeticsModule();
+        if (BC && typeof BC.buildBotIdentity === 'function') {
+          const cos = BC.buildBotIdentity({
+            uid: rec.uid,
+            name: rec.name,
+            level: rec.level,
+            prestige: rec.prestige,
+            weaponId: rec.slot,
+            skillRating: rec.skillRating
+          });
+          rec.camoId = cos.camoId;
+          rec.callingCardId = rec.callingCardId || cos.callingCardId;
+          rec.clanTag = rec.clanTag || cos.clanTag;
+          rec.sweatFactor = cos.sweatFactor;
+          rec.earlyFlex = Boolean(cos.earlyFlex);
+        }
+      }
       state.players.set(uid, rec);
     } else {
       if (name) rec.name = String(name).slice(0, 24);
@@ -667,6 +717,12 @@
       if (typeof m.team === 'string' && m.team) rec.team = m.team;
       if (m.skillProfile) rec.skillProfile = m.skillProfile;
       if (typeof m.skillTier === 'string' && m.skillTier) rec.skillTier = m.skillTier;
+      if (typeof m.camoId === 'string' && m.camoId) rec.camoId = m.camoId;
+      if (typeof m.callingCardId === 'string' && m.callingCardId) rec.callingCardId = m.callingCardId;
+      if (typeof m.clanTag === 'string') rec.clanTag = m.clanTag;
+      if (Number.isFinite(m.sweatFactor)) rec.sweatFactor = m.sweatFactor;
+      if (typeof m.earlyFlex === 'boolean') rec.earlyFlex = m.earlyFlex;
+      if (m.attachments) rec.attachments = m.attachments;
     }
     return rec;
   }
@@ -692,6 +748,12 @@
         level: Number(p.level) || 1,
         prestige: Number(p.prestige) || 0,
         skillProfile: p.isBot && p.skillProfile ? p.skillProfile : null,
+        camoId: p.camoId || 'factory',
+        callingCardId: p.callingCardId || 'cc_tactical_grid',
+        clanTag: p.clanTag || '',
+        sweatFactor: Number.isFinite(p.sweatFactor) ? p.sweatFactor : 0.35,
+        earlyFlex: Boolean(p.earlyFlex),
+        attachments: p.attachments || null,
         x: Number.isFinite(p.x) ? p.x : 0,
         y: Number.isFinite(p.y) ? p.y : 0,
         z: Number.isFinite(p.z) ? p.z : 0,
@@ -923,7 +985,12 @@
         skillRating: spec.skillRating,
         level: spec.level,
         prestige: spec.prestige,
-        skillProfile: spec.skillProfile
+        skillProfile: spec.skillProfile,
+        camoId: spec.camoId,
+        callingCardId: spec.callingCardId,
+        clanTag: spec.clanTag,
+        sweatFactor: spec.sweatFactor,
+        earlyFlex: spec.earlyFlex
       });
       rec.hp = 100;
       rec.alive = true;
@@ -944,6 +1011,10 @@
           hp: 100,
           alive: true,
           slot: rec.slot,
+          camoId: rec.camoId,
+          callingCardId: rec.callingCardId,
+          clanTag: rec.clanTag,
+          attachments: rec.attachments,
           snap: true
         });
       }
@@ -1657,12 +1728,33 @@
         if (state.mode === 'tdm_5v5' && (attacker.team === 'alpha' || attacker.team === 'bravo')) {
           state.teamScores[attacker.team] = (state.teamScores[attacker.team] || 0) + 1;
         }
+        const localEquip = (attacker.uid === state.localUid && root.CombatSystem && typeof root.CombatSystem.getLocalEquippedBuild === 'function')
+          ? root.CombatSystem.getLocalEquippedBuild()
+          : null;
+        const killerCamoId = (localEquip && localEquip.camoId) || attacker.camoId || 'factory';
+        const killerAttachments = (localEquip && localEquip.attachments) || attacker.attachments || null;
+        const killerCallingCardId = attacker.callingCardId || (attacker.isBot ? 'cc_tactical_grid' : 'cc_velocity_prime');
+        const killerClanTag = attacker.clanTag || (attacker.isBot ? '' : 'VELO');
+
         killInfo = {
           killerUid: attacker.uid,
           killerName: attacker.name,
+          killerTeam: attacker.team || '',
+          killerLevel: Number(attacker.level) || 1,
+          killerPrestige: Number(attacker.prestige) || 0,
+          killerCamoId,
+          killerCallingCardId,
+          killerClanTag,
+          killerAttachments,
+          killerPos: { x: attacker.x || 0, y: attacker.y || 0, z: attacker.z || 0, yaw: attacker.yaw || 0 },
+          victimUid,
           victimName: victim.name,
+          victimPos: { x: victim.x || 0, y: victim.y || 0, z: victim.z || 0, yaw: victim.yaw || 0 },
+          slot: slot || 'rifle',
           weapon: KILLFEED_WEAPON_NAMES[String(slot || 'rifle').toLowerCase()] || String(slot || 'RIFLE').toUpperCase(),
           headshot: Boolean(isHeadshot),
+          distance: Number(killDist.toFixed(1)),
+          damage: cleanDmg,
           team: attacker.team || ''
         };
       }
@@ -1675,6 +1767,14 @@
       }
     }
 
+    const attackerLocalBuild = (attacker && attacker.uid === state.localUid && root.CombatSystem && typeof root.CombatSystem.getLocalEquippedBuild === 'function')
+      ? root.CombatSystem.getLocalEquippedBuild()
+      : null;
+    const resolvedAttackerCamoId = (attackerLocalBuild && attackerLocalBuild.camoId) || (attacker && attacker.camoId) || 'factory';
+    const resolvedAttackerAttachments = (attackerLocalBuild && attackerLocalBuild.attachments) || (attacker && attacker.attachments) || null;
+    const resolvedAttackerCallingCardId = (attacker && attacker.callingCardId) || 'cc_tactical_grid';
+    const resolvedAttackerClanTag = (attacker && attacker.clanTag) || '';
+
     const dmgPacket = {
       t: 'damage_event',
       attackerUid: attacker ? attacker.uid : 'env',
@@ -1682,6 +1782,10 @@
       attackerTeam: attacker ? (attacker.team || '') : '',
       attackerLevel: attacker ? (Number(attacker.level) || 1) : 1,
       attackerPrestige: attacker ? (Number(attacker.prestige) || 0) : 0,
+      attackerCamoId: resolvedAttackerCamoId,
+      attackerCallingCardId: resolvedAttackerCallingCardId,
+      attackerClanTag: resolvedAttackerClanTag,
+      attackerAttachments: resolvedAttackerAttachments,
       killerPos: attacker ? { x: attacker.x, y: attacker.y, z: attacker.z, yaw: attacker.yaw || 0 } : null,
       victimPos: { x: victim.x, y: victim.y, z: victim.z, yaw: victim.yaw || 0 },
       victimUid,
@@ -1771,7 +1875,45 @@
           victimName: victim.name,
           killerName: attacker.name,
           weapon: slot || 'rifle',
+          camoId: resolvedAttackerCamoId,
           headshot: Boolean(isHeadshot),
+          mapId: state.mapId,
+          mode: state.mode
+        });
+      }
+
+      // Rare / Mastery camo callout trigger for BO2 lobby reactions
+      const BC = getBotCosmeticsModule();
+      const camoMeta = BC && typeof BC.getCamoMeta === 'function' ? BC.getCamoMeta(resolvedAttackerCamoId) : null;
+      if (camoMeta && (camoMeta.tier === 'mastery' || camoMeta.tier === 'signature')) {
+        callbacks.onBotEvent({
+          type: 'camo_flex',
+          attackerUid: attacker.uid,
+          attackerName: attacker.name,
+          victimUid: victim.uid,
+          victimName: victim.name,
+          camoId: resolvedAttackerCamoId,
+          camoName: camoMeta.name,
+          weapon: slot || 'rifle',
+          mapId: state.mapId,
+          mode: state.mode
+        });
+      }
+
+      // Close-match tension callout (TDM >= 26 within 3, or FFA >= 13)
+      const isCloseTdm = state.mode === 'tdm_5v5' &&
+        Math.max(state.teamScores.alpha || 0, state.teamScores.bravo || 0) >= (TDM_WIN_KILLS - 4) &&
+        Math.max(state.teamScores.alpha || 0, state.teamScores.bravo || 0) < TDM_WIN_KILLS &&
+        Math.abs((state.teamScores.alpha || 0) - (state.teamScores.bravo || 0)) <= 4;
+      const isCloseFfa = state.mode !== 'tdm_5v5' && attacker.kills >= (FFA_WIN_KILLS - 2) && attacker.kills < FFA_WIN_KILLS;
+      if ((isCloseTdm || isCloseFfa) && !state._closeMatchEmitted) {
+        state._closeMatchEmitted = true;
+        callbacks.onBotEvent({
+          type: 'close_match',
+          alphaScore: state.teamScores.alpha || 0,
+          bravoScore: state.teamScores.bravo || 0,
+          leaderName: attacker.name,
+          leaderKills: attacker.kills,
           mapId: state.mapId,
           mode: state.mode
         });
@@ -2125,7 +2267,13 @@
         skillRating: Number(item.skillRating) || 1000,
         level: Number(item.level) || 1,
         prestige: Number(item.prestige) || 0,
-        skillProfile: item.skillProfile || null
+        skillProfile: item.skillProfile || null,
+        camoId: item.camoId || '',
+        callingCardId: item.callingCardId || '',
+        clanTag: item.clanTag || '',
+        sweatFactor: Number.isFinite(item.sweatFactor) ? item.sweatFactor : 0.35,
+        earlyFlex: Boolean(item.earlyFlex),
+        attachments: item.attachments || null
       });
       rec.hp = item.hp;
       rec.alive = item.alive;
@@ -2159,6 +2307,10 @@
           hp: item.hp,
           alive: item.alive,
           slot: item.slot,
+          camoId: rec.camoId,
+          callingCardId: rec.callingCardId,
+          clanTag: rec.clanTag,
+          attachments: rec.attachments,
           ct: rec.ct
         });
       }

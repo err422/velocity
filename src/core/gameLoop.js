@@ -355,6 +355,7 @@ function render(dt){
     NetcodeSystem.update(dt,{x:_rp.x,y:_rp.y,z:_rp.z,yaw:p.yaw,slot:combatFrameState.activeSlot,ct:combatFrameState.chronoTier||0});
     const nsNow=NetcodeSystem.getState();
     if(nsNow&&nsNow.isArena&&nsNow.mapId!=='sandbox'&&window.KillcamSystem&&typeof window.KillcamSystem.recordSnapshot==='function'&&!killcamActive){
+      const localEq=typeof CombatSystem.getLocalEquippedBuild==='function'?CombatSystem.getLocalEquippedBuild():null;
       window.KillcamSystem.recordSnapshot(performance.now()*0.001,{
         uid:nsNow.localUid,
         x:_rp.x,
@@ -363,6 +364,10 @@ function render(dt){
         yaw:p.yaw,
         pitch:p.pitch,
         eye:p.eye,
+        ads:combatFrameState?combatFrameState.adsProgress:0,
+        posture:!p.grounded?'airborne':(p.low?'crouching':'standing'),
+        weaponId:(localEq&&localEq.weaponId)||(combatFrameState?combatFrameState.weaponId:'rifle'),
+        camoId:(localEq&&localEq.camoId)||'factory',
         alive:nsNow.localAlive!==false
       },nsNow.players);
     }
@@ -425,7 +430,13 @@ function frame(now){
   render(dt);
   renderer.render(scene,camera);
   const kcPlaying=Boolean(window.KillcamSystem&&typeof window.KillcamSystem.isActive==='function'&&window.KillcamSystem.isActive());
-  if(inLevel&&!pauseWorldViewActive&&!kcPlaying)ViewmodelSystem.render(renderer);
+  if(inLevel&&!pauseWorldViewActive){
+    if(kcPlaying&&typeof window.KillcamSystem.renderKillerViewmodel==='function'){
+      window.KillcamSystem.renderKillerViewmodel(renderer);
+    }else if(!kcPlaying){
+      ViewmodelSystem.render(renderer);
+    }
+  }
   if(isSoftwareGl)afterDraw(frame);
   else frameId=requestAnimationFrame(frame);
 }

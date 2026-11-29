@@ -21,16 +21,19 @@
   const EVENT_CHANCE = {
     bot_killed_player: 0.64,
     player_killed_bot: 0.62,
-    bot_killed_bot: 0.30,
+    bot_killed_bot: 0.36,
     void_fall: 0.88,
-    player_low_health: 0.34,
-    player_kill_streak: 0.74,
-    round_start: 0.40,
+    player_low_health: 0.36,
+    player_kill_streak: 0.78,
+    camo_flex: 0.44,
+    close_match: 0.95,
+    final_killcam: 1.0,
+    round_start: 0.42,
     match_over: 1.0,
     map_vote_cast: 0.84
   };
 
-  const HIGH_PRIORITY_EVENTS = new Set(['match_over', 'map_vote_cast', 'void_fall']);
+  const HIGH_PRIORITY_EVENTS = new Set(['match_over', 'map_vote_cast', 'void_fall', 'final_killcam', 'close_match']);
 
   function getBanterEngine() {
     if (root.BotBanterEngine) return root.BotBanterEngine;
@@ -128,7 +131,18 @@
     return (Array.isArray(state.players) ? state.players : [])
       .filter(function (player) { return player && player.isBot; })
       .map(function (bot) {
-        return { uid: bot.uid, name: bot.name, botType: bot.botType, alive: bot.alive !== false };
+        return {
+          uid: bot.uid,
+          name: bot.name,
+          botType: bot.botType,
+          alive: bot.alive !== false,
+          kills: Number(bot.kills) || 0,
+          deaths: Number(bot.deaths) || 0,
+          team: bot.team || '',
+          camoId: bot.camoId || 'factory',
+          level: Number(bot.level) || 1,
+          prestige: Number(bot.prestige) || 0
+        };
       });
   }
 
@@ -363,6 +377,10 @@
         sendBotLine(f.bot, f.text, f.delayMs, Boolean(f.allowDead), true);
       }
     }
+    if (sent && reaction.thirdLine && reaction.thirdLine.bot && reaction.thirdLine.text) {
+      const t3 = reaction.thirdLine;
+      sendBotLine(t3.bot, t3.text, t3.delayMs, Boolean(t3.allowDead), true);
+    }
     return sent;
   }
 
@@ -426,7 +444,7 @@
     const highReplyChance = Boolean(
       analysis.mentionedBot ||
       state.phase === 'match_over' ||
-      ['bot_accusation', 'hackusation', 'direct_insult', 'map_talk', 'camping_salt'].includes(analysis.intent)
+      ['bot_accusation', 'hackusation', 'direct_insult', 'map_talk', 'camping_salt', 'killcam_salt', 'camo_talk', 'mic_banter', 'rematch_1v1'].includes(analysis.intent)
     );
     const replyProb = highReplyChance ? 0.98 : 0.84;
     if (Math.random() > replyProb) return false;

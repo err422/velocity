@@ -56,7 +56,11 @@
       operatorRoot = VI.buildTacticalOperatorModel({
         detail: 'arena',
         accentColor,
-        isBot
+        isBot,
+        weaponId: opts.weaponId || opts.slot || 'rifle',
+        camoId: opts.camoId || 'factory',
+        attachments: opts.attachments || null,
+        targetRenderer: opts.targetRenderer || null
       });
       // Operator model faces +Z in studio showcase; arena avatars face -Z
       operatorRoot.rotation.y = Math.PI;

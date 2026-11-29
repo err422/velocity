@@ -2516,7 +2516,20 @@
         ? BAI.generatePlayerName(usedNames)
         : 'player' + (i + 1);
       usedNames.push(botName);
-      const visual = createAvatarMesh({ name: botName, accentColor: profile.color, isBot: true });
+      const BC = root.BotCosmetics;
+      const wLv = 6 + (i * 14) % 45;
+      const wPr = i >= 2 ? 1 : 0;
+      const wCos = BC && typeof BC.buildBotIdentity === 'function'
+        ? BC.buildBotIdentity({ uid: `warmup_bot_${i}`, name: botName, level: wLv, prestige: wPr, weaponId: profile.weapon, skillRating: 950 + i * 160 })
+        : { camoId: 'factory', callingCardId: 'cc_tactical_grid', clanTag: '', sweatFactor: 0.35 };
+      const visual = createAvatarMesh({
+        name: botName,
+        accentColor: profile.color,
+        isBot: true,
+        weaponId: profile.weapon,
+        camoId: wCos.camoId,
+        attachments: profile.attachments || null
+      });
       visual.headMesh.userData.botIndex = i;
       visual.headMesh.userData.hitbox = 'head';
       visual.bodyMesh.userData.botIndex = i;
@@ -2533,6 +2546,11 @@
             name: botName,
             profile,
             profileIndex: i,
+            level: wLv,
+            prestige: wPr,
+            camoId: wCos.camoId,
+            callingCardId: wCos.callingCardId,
+            clanTag: wCos.clanTag,
             visual,
             pos: sp,
             yaw
@@ -2611,7 +2629,11 @@
         } : {}),
         hp: Number.isFinite(player.hp) ? player.hp : 100,
         alive: player.alive !== false,
-        slot: player.slot || profile.weapon
+        slot: player.slot || profile.weapon,
+        camoId: player.camoId || 'factory',
+        callingCardId: player.callingCardId || 'cc_tactical_grid',
+        clanTag: player.clanTag || '',
+        attachments: player.attachments || profile.attachments || null
       });
       if (!avatar) continue;
       if (snap) {
@@ -2628,6 +2650,12 @@
               name: player.name || profile.name || `AI · ${profile.role}`,
               profile,
               profileIndex,
+              level: Number(player.level) || 1,
+              prestige: Number(player.prestige) || 0,
+              skillRating: Number(player.skillRating) || 1000,
+              camoId: player.camoId || 'factory',
+              callingCardId: player.callingCardId || 'cc_tactical_grid',
+              clanTag: player.clanTag || '',
               visual: avatar.visual,
               pos: avatar.pos,
               yaw: avatar.yaw,
@@ -2641,6 +2669,9 @@
         bot.skillProfile = player.skillProfile || null;
         bot.level = Number(player.level) || 1;
         bot.prestige = Number(player.prestige) || 0;
+        bot.camoId = player.camoId || bot.camoId || 'factory';
+        bot.callingCardId = player.callingCardId || bot.callingCardId || 'cc_tactical_grid';
+        bot.clanTag = player.clanTag || bot.clanTag || '';
         arenaBotAi.set(player.uid, bot);
       } else {
         const wasAlive = bot.alive;
@@ -2655,6 +2686,9 @@
         if (Number.isFinite(player.skillRating)) bot.skillRating = player.skillRating;
         if (Number.isFinite(player.level)) bot.level = player.level;
         if (Number.isFinite(player.prestige)) bot.prestige = player.prestige;
+        if (player.camoId) bot.camoId = player.camoId;
+        if (player.callingCardId) bot.callingCardId = player.callingCardId;
+        if (typeof player.clanTag === 'string') bot.clanTag = player.clanTag;
         if (!bot.alive) {
           bot.chronoTier = 0;
           bot.grapplePoint = null;
@@ -2790,8 +2824,24 @@
         avatar.targetPos.copy(bot.pos);
         avatar.yaw = bot.yaw;
         avatar.targetYaw = bot.yaw;
+        avatar.pitch = bot.pitch || 0;
+        avatar.adsWeight = bot.adsWeight || 0;
+        avatar.posture = bot.posture || 'standing';
         avatar.chronoTier = bot.chronoTier || 0;
         avatar.grapplePoint = bot.grapplePoint ? bot.grapplePoint : null;
+        const liveSlotWep = bot.activeWeaponSlot === 'secondary' && bot.secondaryBuild
+          ? bot.secondaryBuild.weaponId
+          : bot.profile.weapon;
+        if (liveSlotWep && liveSlotWep !== avatar.activeSlot) {
+          avatar.activeSlot = liveSlotWep;
+          if (VI && typeof VI.mountArenaOperatorWeapon === 'function' && avatar.visual && avatar.visual.operatorRoot) {
+            VI.mountArenaOperatorWeapon(avatar.visual.operatorRoot, {
+              weaponId: liveSlotWep,
+              camoId: avatar.camoId || bot.camoId || 'factory',
+              attachments: bot.activeWeaponSlot === 'secondary' ? bot.profile.secondaryAttachments : bot.profile.attachments
+            });
+          }
+        }
       }
 
       bot.poseTimer -= dt;
@@ -2830,7 +2880,17 @@
       const botType = info && Number.isFinite(info.botType) ? info.botType : 0;
       const teamColor = info && info.team === 'alpha' ? 0x38bdf8 : (info && info.team === 'bravo' ? 0xff5a3c : null);
       const color = teamColor || (isBot ? botPalette[botType % botPalette.length] : palette[remoteAvatars.size % palette.length]);
-      const visual = createAvatarMesh({ name: (info && info.name) || 'PLAYER', accentColor: color, isBot });
+      const initWeaponId = (info && info.slot) || (isBot ? getBotArchetypes()[botType % getBotArchetypes().length].weapon : 'rifle');
+      const initCamoId = (info && info.camoId) || 'factory';
+      const initAttachments = (info && info.attachments) || null;
+      const visual = createAvatarMesh({
+        name: (info && info.name) || 'PLAYER',
+        accentColor: color,
+        isBot,
+        weaponId: initWeaponId,
+        camoId: initCamoId,
+        attachments: initAttachments
+      });
       visual.headMesh.userData.remoteUid = uid;
       visual.headMesh.userData.hitbox = 'head';
       visual.bodyMesh.userData.remoteUid = uid;
@@ -2844,12 +2904,19 @@
         targetPos: new THREE.Vector3(0, 2, 0),
         yaw: 0,
         targetYaw: 0,
+        pitch: 0,
+        adsWeight: 0,
+        posture: 'standing',
         hp: 100,
         alive: true,
         isBot: Boolean(info && info.isBot),
         botType: info && Number.isFinite(info.botType) ? info.botType : null,
         team: (info && info.team) || '',
-        activeSlot: 'rifle',
+        activeSlot: initWeaponId,
+        camoId: initCamoId,
+        callingCardId: (info && info.callingCardId) || 'cc_tactical_grid',
+        clanTag: (info && info.clanTag) || '',
+        attachments: initAttachments,
         chronoTier: Number(info && info.ct) || 0,
         grapplePoint: null
       };
@@ -2884,9 +2951,26 @@
           updateAvatarGrappleVisual(entry.visual, null, null);
         }
       }
-      if (typeof info.slot === 'string') {
+      let weaponNeedsRemount = false;
+      if (typeof info.slot === 'string' && info.slot) {
+        if (entry.activeSlot !== info.slot) weaponNeedsRemount = true;
         entry.activeSlot = info.slot;
         entry.visual.gunBar.visible = info.slot !== 'knife' && info.slot !== 'melee';
+      }
+      if (typeof info.camoId === 'string' && info.camoId && entry.camoId !== info.camoId) {
+        entry.camoId = info.camoId;
+        weaponNeedsRemount = true;
+      }
+      if (typeof info.callingCardId === 'string' && info.callingCardId) entry.callingCardId = info.callingCardId;
+      if (typeof info.clanTag === 'string') entry.clanTag = info.clanTag;
+      if (info.attachments) entry.attachments = info.attachments;
+      if (weaponNeedsRemount && entry.activeSlot !== 'knife' && entry.activeSlot !== 'melee' &&
+          VI && typeof VI.mountArenaOperatorWeapon === 'function' && entry.visual && entry.visual.operatorRoot) {
+        VI.mountArenaOperatorWeapon(entry.visual.operatorRoot, {
+          weaponId: entry.activeSlot,
+          camoId: entry.camoId || 'factory',
+          attachments: entry.attachments || null
+        });
       }
       if (typeof info.ct === 'number') {
         entry.chronoTier = info.ct;
@@ -4064,6 +4148,40 @@
     clearRemoteAvatars,
     getRemoteAvatar: (uid) => remoteAvatars.get(uid) || null,
     getAllRemoteAvatars: () => Array.from(remoteAvatars.values()),
+    getRemoteAvatarPose: (uid) => {
+      const av = remoteAvatars.get(uid);
+      if (!av) return null;
+      const brain = arenaBotAi.get(uid);
+      return {
+        x: av.pos.x,
+        y: av.pos.y,
+        z: av.pos.z,
+        yaw: av.yaw,
+        pitch: brain ? (brain.pitch || 0) : (av.pitch || 0),
+        ads: brain ? (brain.adsWeight || 0) : (av.adsWeight || 0),
+        posture: brain ? (brain.posture || 'standing') : (av.posture || 'standing'),
+        weaponId: av.activeSlot || 'rifle',
+        camoId: av.camoId || 'factory',
+        alive: av.alive !== false
+      };
+    },
+    getLocalEquippedBuild: () => {
+      const b = getActiveBuild(state.activeSlot);
+      const weaponId = getActiveWeaponType(state.activeSlot);
+      let camoId = 'factory';
+      if (root.InventorySystem && typeof root.InventorySystem.getEquippedWeaponItem === 'function') {
+        const eq = root.InventorySystem.getEquippedWeaponItem(weaponId);
+        if (eq && eq.finishId) camoId = eq.finishId;
+      } else if (root.WeaponSkinsSystem && typeof root.WeaponSkinsSystem.getEquippedSkin === 'function') {
+        camoId = root.WeaponSkinsSystem.getEquippedSkin(weaponId) || 'factory';
+      }
+      return {
+        weaponId,
+        camoId,
+        attachments: b && b.attachments ? { ...b.attachments } : null,
+        adsWeight: state.adsProgress || 0
+      };
+    },
     devChargeScorestreak: (streakId) => {
       if (streakId && LS && LS.SCORESTREAKS && LS.SCORESTREAKS[streakId]) {
         state.scorestreakId = streakId;

@@ -7828,7 +7828,7 @@
   margin-top: 9px;
 }
 
-/* 9. Call of Duty-Style 3D Killcam Cinema Broadcast Overlay */
+/* 9. Call of Duty BO6 / MW3 3D Killcam & Final Killcam Broadcast Overlay */
 .killcam-hud.hidden {
   display: none !important;
 }
@@ -7847,9 +7847,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  padding: 14px 24px;
-  background: rgba(6, 10, 16, 0.92);
-  border-bottom: 2px solid rgba(239, 68, 68, 0.65);
+  padding: 13px 26px;
+  background: linear-gradient(180deg, rgba(5, 8, 14, 0.96) 0%, rgba(8, 12, 20, 0.88) 100%);
+  border-bottom: 2px solid #dc2626;
+}
+.killcam-hud[data-mode="final"] .kc-top-bar {
+  border-bottom: 2px solid #facc15;
+  background: linear-gradient(180deg, rgba(16, 12, 4, 0.96) 0%, rgba(12, 10, 6, 0.90) 100%);
 }
 .kc-top-left {
   display: flex;
@@ -7857,32 +7861,36 @@
   gap: 12px;
 }
 .kc-badge {
-  padding: 3px 9px;
-  border-radius: 3px;
+  padding: 4px 11px;
+  border-radius: 2px;
   background: #dc2626;
   color: #ffffff;
   font-family: var(--font-display);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 0.18em;
+}
+.killcam-hud[data-mode="final"] .kc-badge {
+  background: linear-gradient(90deg, #f59e0b, #facc15);
+  color: #111827;
 }
 .kc-timecode {
   font-family: var(--font-display);
   font-size: 12px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.15em;
   color: #e2e8f0;
 }
 .kc-slowmo {
-  padding: 2px 7px;
-  border: 1px solid rgba(250, 204, 21, 0.65);
-  border-radius: 3px;
-  background: rgba(250, 204, 21, 0.16);
+  padding: 2px 8px;
+  border: 1px solid rgba(250, 204, 21, 0.72);
+  border-radius: 2px;
+  background: rgba(250, 204, 21, 0.18);
   color: #fde047;
   font-family: var(--font-display);
   font-size: 10px;
   font-weight: 800;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.15em;
 }
 .kc-slowmo.hidden {
   display: none !important;
@@ -7892,8 +7900,126 @@
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.16em;
+  color: #cbd5e1;
+}
+.killcam-hud[data-mode="final"] .kc-top-right {
+  color: #fde047;
+}
+
+/* Projected Crimson YOU Target Chevron over Victim Rig */
+.kc-target-tag {
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  pointer-events: none;
+  will-change: transform;
+  z-index: 45;
+}
+.kc-target-tag.hidden {
+  display: none !important;
+}
+.kc-target-label {
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: rgba(220, 38, 38, 0.94);
+  color: #ffffff;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.14em;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.65);
+}
+.killcam-hud[data-mode="final"] .kc-target-label {
+  background: rgba(245, 158, 11, 0.95);
+  color: #0b1120;
+}
+.kc-target-chevron {
+  width: 0;
+  height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 7px solid #ef4444;
+}
+.killcam-hud[data-mode="final"] .kc-target-chevron {
+  border-top-color: #facc15;
+}
+
+/* Mid-Right BO6/MW3 Damage Taken Breakdown Card */
+.kc-damage-panel {
+  position: fixed;
+  right: 24px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 214px;
+  background: rgba(8, 12, 20, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-left: 3px solid #dc2626;
+  border-radius: 3px;
+  padding: 10px 12px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.52);
+}
+.killcam-hud[data-mode="final"] .kc-damage-panel {
+  border-left-color: #facc15;
+}
+.kc-dmg-hdr {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.16em;
+  color: #f87171;
+  margin-bottom: 8px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2);
+}
+.killcam-hud[data-mode="final"] .kc-dmg-hdr {
+  color: #facc15;
+}
+.kc-dmg-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px 10px;
+}
+.kc-dmg-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.kc-dmg-stat span {
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
   color: #94a3b8;
 }
+.kc-dmg-stat strong {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 900;
+  color: #f8fafc;
+}
+.kc-dmg-stat strong.kc-hs-accent {
+  color: #facc15;
+}
+.kc-dmg-assist {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-display);
+  font-size: 10px;
+  color: #cbd5e1;
+}
+.kc-dmg-assist strong {
+  color: #f87171;
+}
+
+/* Center Sightline Reticle & Hitmarker */
 .kc-reticle {
   position: fixed;
   top: 50%;
@@ -7925,8 +8051,8 @@
   position: fixed;
   top: 50%;
   left: 50%;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   transform: translate(-50%, -50%) rotate(45deg) scale(0.6);
   opacity: 0;
   transition: opacity 0.1s ease, transform 0.12s ease;
@@ -7938,25 +8064,35 @@
   background: #ff4d5e;
   box-shadow: 0 0 6px rgba(255, 77, 94, 0.85);
 }
+.killcam-hud[data-mode="final"] .kc-hitmarker::before,
+.killcam-hud[data-mode="final"] .kc-hitmarker::after {
+  background: #facc15;
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.9);
+}
 .kc-hitmarker::before {
-  top: 12px;
+  top: 13px;
   left: 0;
-  width: 28px;
+  width: 30px;
   height: 3px;
 }
 .kc-hitmarker::after {
-  left: 12px;
+  left: 13px;
   top: 0;
   width: 3px;
-  height: 28px;
+  height: 30px;
 }
 .kc-hitmarker.show {
   opacity: 1;
-  transform: translate(-50%, -50%) rotate(45deg) scale(1.1);
+  transform: translate(-50%, -50%) rotate(45deg) scale(1.12);
 }
+
+/* Bottom Broadcast Dock: Calling Card + Loadout Strip + Skip Button */
 .kc-bottom-bar {
-  background: rgba(6, 10, 16, 0.94);
+  background: rgba(6, 10, 16, 0.96);
   border-top: 1px solid rgba(148, 163, 184, 0.24);
+}
+.killcam-hud[data-mode="final"] .kc-bottom-bar {
+  border-top-color: rgba(250, 204, 21, 0.55);
 }
 .kc-progress-track {
   width: 100%;
@@ -7968,25 +8104,62 @@
   width: 0%;
   background: linear-gradient(90deg, #dc2626, #f97316, #fde047);
 }
+.killcam-hud[data-mode="final"] .kc-progress-fill {
+  background: linear-gradient(90deg, #d97706, #facc15, #fef08a);
+}
 .kc-bottom-inner {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 24px 14px;
+  gap: 18px;
+  padding: 10px 26px 12px;
 }
-.kc-killer-card {
+.kc-calling-card-wrap {
+  display: flex;
+  align-items: stretch;
+  gap: 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.kc-card-banner {
+  position: relative;
+  width: 340px;
+  height: 66px;
+  border-radius: 3px;
+  overflow: hidden;
+  border: 1px solid rgba(148, 163, 184, 0.34);
+  background: #0b1220;
+  flex-shrink: 0;
+}
+.killcam-hud[data-mode="final"] .kc-card-banner {
+  border-color: rgba(250, 204, 21, 0.65);
+}
+.kc-card-art {
+  position: absolute;
+  inset: 0;
+  opacity: 0.9;
+}
+.kc-card-art svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.kc-card-overlay {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  padding: 6px 10px;
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-width: 0;
+  gap: 10px;
+  background: linear-gradient(90deg, rgba(6, 10, 18, 0.88) 0%, rgba(6, 10, 18, 0.68) 68%, rgba(6, 10, 18, 0.28) 100%);
 }
 .kc-emblem {
   flex-shrink: 0;
   display: flex;
   align-items: center;
 }
-.kc-killer-meta {
+.kc-card-identity {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -7994,49 +8167,125 @@
 }
 .kc-killed-by {
   font-family: var(--font-display);
-  font-size: 9.5px;
-  font-weight: 800;
+  font-size: 9px;
+  font-weight: 900;
   letter-spacing: 0.16em;
   color: #f87171;
+}
+.killcam-hud[data-mode="final"] .kc-killed-by {
+  color: #facc15;
 }
 .kc-killer-line {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 .kc-rank-tag {
-  padding: 1px 6px;
-  border: 1px solid rgba(56, 189, 248, 0.36);
-  border-radius: 3px;
-  background: rgba(14, 34, 52, 0.85);
+  padding: 1px 5px;
+  border: 1px solid rgba(56, 189, 248, 0.42);
+  border-radius: 2px;
+  background: rgba(14, 34, 52, 0.92);
   color: #7dd3fc;
   font-family: var(--font-display);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+.kc-clan-tag {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 800;
+  color: #facc15;
+  white-space: nowrap;
 }
 .kc-killer-name {
   font-family: var(--font-display);
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 16px;
+  font-weight: 900;
   color: #ffffff;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .kc-killer-name.alpha { color: #38bdf8; }
 .kc-killer-name.bravo { color: #ff6b52; }
-.kc-weapon-line {
+
+/* Killer Weapon + Camo + Attachments Loadout Strip */
+.kc-loadout-strip {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 16px;
+  border-left: 1px solid rgba(148, 163, 184, 0.24);
+  flex: 1 1 auto;
+  min-width: 220px;
+}
+.kc-loadout-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: nowrap;
+}
+.kc-wep-name {
   font-family: var(--font-display);
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #f8fafc;
+  white-space: nowrap;
+}
+.kc-camo-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid rgba(148, 163, 184, 0.3);
+  border-radius: 2px;
+  background: rgba(15, 23, 42, 0.88);
+  color: #e2e8f0;
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
   letter-spacing: 0.1em;
-  color: #cbd5e1;
+  white-space: nowrap;
+}
+.kc-camo-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.kc-attach-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.kc-attach-item {
+  font-family: var(--font-display);
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #94a3b8;
+  padding: 1px 6px;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 2px;
+  background: rgba(15, 23, 42, 0.7);
+  white-space: nowrap;
 }
 .kc-skip-btn {
   pointer-events: auto;
-  padding: 9px 16px;
-  border: 1px solid rgba(248, 250, 252, 0.35);
-  border-radius: 4px;
-  background: rgba(15, 23, 42, 0.92);
+  width: auto;
+  flex: 0 0 auto;
+  padding: 10px 18px;
+  border: 1px solid rgba(248, 250, 252, 0.36);
+  border-radius: 3px;
+  background: rgba(15, 23, 42, 0.94);
   color: #f8fafc;
   font-family: var(--font-display);
   font-size: 11px;
@@ -8048,19 +8297,27 @@
 }
 .kc-skip-btn:hover {
   border-color: #38bdf8;
-  background: rgba(14, 42, 68, 0.96);
+  background: rgba(14, 42, 68, 0.98);
 }
 .kc-skip-btn.locked {
   opacity: 0.42;
   cursor: default;
 }
 
+@media (max-width: 900px) {
+  .kc-damage-panel { right: 12px; width: 174px; padding: 8px 10px; }
+  .kc-card-banner { width: 244px; height: 60px; }
+}
 @media (max-width: 720px) {
   .kc-top-bar { padding: 10px 14px; }
+  .kc-damage-panel { top: 68px; transform: none; right: 10px; width: 162px; }
   .kc-bottom-inner { padding: 10px 14px; flex-wrap: wrap; }
-  .kc-killer-name { font-size: 15px; }
+  .kc-calling-card-wrap { flex-direction: column; width: 100%; }
+  .kc-card-banner { width: 100%; }
+  .kc-loadout-strip { border-left: none; padding: 4px 0 0; }
   .kc-skip-btn { width: 100%; text-align: center; }
 }
+
 
 
 

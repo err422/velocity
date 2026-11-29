@@ -750,6 +750,37 @@
     return BOT_ARCHETYPES[idx];
   }
 
+  function computeHumanBotProfile(level, prestige, skillRating, skillOverride) {
+    const lv = Math.max(1, Math.min(55, Math.floor(Number(level) || 1)));
+    const pr = Math.max(0, Math.min(10, Math.floor(Number(prestige) || 0)));
+    const sr = Number.isFinite(skillRating) ? Number(skillRating) : (skillOverride && Number.isFinite(skillOverride.sr) ? Number(skillOverride.sr) : 1000);
+    let sweat = 0.35;
+    if (root.BotCosmetics && typeof root.BotCosmetics.computeSweatFactor === 'function') {
+      sweat = root.BotCosmetics.computeSweatFactor(lv, pr, sr);
+    } else {
+      const lvNorm = (lv - 1) / 54;
+      const prNorm = Math.min(1, pr / 8);
+      const srNorm = clamp((sr - 650) / 1450, 0, 1);
+      sweat = clamp(lvNorm * 0.36 + prNorm * 0.44 + srNorm * 0.24, 0, 1);
+    }
+    return {
+      level: lv,
+      prestige: pr,
+      sweatFactor: Number(sweat.toFixed(3)),
+      reactionSec: Number((0.36 - sweat * 0.21).toFixed(3)),
+      peekChance: Number((0.06 + sweat * 0.62).toFixed(3)),
+      slideCancelChance: Number((0.04 + sweat * 0.56).toFixed(3)),
+      jumpshotChance: Number((0.03 + sweat * 0.48).toFixed(3)),
+      dropshotChance: Number((sweat >= 0.62 ? (sweat - 0.54) * 0.58 : 0).toFixed(3)),
+      coverRetreatHp: Math.round(24 + sweat * 22),
+      counterStrafeStrength: Number((0.16 + sweat * 0.78).toFixed(3)),
+      preAimSpeed: Number((4.4 + sweat * 5.4).toFixed(2)),
+      aimOvershootAmp: Number((0.052 - sweat * 0.030).toFixed(4)),
+      strafeMinSec: Number((0.56 - sweat * 0.28).toFixed(3)),
+      strafeMaxSec: Number((1.12 - sweat * 0.46).toFixed(3))
+    };
+  }
+
   // ---------- Bot State Factory & Reset ----------
   function createBotState(opts) {
     const o = opts || {};
@@ -763,6 +794,10 @@
     const sy = o.pos ? o.pos.y : 0;
     const sz = o.pos ? o.pos.z : 0;
     const yaw = Number(o.yaw) || 0;
+    const level = Number.isFinite(o.level) ? o.level : 1;
+    const prestige = Number.isFinite(o.prestige) ? o.prestige : 0;
+    const skillRating = Number.isFinite(o.skillRating) ? o.skillRating : 1000;
+    const humanProfile = computeHumanBotProfile(level, prestige, skillRating);
 
     return {
       index: typeof o.index === 'number' ? o.index : 0,
@@ -856,6 +891,32 @@
       targetSampleValid: false,
       targetUid: '',
 
+      // Rank-scaled humanlike CoD movement, posture & cosmetic identity
+      level,
+      prestige,
+      skillRating,
+      sweatFactor: humanProfile.sweatFactor,
+      camoId: o.camoId || 'factory',
+      callingCardId: o.callingCardId || 'cc_tactical_grid',
+      clanTag: o.clanTag || '',
+      peekMode: 'none',
+      peekTimer: 0,
+      peekCd: 0.9 + (o.index || 0) * 0.2,
+      peekDir: (o.index || 0) % 2 === 0 ? 1 : -1,
+      slideCancelTimer: 0,
+      counterStrafeTimer: 0,
+      dropshotTimer: 0,
+      dropshotCd: 1.5,
+      coverHoldTimer: 0,
+      adsWeight: 0,
+      posture: 'standing',
+      recoilKick: 0,
+      strafeLean: 0,
+      wasSeeingTarget: false,
+      flickOvershootTimer: 0,
+      flickOvershootSign: (o.index || 0) % 2 === 0 ? 1 : -1,
+      lastShotTimeSec: 0,
+
       // Visual & netcode sync helpers
       strideClock: (o.index || 0) * 1.3,
       poseTimer: 0
@@ -917,6 +978,20 @@
     bot.aimDir.x = -Math.sin(bot.yaw);
     bot.aimDir.y = 0;
     bot.aimDir.z = -Math.cos(bot.yaw);
+    bot.peekMode = 'none';
+    bot.peekTimer = 0;
+    bot.peekCd = 0.8;
+    bot.slideCancelTimer = 0;
+    bot.counterStrafeTimer = 0;
+    bot.dropshotTimer = 0;
+    bot.dropshotCd = 1.4;
+    bot.coverHoldTimer = 0;
+    bot.adsWeight = 0;
+    bot.posture = 'standing';
+    bot.recoilKick = 0;
+    bot.strafeLean = 0;
+    bot.wasSeeingTarget = false;
+    bot.flickOvershootTimer = 0;
     if (bot.visual && bot.visual.group) {
       bot.visual.group.position.set(bot.pos.x, bot.pos.y, bot.pos.z);
       bot.visual.group.rotation.y = bot.yaw;
@@ -1530,6 +1605,9 @@
       }
     }
 
+    bot.recoilKick = Math.min(1, (bot.recoilKick || 0) + (build.weaponId === 'awp' || build.weaponId === 'shotgun' ? 0.95 : 0.42));
+    bot.lastShotTimeSec = Date.now() * 0.001;
+
     if (callbacks && typeof callbacks.onShot === 'function' && firstEndPt) {
       callbacks.onShot(bot, _vOrigin, firstEndPt, build.weaponId);
     }
@@ -1585,6 +1663,9 @@
     if (clampedDt <= 0) return;
 
     const skill = (ctx && ctx.skillOverride) ? resolveBotSkillOverride(ctx.skillOverride) : getActiveSkill();
+    const humanProfile = computeHumanBotProfile(bot.level, bot.prestige, bot.skillRating, skill);
+    bot.sweatFactor = humanProfile.sweatFactor;
+    const effectiveReactionSec = clamp((skill.reactionSec * 0.55) + (humanProfile.reactionSec * 0.45), 0.14, 0.52);
     const solidMeshes = (ctx && ctx.solidMeshes) || [];
     const target = ctx && ctx.target;
     const targetPos = target && target.position;
@@ -1605,6 +1686,18 @@
     if (bot.grappleCd > 0) bot.grappleCd = Math.max(0, bot.grappleCd - clampedDt);
     if (bot.chronoCooldown > 0) bot.chronoCooldown = Math.max(0, bot.chronoCooldown - clampedDt);
     if (bot.coverTimer > 0) bot.coverTimer = Math.max(0, bot.coverTimer - clampedDt);
+    if (bot.peekTimer > 0) {
+      bot.peekTimer = Math.max(0, bot.peekTimer - clampedDt);
+      if (bot.peekTimer === 0) bot.peekMode = 'none';
+    }
+    if (bot.peekCd > 0) bot.peekCd = Math.max(0, bot.peekCd - clampedDt);
+    if (bot.slideCancelTimer > 0) bot.slideCancelTimer = Math.max(0, bot.slideCancelTimer - clampedDt);
+    if (bot.counterStrafeTimer > 0) bot.counterStrafeTimer = Math.max(0, bot.counterStrafeTimer - clampedDt);
+    if (bot.dropshotTimer > 0) bot.dropshotTimer = Math.max(0, bot.dropshotTimer - clampedDt);
+    if (bot.dropshotCd > 0) bot.dropshotCd = Math.max(0, bot.dropshotCd - clampedDt);
+    if (bot.coverHoldTimer > 0) bot.coverHoldTimer = Math.max(0, bot.coverHoldTimer - clampedDt);
+    if (bot.flickOvershootTimer > 0) bot.flickOvershootTimer = Math.max(0, bot.flickOvershootTimer - clampedDt);
+    if (bot.recoilKick > 0) bot.recoilKick = Math.max(0, bot.recoilKick - clampedDt * 6.8);
     bot.lastKnownAge += clampedDt;
 
     if (bot.reloadTimer > 0) {
@@ -1680,10 +1773,15 @@
           const pz = bot.targetVel.z - uz * radial;
           targetPerpSpeed = Math.hypot(px, py, pz);
         }
-      } else if (bot.reactionTimer < skill.reactionSec) {
-        bot.reactionTimer = Math.min(skill.reactionSec, bot.reactionTimer + clampedDt * 1.4);
+      } else if (bot.reactionTimer < effectiveReactionSec) {
+        bot.reactionTimer = Math.min(effectiveReactionSec, bot.reactionTimer + clampedDt * 1.45);
       }
     }
+    if (canSee && !bot.wasSeeingTarget) {
+      bot.flickOvershootTimer = 0.14 + (1 - humanProfile.sweatFactor) * 0.08;
+      bot.flickOvershootSign = Math.random() < 0.5 ? -1 : 1;
+    }
+    bot.wasSeeingTarget = canSee;
 
     // 2. Smart Weapon Swap (Marksman AWP pulls Deagle inside 11.5m; Breacher pulls Deagle at > 25m)
     if (bot.secondaryBuild && bot.reloadTimer <= 0 && targetAlive) {
@@ -1757,26 +1855,39 @@
     // Personal slow-mo moveDt preserves 100% velocity vector on release!
     const moveDt = clampedDt * bot.chronoTimeScale;
 
-    // 4. Tactical Movement Brain: Cover, Flanking, Grappling, Bursting, Sliding, Jumping
+    // 4. Tactical Movement Brain: Rank-Scaled Humanlike Peeking, Slide-Cancel, Counter-Strafe, Cover Retreat, Jumpshot & Dropshot
     _vMove.set(0, 0, 0);
     let wantsJump = false;
     let wantsSlide = false;
 
-    const lowHp = bot.hp <= 40;
+    const lowHp = bot.hp <= humanProfile.coverRetreatHp;
     const isReloading = bot.reloadTimer > 0;
-    const needCover = (lowHp || isReloading) && canSee && targetAlive;
+    const needCover = ((lowHp || isReloading) && canSee && targetAlive) || (bot.coverHoldTimer > 0 && (lowHp || isReloading));
 
-    // Strafe cadence & tactical intent switching
+    // Asymmetric non-metronomic strafe rhythm (faster + occasional quick micro-feint on sweats)
     bot.strafeTimer -= clampedDt;
     if (bot.strafeTimer <= 0) {
       bot.strafeSign = -bot.strafeSign;
-      bot.strafeTimer = 0.45 + Math.random() * 0.75;
+      const isFeint = Math.random() < (0.24 * humanProfile.sweatFactor);
+      const span = Math.max(0.12, humanProfile.strafeMaxSec - humanProfile.strafeMinSec);
+      bot.strafeTimer = isFeint
+        ? (0.16 + Math.random() * 0.14)
+        : (humanProfile.strafeMinSec + Math.random() * span);
     }
 
     bot.intentTimer -= clampedDt;
     if (bot.intentTimer <= 0 && targetAlive) {
       bot.combatIntent = chooseBotMovementIntent(dist, bot.profile.preferredRange, isReloading || lowHp, Math.random());
-      bot.intentTimer = 0.65 + Math.random() * 0.85;
+      bot.intentTimer = 0.58 + Math.random() * 0.78;
+    }
+
+    // Active Slide-Cancel: pop out of a slide mid-way with a crisp jump burst on sweats
+    if (bot.sliding && bot.slideCancelTimer > 0 && bot.slideCancelTimer <= clampedDt * 1.5 && bot.grounded) {
+      wantsJump = true;
+      wantsSlide = false;
+      bot.sliding = false;
+      bot.low = false;
+      bot.slideCancelTimer = 0;
     }
 
     // Immediate Evasive Kinetic Burst when taking damage!
@@ -1804,8 +1915,10 @@
         _vMove.set(bot.coverPoint.x - bot.pos.x, 0, bot.coverPoint.z - bot.pos.z);
         if (_vMove.lengthSq() < 2.2) {
           _vMove.set(0, 0, 0);
+          // Hold briefly in cover to finish reload/heal before re-challenging from an angle
+          if (bot.coverHoldTimer <= 0) bot.coverHoldTimer = 0.55 + (1 - humanProfile.sweatFactor) * 0.35;
         } else {
-          wantsSlide = bot.grounded && Math.hypot(bot.vel.x, bot.vel.z) > 7.8;
+          wantsSlide = bot.grounded && Math.hypot(bot.vel.x, bot.vel.z) > 7.4;
         }
       } else {
         // Disengage laterally away from enemy
@@ -1825,27 +1938,53 @@
       }
     } else if (canSee && targetAlive) {
       bot.coverPoint = null;
+      bot.coverHoldTimer = 0;
       _vToTarget.set(targetPos.x - bot.pos.x, 0, targetPos.z - bot.pos.z);
       const tLen = Math.max(0.001, _vToTarget.length());
       _vToTarget.divideScalar(tLen);
       _vRight.set(-_vToTarget.z * bot.strafeSign, 0, _vToTarget.x * bot.strafeSign);
 
-      if (bot.combatIntent === 'advance') {
+      // Counter-strafe micro-brake before rifle/AWP/deagle precision bursts on sweats
+      const isPrecisionWep = activeBuild.weaponId === 'rifle' || activeBuild.weaponId === 'awp' || activeBuild.weaponId === 'deagle' || activeBuild.weaponId === 'revolver';
+      if (isPrecisionWep && bot.grounded && bot.counterStrafeTimer <= 0 && bot.fireCooldown <= 0.09 &&
+          dist > 11 && Math.random() < humanProfile.counterStrafeStrength * clampedDt * 2.8) {
+        bot.counterStrafeTimer = 0.09 + Math.random() * 0.06;
+      }
+
+      // Prestige dropshot crouch-dip in close/mid 1v1 gunfights
+      if (bot.dropshotTimer <= 0 && bot.dropshotCd <= 0 && bot.grounded && !bot.sliding &&
+          dist < 16 && dist > 3.5 && humanProfile.dropshotChance > 0 &&
+          Math.random() < humanProfile.dropshotChance * clampedDt * 1.8) {
+        bot.dropshotTimer = 0.38 + Math.random() * 0.24;
+        bot.dropshotCd = 3.6;
+      }
+
+      if (bot.counterStrafeTimer > 0) {
+        // Brief counter-strafe brake to stabilize shot grouping
+        _vMove.copy(_vRight).multiplyScalar(-0.22);
+      } else if (bot.combatIntent === 'advance') {
         _vMove.copy(_vToTarget).multiplyScalar(0.86).addScaledVector(_vRight, 0.52);
-        wantsSlide = bot.grounded && dist < 16 && dist > 6 && Math.random() < bot.profile.slideBias * 0.05;
-        wantsJump = bot.grounded && dist > 14 && Math.random() < 0.07;
+        const trySlide = bot.grounded && dist < 17 && dist > 5.5 && Math.random() < (bot.profile.slideBias * 0.04 + humanProfile.slideCancelChance * 0.045);
+        if (trySlide) {
+          wantsSlide = true;
+          if (Math.random() < humanProfile.slideCancelChance) {
+            bot.slideCancelTimer = 0.24 + Math.random() * 0.16;
+          }
+        }
+        wantsJump = wantsJump || (bot.grounded && dist < 14 && Math.random() < humanProfile.jumpshotChance * clampedDt * 2.4);
       } else if (bot.combatIntent === 'disengage') {
         _vMove.copy(_vToTarget).multiplyScalar(-0.78).addScaledVector(_vRight, 0.68);
-        wantsJump = bot.grounded && Math.random() < 0.06;
+        wantsJump = wantsJump || (bot.grounded && Math.random() < 0.06);
       } else if (bot.combatIntent === 'hold' && activeBuild.weaponId === 'awp') {
-        // Marksman micro-strafes or jump-peeks
-        _vMove.copy(_vRight).multiplyScalar(0.32);
-        if (bot.grounded && bot.chronoCooldown <= 0.1 && Math.random() < 0.04) wantsJump = true;
+        // Marksman jiggle-peeks / jump-peeks
+        _vMove.copy(_vRight).multiplyScalar(0.38);
+        if (bot.grounded && bot.chronoCooldown <= 0.1 && Math.random() < (0.03 + humanProfile.peekChance * 0.035)) wantsJump = true;
       } else {
-        // Active combat strafing + counter-strafing
+        // Active combat strafing + rank-scaled CQB jumpshotting
         const radialAdjust = dist > bot.profile.maxRange ? 0.35 : (dist < bot.profile.minRange ? -0.42 : 0.06);
         _vMove.copy(_vRight).multiplyScalar(0.95).addScaledVector(_vToTarget, radialAdjust);
-        if (bot.grounded && Math.random() < 0.035 * skill.abilityRate) wantsJump = true;
+        const jumpProb = dist < 13.5 ? (0.02 + humanProfile.jumpshotChance * 0.055) : (0.025 * skill.abilityRate);
+        if (bot.grounded && Math.random() < jumpProb) wantsJump = true;
       }
 
       // Aggressive Kinetic Burst to close distance (Flanker / Breacher)
@@ -1877,15 +2016,50 @@
         }
       }
     } else if (bot.hasLastKnown && bot.lastKnownAge < 9.5) {
-      // Hunt last known enemy location
+      // Hunt last known enemy location with rank-scaled corner peeking (jiggle / wide-swing / jump-peek)
       _vMove.set(bot.lastKnownTarget.x - bot.pos.x, 0, bot.lastKnownTarget.z - bot.pos.z);
       const rem = _vMove.length();
       if (rem < 2.2) {
         bot.hasLastKnown = false;
       } else {
         _vMove.divideScalar(rem);
-        // Bunny-hop while rotating/hunting
-        wantsJump = bot.grounded && Math.hypot(bot.vel.x, bot.vel.z) > 7.5 && Math.random() < 0.12;
+        _vRight.set(-_vMove.z * bot.peekDir, 0, _vMove.x * bot.peekDir);
+
+        // Trigger deliberate corner peek when approaching last-known contact
+        if (bot.peekMode === 'none' && bot.peekCd <= 0 && rem > 4.5 && rem < 19 && Math.random() < humanProfile.peekChance * clampedDt * 2.2) {
+          const rPeek = Math.random();
+          bot.peekDir = Math.random() < 0.5 ? 1 : -1;
+          if (rPeek < 0.36) {
+            bot.peekMode = 'jiggle';
+            bot.peekTimer = 0.42;
+          } else if (rPeek < 0.72) {
+            bot.peekMode = 'wide';
+            bot.peekTimer = 0.52;
+          } else {
+            bot.peekMode = 'jump';
+            bot.peekTimer = 0.46;
+            if (bot.grounded) wantsJump = true;
+          }
+          bot.peekCd = 1.8 - humanProfile.sweatFactor * 0.75;
+        }
+
+        if (bot.peekMode === 'jiggle') {
+          const jSign = bot.peekTimer > 0.21 ? 1 : -1;
+          _vMove.multiplyScalar(0.32).addScaledVector(_vRight, 0.92 * jSign);
+        } else if (bot.peekMode === 'wide') {
+          _vMove.multiplyScalar(0.74).addScaledVector(_vRight, 0.85);
+          if (bot.grounded && Math.hypot(bot.vel.x, bot.vel.z) > 7.4 && Math.random() < humanProfile.slideCancelChance * 0.25) {
+            wantsSlide = true;
+            bot.slideCancelTimer = 0.26;
+          }
+        } else if (bot.peekMode === 'jump') {
+          _vMove.multiplyScalar(0.78).addScaledVector(_vRight, 0.65);
+          if (bot.grounded) wantsJump = true;
+        } else {
+          // Bunny-hop while rotating/hunting
+          wantsJump = wantsJump || (bot.grounded && Math.hypot(bot.vel.x, bot.vel.z) > 7.5 && Math.random() < 0.10 + humanProfile.sweatFactor * 0.08);
+        }
+
         if (abilitiesAllowed && !bot.grapplePoint && bot.grappleCd <= 0 &&
             (bot.lastKnownTarget.y > bot.pos.y + 2.6 || rem > 20) && Math.random() < 0.05) {
           const gp = findGrappleAnchor(bot, bot.lastKnownTarget, solidMeshes, true, false);
@@ -1975,11 +2149,14 @@
       _vOrigin.set(bot.pos.x, bot.pos.y + (bot.low ? 1.05 : 1.52), bot.pos.z);
       _vAimDesired.subVectors(_vLeadPos, _vOrigin).normalize();
 
-      // Natural human micro-sway (tightens heavily on stationary targets so standing still is still punished)
+      // Natural human micro-sway + subtle initial flick micro-overshoot
       bot.aimSwayPhase = (bot.aimSwayPhase || 0) + clampedDt * 3.1;
       const swayScale = (targetPerpSpeed < 1.5 ? 0.22 : 1.0) * (bot.chronoActive ? 0.65 : 1.0);
       const swayAmp = (skill.aimSwayAmp || 0.018) * swayScale;
-      if (swayAmp > 0.0005) {
+      const overshoot = bot.flickOvershootTimer > 0
+        ? Math.sin((bot.flickOvershootTimer / 0.18) * Math.PI) * humanProfile.aimOvershootAmp * (bot.flickOvershootSign || 1)
+        : 0;
+      if (swayAmp > 0.0005 || Math.abs(overshoot) > 0.0005) {
         _vRight.crossVectors(_vAimDesired, _vWorldUp);
         if (_vRight.lengthSq() > 0.001) {
           _vRight.normalize();
@@ -1987,7 +2164,7 @@
           const swX = Math.sin(bot.aimSwayPhase) * 0.72 + Math.sin(bot.aimSwayPhase * 2.13) * 0.28;
           const swY = Math.cos(bot.aimSwayPhase * 0.83) * 0.65 + Math.sin(bot.aimSwayPhase * 1.67) * 0.35;
           _vAimDesired
-            .addScaledVector(_vRight, swX * swayAmp)
+            .addScaledVector(_vRight, swX * swayAmp + overshoot)
             .addScaledVector(_vUp, swY * swayAmp * 0.65)
             .normalize();
         }
@@ -1996,8 +2173,9 @@
       // Rotate bot.aimDir toward _vAimDesired capped by skill.aimTurnRate (in real world dt!)
       const dot = clamp(bot.aimDir.dot(_vAimDesired), -1, 1);
       const angleErr = Math.acos(dot);
-      // Modest tracking focus while bot is in Chrono Hangtime
-      const maxStep = skill.aimTurnRate * (bot.chronoActive ? 1.12 : 1.0) * clampedDt;
+      // Smooth S-curve acceleration on wide turns, crisp tracking close to target
+      const sweatTurnMult = 0.88 + humanProfile.sweatFactor * 0.26;
+      const maxStep = skill.aimTurnRate * sweatTurnMult * (bot.chronoActive ? 1.12 : 1.0) * clampedDt;
       if (angleErr <= maxStep || angleErr < 0.0005) {
         bot.aimDir.copy(_vAimDesired);
       } else {
@@ -2005,8 +2183,14 @@
         bot.aimDir.lerp(_vAimDesired, frac).normalize();
       }
 
-      // Face body yaw toward tracked aimDir
+      // Face body yaw & pitch toward tracked aimDir
       bot.yaw = Math.atan2(-bot.aimDir.x, -bot.aimDir.z);
+      bot.pitch = Math.asin(clamp(bot.aimDir.y, -0.82, 0.82));
+
+      // Smooth ADS raise when actively aiming at target
+      const wantAds = bot.reloadTimer <= 0 && (dist > 6.5 || activeBuild.weaponId === 'awp' || activeBuild.weaponId === 'rifle');
+      const adsTarget = wantAds ? 1 : 0.25;
+      bot.adsWeight += (adsTarget - bot.adsWeight) * Math.min(1, clampedDt * (8 + humanProfile.sweatFactor * 6));
 
       // Tick reaction timer down while target is in sight
       if (bot.reactionTimer > 0) {
@@ -2043,36 +2227,53 @@
       }
     } else {
       bot.burstShotIdx = 0;
-      // Look toward damage source, last known target, or movement direction
+      // Corner pre-aiming: sweats hold sightline toward last known threat / damage source while peeking
       let lookYaw = bot.yaw;
+      let preAiming = false;
       if (bot.tookDamageAt > 0 && bot.damageSourcePos) {
         lookYaw = Math.atan2(-(bot.damageSourcePos.x - bot.pos.x), -(bot.damageSourcePos.z - bot.pos.z));
-      } else if (bot.hasLastKnown && bot.lastKnownAge < 5.0) {
+        preAiming = true;
+      } else if (bot.hasLastKnown && bot.lastKnownAge < (4.5 + humanProfile.sweatFactor * 2.5)) {
         lookYaw = Math.atan2(-(bot.lastKnownTarget.x - bot.pos.x), -(bot.lastKnownTarget.z - bot.pos.z));
+        preAiming = true;
       } else if (_vMove.lengthSq() > 0.04) {
         lookYaw = Math.atan2(-_vMove.x, -_vMove.z);
       }
       let dyaw = lookYaw - bot.yaw;
       while (dyaw > Math.PI) dyaw -= Math.PI * 2;
       while (dyaw < -Math.PI) dyaw += Math.PI * 2;
-      const turnStep = Math.min(Math.abs(dyaw), (bot.tookDamageAt > 0 ? 6.5 : 5.5) * clampedDt);
+      const turnRate = bot.tookDamageAt > 0 ? (humanProfile.preAimSpeed * 1.25) : humanProfile.preAimSpeed;
+      const turnStep = Math.min(Math.abs(dyaw), turnRate * clampedDt);
       bot.yaw += Math.sign(dyaw) * turnStep;
-      bot.aimDir.set(-Math.sin(bot.yaw), 0, -Math.cos(bot.yaw));
+      bot.pitch *= Math.max(0, 1 - clampedDt * 8);
+      bot.aimDir.set(-Math.sin(bot.yaw), Math.sin(bot.pitch), -Math.cos(bot.yaw)).normalize();
+
+      const preAdsTarget = (preAiming && humanProfile.sweatFactor >= 0.35 && bot.reloadTimer <= 0) ? 0.55 : 0;
+      bot.adsWeight += (preAdsTarget - bot.adsWeight) * Math.min(1, clampedDt * 6);
     }
 
-    // 7. Update 3D Avatar Pose, Crouch/Slide Drop, Stride, Chrono Shell, & Visible Grapple Tether
+    // Track readable posture state for Killcam & 3D avatar animation
+    const isDropshot = bot.dropshotTimer > 0 && bot.grounded;
+    bot.posture = !bot.grounded ? 'airborne' : (bot.sliding ? 'sliding' : ((bot.low || isDropshot) ? 'crouching' : 'standing'));
+
+    // 7. Update 3D Avatar Pose, Crouch/Dropshot/Slide Drop, Strafe Lean, Stride, Weapon ADS/Recoil, Chrono Shell, & Visible Grapple Tether
     if (bot.visual && bot.visual.group) {
       const vg = bot.visual.group;
       vg.position.set(bot.pos.x, bot.pos.y, bot.pos.z);
       vg.rotation.y = bot.yaw;
 
-      // Crouch / Slide visual silhouette drop
-      const targetScaleY = bot.low ? 0.72 : 1.0;
-      vg.scale.y += (targetScaleY - vg.scale.y) * Math.min(1, clampedDt * 14);
+      // Crouch / Dropshot / Slide visual silhouette drop
+      const targetScaleY = (bot.low || isDropshot) ? (isDropshot ? 0.66 : 0.72) : 1.0;
+      vg.scale.y += (targetScaleY - vg.scale.y) * Math.min(1, clampedDt * 15);
 
-      // Wall-run bank tilt
-      const bankTarget = bot.wallrun ? 0.22 : (bot.sliding ? -0.18 : 0);
-      vg.rotation.z += (bankTarget - vg.rotation.z) * Math.min(1, clampedDt * 10);
+      // Wall-run, slide & lateral strafe lean
+      const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
+      const rx = -fz, rz = fx;
+      const latVel = bot.vel.x * rx + bot.vel.z * rz;
+      const strafeLeanTarget = clamp(-latVel * 0.011, -0.09, 0.09);
+      bot.strafeLean += (strafeLeanTarget - bot.strafeLean) * Math.min(1, clampedDt * 10);
+      const bankTarget = bot.wallrun ? 0.22 : (bot.sliding ? -0.18 : bot.strafeLean);
+      vg.rotation.z += (bankTarget - vg.rotation.z) * Math.min(1, clampedDt * 11);
 
       // Leg stride animation (slows down visually during personal Chrono!)
       const spH = Math.hypot(bot.vel.x, bot.vel.z);
@@ -2084,6 +2285,12 @@
       }
       if (bot.visual.gunBar) {
         bot.visual.gunBar.visible = true;
+        // Expressive weapon ADS raise + pitch tracking + crisp recoil kickback
+        const kick = bot.recoilKick || 0;
+        const ads = bot.adsWeight || 0;
+        bot.visual.gunBar.position.y = 1.24 + ads * 0.055 + kick * 0.018;
+        bot.visual.gunBar.position.z = 0.22 - kick * 0.055;
+        bot.visual.gunBar.rotation.x = clamp(-bot.pitch * 0.65, -0.45, 0.45) - kick * 0.14;
       }
 
       // Billboard HP bar toward local viewer
@@ -2114,6 +2321,7 @@
     getArchetype,
     resolveBotWeaponBuild,
     computeAdaptiveSkill,
+    computeHumanBotProfile,
     setDifficulty,
     getDifficulty,
     getActiveSkill,

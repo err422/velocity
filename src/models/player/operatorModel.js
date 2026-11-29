@@ -349,20 +349,16 @@
         weaponSocket.add(wepModel);
       }
     } else if (isArena) {
-      // Crisp, readable third-person arena rifle + katana toggle group
-      const arenaGun = new THREE.Group();
-      const gunRec = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.10, 0.44), plateMat);
-      gunRec.position.set(0, 0, 0.14);
-      const gunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.34, 8), steelMat);
-      gunBarrel.rotation.x = Math.PI / 2;
-      gunBarrel.position.set(0, 0.02, 0.48);
-      const gunMag = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.07), vestMat);
-      gunMag.position.set(0, -0.09, 0.18);
-      const gunStripe = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.016, 0.24), accentMat);
-      gunStripe.position.set(0, 0.025, 0.16);
-      arenaGun.add(gunRec, gunBarrel, gunMag, gunStripe);
-      weaponSocket.add(arenaGun);
-      wepModel = arenaGun;
+      wepModel = mountArenaOperatorWeaponMesh(weaponSocket, {
+        weaponId: opts.weaponId || 'rifle',
+        camoId: opts.camoId || 'factory',
+        attachments: opts.attachments || null,
+        targetRenderer: opts.targetRenderer || null,
+        plateMat,
+        steelMat,
+        vestMat,
+        accentMat
+      });
     }
 
     // Optional Katana Bullet-Deflect Energy Barrier Ring (visible on opponents actively holding RMB Deflect!)
@@ -389,9 +385,96 @@
     rootGrp.userData.weaponSocket = weaponSocket;
     rootGrp.userData.wepModel = wepModel;
     rootGrp.userData.parryAura = parryAura;
+    rootGrp.userData.weaponSig = `${opts.weaponId || 'rifle'}:${opts.camoId || 'factory'}`;
+    rootGrp.userData.arenaFallbackMats = { plateMat, steelMat, vestMat, accentMat };
 
     return rootGrp;
   }
 
+  function mountArenaOperatorWeaponMesh(weaponSocket, opts) {
+    const o = opts || {};
+    const noopRaycast = () => {};
+    const rawWep = String(o.weaponId || 'rifle').toLowerCase();
+    const camoId = String(o.camoId || 'factory');
+    const KS = root.KnivesSystem;
+
+    // Clear previous weapon mesh inside weaponSocket
+    while (weaponSocket.children.length > 0) {
+      weaponSocket.remove(weaponSocket.children[0]);
+    }
+
+    if (typeof VI.buildWeaponModel === 'function' && KS && rawWep !== 'knife' && rawWep !== 'melee') {
+      try {
+        const baseItem = typeof KS.createStarterWeapon === 'function'
+          ? KS.createStarterWeapon(rawWep)
+          : { weaponType: rawWep, finishId: 'factory' };
+        const skinnedItem = KS.sanitizeWeaponItem(Object.assign({}, baseItem, {
+          weaponType: rawWep,
+          finishId: camoId === 'factory' ? (baseItem.finishId || 'factory') : camoId
+        }));
+        const wepModel = VI.buildWeaponModel(skinnedItem, o.targetRenderer || null, o.attachments || {});
+        // Arena operatorRoot is rotated PI around Y so local +Z faces world -Z (aiming forward).
+        // buildWeaponModel barrels point down -Z, so rotate PI around Y to point forward along +Z!
+        wepModel.rotation.set(0, Math.PI, 0);
+        const wBox = new THREE.Box3().setFromObject(wepModel);
+        const wCenter = new THREE.Vector3();
+        const wSize = new THREE.Vector3();
+        wBox.getCenter(wCenter);
+        wBox.getSize(wSize);
+        const wMax = Math.max(wSize.x, wSize.y, wSize.z, 0.25);
+        const isShort = ['smg', 'mp7', 'deagle', 'pistol', 'g18', 'usps', 'revolver', 'akimbo'].includes(rawWep);
+        const isLong = ['awp', 'dmr', 'scout'].includes(rawWep);
+        const targetLen = isShort ? 0.56 : (isLong ? 1.02 : 0.82);
+        const wScale = targetLen / wMax;
+        wepModel.scale.setScalar(wScale);
+        wepModel.position.set(-wCenter.x * wScale + 0.03, -wCenter.y * wScale + 0.01, -wCenter.z * wScale + 0.14);
+        wepModel.traverse((child) => {
+          if (child && child.isMesh) {
+            child.raycast = noopRaycast;
+            child.castShadow = false;
+            child.receiveShadow = false;
+          }
+        });
+        weaponSocket.add(wepModel);
+        return wepModel;
+      } catch (_) {}
+    }
+
+    // Fallback readable combat weapon silhouette (still tinted with camo accent if available)
+    const arenaGun = new THREE.Group();
+    const plateMat = o.plateMat || new THREE.MeshStandardMaterial({ color: 0x1e2632, roughness: 0.45, metalness: 0.6 });
+    const steelMat = o.steelMat || new THREE.MeshStandardMaterial({ color: 0x3b4859, roughness: 0.35, metalness: 0.8 });
+    const vestMat = o.vestMat || new THREE.MeshStandardMaterial({ color: 0x111720, roughness: 0.72, metalness: 0.2 });
+    const accentMat = o.accentMat || new THREE.MeshBasicMaterial({ color: 0x65e7ff });
+    const gunRec = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.10, 0.44), plateMat);
+    gunRec.position.set(0, 0, 0.14);
+    const gunBarrel = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.34, 8), steelMat);
+    gunBarrel.rotation.x = Math.PI / 2;
+    gunBarrel.position.set(0, 0.02, 0.48);
+    const gunMag = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.14, 0.07), vestMat);
+    gunMag.position.set(0, -0.09, 0.18);
+    const gunStripe = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.016, 0.24), accentMat);
+    gunStripe.position.set(0, 0.025, 0.16);
+    arenaGun.add(gunRec, gunBarrel, gunMag, gunStripe);
+    arenaGun.traverse((c) => { if (c && c.isMesh) c.raycast = noopRaycast; });
+    weaponSocket.add(arenaGun);
+    return arenaGun;
+  }
+
+  function mountArenaOperatorWeapon(operatorRoot, opts) {
+    if (!operatorRoot || !operatorRoot.userData || !operatorRoot.userData.weaponSocket) return null;
+    const o = opts || {};
+    const sig = `${o.weaponId || 'rifle'}:${o.camoId || 'factory'}`;
+    if (operatorRoot.userData.weaponSig === sig && operatorRoot.userData.wepModel) {
+      return operatorRoot.userData.wepModel;
+    }
+    const mats = operatorRoot.userData.arenaFallbackMats || {};
+    const mesh = mountArenaOperatorWeaponMesh(operatorRoot.userData.weaponSocket, Object.assign({}, mats, o));
+    operatorRoot.userData.wepModel = mesh;
+    operatorRoot.userData.weaponSig = sig;
+    return mesh;
+  }
+
   VI.buildTacticalOperatorModel = buildTacticalOperatorModel;
+  VI.mountArenaOperatorWeapon = mountArenaOperatorWeapon;
 })(typeof self !== "undefined" ? self : globalThis);
