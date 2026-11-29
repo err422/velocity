@@ -21,7 +21,11 @@
         },
         "lengthTier": {
           "type": "string",
-          "enum": ["short", "medium", "long"],
+          "enum": [
+            "short",
+            "medium",
+            "long"
+          ],
           "description": "Rolled course length category."
         },
         "segmentCount": {
@@ -155,52 +159,157 @@
           "properties": {
             "style": {
               "type": "string",
-              "enum": ["cross", "dot", "cross-dot", "circle", "none"]
+              "enum": [
+                "cross",
+                "dot",
+                "cross-dot",
+                "circle",
+                "none"
+              ]
             },
             "size": {
               "type": "number"
             },
             "color": {
               "type": "string",
-              "enum": ["#c9f8ff", "#ffffff", "#7dff8b", "#ff9b55", "#ff5e8a"]
+              "enum": [
+                "#c9f8ff",
+                "#ffffff",
+                "#7dff8b",
+                "#ff9b55",
+                "#ff5e8a"
+              ]
             }
           },
-          "required": ["style", "size", "color"]
+          "required": [
+            "style",
+            "size",
+            "color"
+          ]
         },
         "viewmodel": {
           "type": "object",
           "description": "Native map describing first-person knife viewmodel X/Y/Z offsets (-2.5..2.5) and FOV (54..72).",
           "properties": {
-            "offsetX": { "type": "number" },
-            "offsetY": { "type": "number" },
-            "offsetZ": { "type": "number" },
-            "fov": { "type": "number" }
+            "offsetX": {
+              "type": "number"
+            },
+            "offsetY": {
+              "type": "number"
+            },
+            "offsetZ": {
+              "type": "number"
+            },
+            "fov": {
+              "type": "number"
+            }
           },
-          "required": ["offsetX", "offsetY", "offsetZ", "fov"]
+          "required": [
+            "offsetX",
+            "offsetY",
+            "offsetZ",
+            "fov"
+          ]
         },
         "keybinds": {
           "type": "object",
           "description": "Native map of all 19 gameplay and combat action input tokens (KeyboardEvent.code or Mouse0..Mouse4).",
           "properties": {
-            "forward": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "back": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "left": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "right": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "jump": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "slide": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "grapple": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "burst": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "fire": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "altFire": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "reload": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "slotRifle": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "slotAwp": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "slotDeagle": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "slotKnife": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "restart": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "checkpoint": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "ghost": { "type": "string", "minLength": 1, "maxLength": 24 },
-            "inspect": { "type": "string", "minLength": 1, "maxLength": 24 }
+            "forward": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "back": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "left": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "right": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "jump": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "slide": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "grapple": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "burst": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "fire": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "altFire": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "reload": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "slotRifle": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "slotAwp": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "slotDeagle": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "slotKnife": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "restart": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "checkpoint": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "ghost": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            },
+            "inspect": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 24
+            }
           },
           "required": [
             "forward",
@@ -296,17 +405,45 @@
         "caseCounts": {
           "type": "object",
           "properties": {
-            "velocity": { "type": "integer" },
-            "chroma": { "type": "integer" },
-            "spectrum": { "type": "integer" },
-            "blacksite": { "type": "integer" },
-            "overdrive": { "type": "integer" },
-            "eclipse": { "type": "integer" },
-            "ronin": { "type": "integer" },
-            "prestige": { "type": "integer" },
-            "phantom": { "type": "integer" }
+            "velocity": {
+              "type": "integer"
+            },
+            "chroma": {
+              "type": "integer"
+            },
+            "spectrum": {
+              "type": "integer"
+            },
+            "blacksite": {
+              "type": "integer"
+            },
+            "overdrive": {
+              "type": "integer"
+            },
+            "eclipse": {
+              "type": "integer"
+            },
+            "ronin": {
+              "type": "integer"
+            },
+            "prestige": {
+              "type": "integer"
+            },
+            "phantom": {
+              "type": "integer"
+            },
+            "afterburn": {
+              "type": "integer"
+            }
           },
-          "required": ["velocity", "chroma", "spectrum", "blacksite", "overdrive", "eclipse"]
+          "required": [
+            "velocity",
+            "chroma",
+            "spectrum",
+            "blacksite",
+            "overdrive",
+            "eclipse"
+          ]
         },
         "totalOpened": {
           "type": "integer"
@@ -359,15 +496,40 @@
         },
         "knifeType": {
           "type": "string",
-          "enum": ["default", "karambit", "butterfly", "m9", "skeleton"]
+          "enum": [
+            "default",
+            "karambit",
+            "butterfly",
+            "m9",
+            "skeleton"
+          ]
         },
         "skinId": {
           "type": "string",
-          "enum": ["vanilla", "ultraviolet", "damascus", "crimson_web", "slaughter", "tiger_tooth", "fade", "marble_fade", "doppler", "case_hardened", "emberstrike", "arctic_veil"]
+          "enum": [
+            "vanilla",
+            "ultraviolet",
+            "damascus",
+            "crimson_web",
+            "slaughter",
+            "tiger_tooth",
+            "fade",
+            "marble_fade",
+            "doppler",
+            "case_hardened",
+            "emberstrike",
+            "arctic_veil"
+          ]
         },
         "rarity": {
           "type": "string",
-          "enum": ["milspec", "restricted", "classified", "covert", "gold"]
+          "enum": [
+            "milspec",
+            "restricted",
+            "classified",
+            "covert",
+            "gold"
+          ]
         },
         "patternSeed": {
           "type": "integer"
@@ -377,18 +539,47 @@
         },
         "wearGrade": {
           "type": "string",
-          "enum": ["FN", "MW", "FT", "WW", "BS"]
+          "enum": [
+            "FN",
+            "MW",
+            "FT",
+            "WW",
+            "BS"
+          ]
         },
         "specialTag": {
           "type": "string",
-          "enum": ["", "BLUE GEM", "RUBY", "SAPPHIRE", "BLACK PEARL", "FIRE & ICE", "FULL FADE", "PHASE 1", "PHASE 2", "PHASE 3", "PHASE 4"]
+          "enum": [
+            "",
+            "BLUE GEM",
+            "RUBY",
+            "SAPPHIRE",
+            "BLACK PEARL",
+            "FIRE & ICE",
+            "FULL FADE",
+            "PHASE 1",
+            "PHASE 2",
+            "PHASE 3",
+            "PHASE 4"
+          ]
         },
         "bluePct": {
           "type": "integer"
         },
         "caseId": {
           "type": "string",
-          "enum": ["starter", "velocity", "chroma", "spectrum", "blacksite", "overdrive", "eclipse", "ronin", "prestige", "phantom"]
+          "enum": [
+            "starter",
+            "velocity",
+            "chroma",
+            "spectrum",
+            "blacksite",
+            "overdrive",
+            "eclipse",
+            "ronin",
+            "prestige",
+            "phantom"
+          ]
         },
         "statTrak": {
           "type": "boolean"
@@ -435,7 +626,12 @@
         },
         "gloveType": {
           "type": "string",
-          "enum": ["standard", "sport", "specialist", "wraps"]
+          "enum": [
+            "standard",
+            "sport",
+            "specialist",
+            "wraps"
+          ]
         },
         "skinId": {
           "type": "string",
@@ -460,7 +656,13 @@
         },
         "rarity": {
           "type": "string",
-          "enum": ["milspec", "restricted", "classified", "covert", "gold"]
+          "enum": [
+            "milspec",
+            "restricted",
+            "classified",
+            "covert",
+            "gold"
+          ]
         },
         "patternSeed": {
           "type": "integer"
@@ -470,18 +672,47 @@
         },
         "wearGrade": {
           "type": "string",
-          "enum": ["FN", "MW", "FT", "WW", "BS"]
+          "enum": [
+            "FN",
+            "MW",
+            "FT",
+            "WW",
+            "BS"
+          ]
         },
         "specialTag": {
           "type": "string",
-          "enum": ["", "BLUE GEM", "RUBY", "SAPPHIRE", "BLACK PEARL", "FIRE & ICE", "FULL FADE", "PHASE 1", "PHASE 2", "PHASE 3", "PHASE 4"]
+          "enum": [
+            "",
+            "BLUE GEM",
+            "RUBY",
+            "SAPPHIRE",
+            "BLACK PEARL",
+            "FIRE & ICE",
+            "FULL FADE",
+            "PHASE 1",
+            "PHASE 2",
+            "PHASE 3",
+            "PHASE 4"
+          ]
         },
         "bluePct": {
           "type": "integer"
         },
         "caseId": {
           "type": "string",
-          "enum": ["starter", "velocity", "chroma", "spectrum", "blacksite", "overdrive", "eclipse", "ronin", "prestige", "phantom"]
+          "enum": [
+            "starter",
+            "velocity",
+            "chroma",
+            "spectrum",
+            "blacksite",
+            "overdrive",
+            "eclipse",
+            "ronin",
+            "prestige",
+            "phantom"
+          ]
         },
         "createdAt": {
           "type": "string",
@@ -522,7 +753,27 @@
         },
         "weaponType": {
           "type": "string",
-          "enum": ["rifle", "famas", "scar", "honeybadger", "smg", "mp7", "shotgun", "sawedoff", "leverslug", "awp", "dmr", "scout", "katana", "revolver", "deagle", "pistol", "g18", "akimbo", "usps"]
+          "enum": [
+            "rifle",
+            "famas",
+            "scar",
+            "honeybadger",
+            "smg",
+            "mp7",
+            "shotgun",
+            "sawedoff",
+            "leverslug",
+            "awp",
+            "dmr",
+            "scout",
+            "katana",
+            "revolver",
+            "deagle",
+            "pistol",
+            "g18",
+            "akimbo",
+            "usps"
+          ]
         },
         "skinId": {
           "type": "string",
@@ -581,22 +832,64 @@
         },
         "rarity": {
           "type": "string",
-          "enum": ["milspec", "restricted", "classified", "covert", "gold"]
+          "enum": [
+            "milspec",
+            "restricted",
+            "classified",
+            "covert",
+            "gold"
+          ]
         },
-        "patternSeed": { "type": "integer" },
-        "floatValue": { "type": "number" },
+        "patternSeed": {
+          "type": "integer"
+        },
+        "floatValue": {
+          "type": "number"
+        },
         "wearGrade": {
           "type": "string",
-          "enum": ["FN", "MW", "FT", "WW", "BS"]
+          "enum": [
+            "FN",
+            "MW",
+            "FT",
+            "WW",
+            "BS"
+          ]
         },
         "specialTag": {
           "type": "string",
-          "enum": ["", "BLUE GEM", "RUBY", "SAPPHIRE", "BLACK PEARL", "FIRE & ICE", "FULL FADE", "PHASE 1", "PHASE 2", "PHASE 3", "PHASE 4"]
+          "enum": [
+            "",
+            "BLUE GEM",
+            "RUBY",
+            "SAPPHIRE",
+            "BLACK PEARL",
+            "FIRE & ICE",
+            "FULL FADE",
+            "PHASE 1",
+            "PHASE 2",
+            "PHASE 3",
+            "PHASE 4"
+          ]
         },
-        "bluePct": { "type": "integer" },
+        "bluePct": {
+          "type": "integer"
+        },
         "caseId": {
           "type": "string",
-          "enum": ["starter", "velocity", "chroma", "spectrum", "blacksite", "overdrive", "eclipse", "ronin", "prestige", "phantom"]
+          "enum": [
+            "starter",
+            "velocity",
+            "chroma",
+            "spectrum",
+            "blacksite",
+            "overdrive",
+            "eclipse",
+            "ronin",
+            "prestige",
+            "phantom",
+            "afterburn"
+          ]
         },
         "statTrak": {
           "type": "boolean"
@@ -629,19 +922,78 @@
       "description": "Public or private WebRTC arena room listed on the serverless Servers board.",
       "type": "object",
       "properties": {
-        "lobbyId": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 1, "maxLength": 64 },
-        "hostUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 1, "maxLength": 128 },
-        "hostName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "roomName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "mapId": { "type": "string", "enum": ["arena_nuketown", "arena_rust", "arena_mirage", "arena_shoothouse", "arena_highrise", "arena_terminal", "arena_summit", "arena_cargo"] },
-        "mode": { "type": "string", "enum": ["tdm_5v5", "ffa_4p"] },
-        "maxPlayers": { "type": "integer" },
-        "playerCount": { "type": "integer" },
-        "status": { "type": "string", "enum": ["open", "in_progress", "closed"] },
-        "isPrivate": { "type": "boolean" },
-        "joinCode": { "type": "string", "minLength": 0, "maxLength": 4 },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "heartbeatAt": { "type": "string", "format": "date-time" }
+        "lobbyId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "hostUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "roomName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "mapId": {
+          "type": "string",
+          "enum": [
+            "arena_nuketown",
+            "arena_rust",
+            "arena_mirage",
+            "arena_shoothouse",
+            "arena_highrise",
+            "arena_terminal",
+            "arena_summit",
+            "arena_cargo"
+          ]
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "tdm_5v5",
+            "ffa_4p"
+          ]
+        },
+        "maxPlayers": {
+          "type": "integer"
+        },
+        "playerCount": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "open",
+            "in_progress",
+            "closed"
+          ]
+        },
+        "isPrivate": {
+          "type": "boolean"
+        },
+        "joinCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "heartbeatAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "lobbyId",
@@ -664,16 +1016,55 @@
       "description": "WebRTC SDP offer/answer and ICE candidate signaling document for a joining peer.",
       "type": "object",
       "properties": {
-        "peerUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 1, "maxLength": 128 },
-        "hostUid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 1, "maxLength": 128 },
-        "displayName": { "type": "string", "minLength": 1, "maxLength": 32 },
-        "offerSdp": { "type": "string", "minLength": 1, "maxLength": 16384 },
-        "answerSdp": { "type": "string", "minLength": 0, "maxLength": 16384 },
-        "offerCandidates": { "type": "array" },
-        "answerCandidates": { "type": "array" },
-        "state": { "type": "string", "enum": ["offering", "answered", "closed"] },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "peerUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "hostUid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32
+        },
+        "offerSdp": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16384
+        },
+        "answerSdp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 16384
+        },
+        "offerCandidates": {
+          "type": "array"
+        },
+        "answerCandidates": {
+          "type": "array"
+        },
+        "state": {
+          "type": "string",
+          "enum": [
+            "offering",
+            "answered",
+            "closed"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "peerUid",
@@ -693,15 +1084,38 @@
       "description": "Private owner-only 5 custom loadouts (with scorestreak selection), Gunsmith attachments (including Apex Chrono Kit), per-weapon XP, equipped weapon skins, and CoD-style camo challenge progression.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 1, "maxLength": 128 },
-        "activeIndex": { "type": "integer" },
-        "loadouts": { "type": "array" },
-        "weaponXp": { "type": "object" },
-        "equippedWeaponSkins": { "type": "object" },
-        "camoProgress": { "type": "object" },
-        "equippedWeaponCamos": { "type": "object" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "activeIndex": {
+          "type": "integer"
+        },
+        "loadouts": {
+          "type": "array"
+        },
+        "weaponXp": {
+          "type": "object"
+        },
+        "equippedWeaponSkins": {
+          "type": "object"
+        },
+        "camoProgress": {
+          "type": "object"
+        },
+        "equippedWeaponCamos": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "uid",
@@ -718,26 +1132,71 @@
       "description": "Private owner-only CoD-style Career Level (Lv 1-55 + Prestige I-X), lifetime combat record counters, TDM/FFA splits, and SBMM Skill Rating.",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "pattern": "^[a-zA-Z0-9_\\-]+$", "minLength": 1, "maxLength": 128 },
-        "xp": { "type": "integer" },
-        "level": { "type": "integer" },
-        "prestige": { "type": "integer" },
-        "kills": { "type": "integer" },
-        "deaths": { "type": "integer" },
-        "assists": { "type": "integer" },
-        "headshots": { "type": "integer" },
-        "wins": { "type": "integer" },
-        "losses": { "type": "integer" },
-        "matchesPlayed": { "type": "integer" },
-        "bestStreak": { "type": "integer" },
-        "tdmWins": { "type": "integer" },
-        "tdmKills": { "type": "integer" },
-        "ffaWins": { "type": "integer" },
-        "ffaKills": { "type": "integer" },
-        "skillRating": { "type": "integer" },
-        "recentForm": { "type": "array" },
-        "createdAt": { "type": "string", "format": "date-time" },
-        "updatedAt": { "type": "string", "format": "date-time" }
+        "uid": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "xp": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "prestige": {
+          "type": "integer"
+        },
+        "kills": {
+          "type": "integer"
+        },
+        "deaths": {
+          "type": "integer"
+        },
+        "assists": {
+          "type": "integer"
+        },
+        "headshots": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "losses": {
+          "type": "integer"
+        },
+        "matchesPlayed": {
+          "type": "integer"
+        },
+        "bestStreak": {
+          "type": "integer"
+        },
+        "tdmWins": {
+          "type": "integer"
+        },
+        "tdmKills": {
+          "type": "integer"
+        },
+        "ffaWins": {
+          "type": "integer"
+        },
+        "ffaKills": {
+          "type": "integer"
+        },
+        "skillRating": {
+          "type": "integer"
+        },
+        "recentForm": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
       },
       "required": [
         "uid",
@@ -765,47 +1224,69 @@
   },
   "firestore": {
     "/dailyCourses/{dateKey}": {
-      "schema": { "$ref": "#/entities/DailyCourse" },
+      "schema": {
+        "$ref": "#/entities/DailyCourse"
+      },
       "description": "Shared daily course registry indexed by UTC date (YYYY-MM-DD)."
     },
     "/dailyCourses/{dateKey}/runs/{uid}": {
-      "schema": { "$ref": "#/entities/DailyRun" },
+      "schema": {
+        "$ref": "#/entities/DailyRun"
+      },
       "description": "Per-player personal best leaderboard records for each daily course."
     },
     "/userSettings/{uid}": {
-      "schema": { "$ref": "#/entities/UserSettings" },
+      "schema": {
+        "$ref": "#/entities/UserSettings"
+      },
       "description": "Private owner-only user preferences and control bindings."
     },
     "/userInventory/{uid}": {
-      "schema": { "$ref": "#/entities/UserInventory" },
+      "schema": {
+        "$ref": "#/entities/UserInventory"
+      },
       "description": "Private owner-only inventory summary, case counts, equipped knife, gloves, and firearm skins."
     },
     "/userInventory/{uid}/knives/{knifeId}": {
-      "schema": { "$ref": "#/entities/KnifeItem" },
+      "schema": {
+        "$ref": "#/entities/KnifeItem"
+      },
       "description": "Private owner-only subcollection of unboxed and starter knives."
     },
     "/userInventory/{uid}/gloves/{gloveId}": {
-      "schema": { "$ref": "#/entities/GloveItem" },
+      "schema": {
+        "$ref": "#/entities/GloveItem"
+      },
       "description": "Private owner-only subcollection of unboxed and starter gloves."
     },
     "/userInventory/{uid}/weapons/{weaponId}": {
-      "schema": { "$ref": "#/entities/WeaponItem" },
+      "schema": {
+        "$ref": "#/entities/WeaponItem"
+      },
       "description": "Private owner-only subcollection of unboxed and starter firearm skins."
     },
     "/userLoadouts/{uid}": {
-      "schema": { "$ref": "#/entities/UserLoadouts" },
+      "schema": {
+        "$ref": "#/entities/UserLoadouts"
+      },
       "description": "Private owner-only 5 custom loadouts, Gunsmith attachment builds, and per-weapon XP."
     },
     "/userStats/{uid}": {
-      "schema": { "$ref": "#/entities/UserStats" },
+      "schema": {
+        "$ref": "#/entities/UserStats"
+      },
       "description": "Private owner-only Career Levels (Lv 1-55 + Prestige I-X), Combat Record stats, and SBMM Skill Rating."
     },
     "/lobbies/{lobbyId}": {
-      "schema": { "$ref": "#/entities/Lobby" },
+      "schema": {
+        "$ref": "#/entities/Lobby"
+      },
       "description": "Serverless WebRTC arena lobby directory for Team Deathmatch 5v5 and 4P FFA."
     },
     "/lobbies/{lobbyId}/peers/{peerUid}": {
-      "schema": { "$ref": "#/entities/LobbyPeer" },
+      "schema": {
+        "$ref": "#/entities/LobbyPeer"
+      },
       "description": "Transient WebRTC SDP offer/answer and ICE candidate signaling docs."
     }
   }
