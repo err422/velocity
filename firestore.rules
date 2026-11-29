@@ -697,8 +697,7 @@ service cloud.firestore {
           'cod_polyatomic',
           'cod_ghoulie',
           'cod_bioluminescent',
-          'cod_afterlife',
-          'cod_aftershock'
+          'cod_afterlife'
         ]
         && data.rarity is string
         && data.rarity.size() >= 4
