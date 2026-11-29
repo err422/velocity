@@ -1321,6 +1321,15 @@
       maxFloat: 0.12,
       accent: '#5ce8ff',
       description: 'Midnight obsidian armor etched with layered spectral ice-cyan and indigo spirit flames and arcane geometric runes.'
+    },
+    cod_aftershock: {
+      id: 'cod_aftershock',
+      name: 'Aftershock',
+      patternBased: true,
+      minFloat: 0.00,
+      maxFloat: 0.06,
+      accent: '#a66bff',
+      description: 'Dark Matter-inspired liquid cosmic finish: swirling ultraviolet, electric blue, and magenta nebula ribbons suspended in deep black iridescent metal, dusted with pinpoint starlight.'
     }
   });
 
@@ -1918,7 +1927,7 @@
           { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_interstellar' },
           { itemKind: 'weapon', weaponType: 'smg', skinId: 'cod_nebula' },
           { itemKind: 'weapon', weaponType: 'awp', skinId: 'cod_mercury' },
-          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_borealis' },
+          { itemKind: 'weapon', weaponType: 'mp7', skinId: 'cod_aftershock' },
           { itemKind: 'weapon', weaponType: 'honeybadger', skinId: 'cod_opal' },
           { itemKind: 'weapon', weaponType: 'deagle', skinId: 'cod_polyatomic' }
         ],
