@@ -1,5 +1,5 @@
 // Studio-grade Procedural PBR Skin Engine (Albedo + Packed Roughness/Metalness + Bump + Emissive)
-// Covers all 12 Knife Skins, 16 Glove Skins, and 51 Firearm Skins (CS2 x MW4 x BO6 x MW3 x Valorant x Apex).
+// Covers all 12 Knife Skins, 16 Glove Skins, and 50 Firearm Skins (CS2 x MW4 x BO6 x MW3 x Valorant x Apex).
 (function (root) {
   "use strict";
   if (!root.THREE || typeof document === "undefined") return;
@@ -2606,57 +2606,6 @@
       }
       hasEmissive = true;
       paintReceiverArchitecture(actx, bctx, W, H, { seamAlpha: 0.18 });
-    } else if (skinId === 'cod_aftershock') {
-      // AFTERSHOCK: Dark Matter-inspired static cosmic marbling; layered color ribbons create a liquid, shifting illusion.
-      fillAll(actx, '#070611', W, H);
-      fillAll(rmctx, rmStyle(0.10, 0.86), W, H);
-      fillAll(bctx, bumpStyle(0.50), W, H);
-      const aImg = actx.createImageData(W, H), rmImg = rmctx.createImageData(W, H), bImg = bctx.createImageData(W, H), eImg = ectx.createImageData(W, H);
-      const ad = aImg.data, rmd = rmImg.data, bd = bImg.data, ed = eImg.data;
-      for (let py = 0; py < H; py++) {
-        const v = py / Math.max(1, H - 1);
-        for (let px = 0; px < W; px++) {
-          const u = px / Math.max(1, W - 1), idx = (py * W + px) * 4;
-          const n1 = KS.fbm2D(u * 5.2 + ox, v * 5.2 + oy, seed + 41, 4);
-          const n2 = KS.fbm2D(u * 10.5 - n1 * 1.8, v * 10.5 + n1 * 1.4, seed + 97, 3);
-          const dx = u - (0.48 + (n1 - 0.5) * 0.18), dy = v - (0.50 + (n2 - 0.5) * 0.16);
-          const radius = Math.sqrt(dx * dx * 1.35 + dy * dy), angle = Math.atan2(dy, dx);
-          const swirl = angle * 2.35 + radius * 24 + n1 * 7.5 + n2 * 3.2;
-          const wave = Math.sin(swirl) * 0.5 + 0.5;
-          const ribbon = Math.pow(Math.max(0, (wave - 0.49) / 0.51), 1.65);
-          const cloud = Math.max(0, Math.min(1, 0.18 + n1 * 0.42 + n2 * 0.26 + ribbon * 0.48));
-          const hue = (0.68 + n1 * 0.22 + Math.sin(angle + radius * 8) * 0.10 + 1) % 1;
-          let pr, pg, pb;
-          if (hue < 0.34) { const t = hue / 0.34; pr = 42 + 88 * t; pg = 35 + 12 * t; pb = 150 + 105 * t; }
-          else if (hue < 0.68) { const t = (hue - 0.34) / 0.34; pr = 130 - 65 * t; pg = 47 + 105 * t; pb = 255 - 12 * t; }
-          else { const t = (hue - 0.68) / 0.32; pr = 65 + 130 * t; pg = 152 - 92 * t; pb = 243 - 25 * t; }
-          const shine = Math.pow(Math.max(0, wave - 0.78) / 0.22, 2) * 0.65, shade = 0.20 + cloud * 0.66 + ribbon * 0.22;
-          ad[idx] = Math.min(255, Math.round(7 + pr * shade + 255 * shine));
-          ad[idx + 1] = Math.min(255, Math.round(6 + pg * shade + 255 * shine));
-          ad[idx + 2] = Math.min(255, Math.round(17 + pb * shade + 255 * shine)); ad[idx + 3] = 255;
-          const rough = Math.max(0.07, 0.23 - ribbon * 0.13 - shine * 0.08);
-          rmd[idx] = 255; rmd[idx + 1] = Math.round(rough * 255); rmd[idx + 2] = 220; rmd[idx + 3] = 255;
-          bd[idx] = bd[idx + 1] = bd[idx + 2] = Math.round(112 + ribbon * 82 + shine * 35); bd[idx + 3] = 255;
-          const glow = ribbon * 0.18 + shine * 0.28;
-          ed[idx] = Math.round(95 * glow); ed[idx + 1] = Math.round(76 * glow); ed[idx + 2] = Math.round(255 * glow); ed[idx + 3] = 255;
-        }
-      }
-      actx.putImageData(aImg, 0, 0); rmctx.putImageData(rmImg, 0, 0); bctx.putImageData(bImg, 0, 0); ectx.putImageData(eImg, 0, 0);
-      // Fine stardust and restrained four-point flares. This is a static painted finish, not an animated shader.
-      for (let i = 0; i < 150; i++) {
-        const sx = seededRand(seed + 211, i, 23) * W, sy = seededRand(seed + 211, i, 53) * H;
-        const sr = Math.max(0.65, (0.45 + seededRand(seed + 211, i, 79) * 1.25) * (H / 260));
-        const star = i % 5 === 0 ? '#c9b8ff' : i % 3 === 0 ? '#9deaff' : '#f4efff';
-        actx.fillStyle = star; actx.beginPath(); actx.arc(sx, sy, sr, 0, Math.PI * 2); actx.fill();
-        if (i % 4 === 0) { ectx.fillStyle = 'rgba(126,104,255,0.42)'; ectx.beginPath(); ectx.arc(sx, sy, sr * 1.7, 0, Math.PI * 2); ectx.fill(); }
-        if (i < 7) {
-          const fl = H * (0.018 + (i % 3) * 0.008); actx.fillStyle = 'rgba(236,232,255,0.9)'; actx.beginPath();
-          actx.moveTo(sx, sy - fl); actx.lineTo(sx + fl * 0.18, sy - fl * 0.18); actx.lineTo(sx + fl, sy); actx.lineTo(sx + fl * 0.18, sy + fl * 0.18);
-          actx.lineTo(sx, sy + fl); actx.lineTo(sx - fl * 0.18, sy + fl * 0.18); actx.lineTo(sx - fl, sy); actx.lineTo(sx - fl * 0.18, sy - fl * 0.18); actx.closePath(); actx.fill();
-          ectx.fillStyle = 'rgba(138,112,255,0.48)'; ectx.beginPath(); ectx.arc(sx, sy, fl * 0.6, 0, Math.PI * 2); ectx.fill();
-        }
-      }
-      hasEmissive = true; paintReceiverArchitecture(actx, bctx, W, H, { seamAlpha: 0.22 });
     } else if (skinId === 'cod_mercury') {
       // MW3 Prestige I: Mirror liquid quicksilver chrome ripples pooling over satin dark machined titanium grooves
       const aImg = actx.createImageData(W, H);
@@ -3944,7 +3893,7 @@
         continue;
       }
       const mode = mat.userData.dynamicSkin;
-      if (mode === 'camo_dark_matter' || mode === 'cod_aftershock') {
+      if (mode === 'camo_dark_matter') {
         const ox = (dynamicSkinClock * 0.075) % 1;
         const oy = Math.sin(dynamicSkinClock * 0.48) * 0.04;
         if (mat.map) { mat.map.offset.set(ox, oy); }
@@ -3987,8 +3936,8 @@
   function createWeaponMaterial(weaponItem, targetRenderer) {
     const { albedoCanvas, roughCanvas, bumpCanvas, emissiveCanvas } = paintWeaponToCanvases(weaponItem);
     const sk = (weaponItem && weaponItem.skinId) || 'factory_slate';
-    const isAnimatedDarkMatter = sk === 'camo_dark_matter' || sk === 'cod_aftershock';
-    const wrapMode = sk === 'cod_aftershock' ? THREE.MirroredRepeatWrapping : isAnimatedDarkMatter ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
+    const isAnimatedDarkMatter = sk === 'camo_dark_matter';
+    const wrapMode = isAnimatedDarkMatter ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping;
 
     const map = new THREE.CanvasTexture(albedoCanvas);
     map.colorSpace = THREE.SRGBColorSpace;
@@ -4043,7 +3992,7 @@
 
     let emissiveColor = 0xffffff;
     let emissiveIntensity = emissiveMap ? 0.75 : 0.0;
-    if (sk === 'camo_dark_matter' || sk === 'cod_aftershock') { emissiveColor = 0xe4b8ff; emissiveIntensity = 1.10; }
+    if (sk === 'camo_dark_matter') { emissiveColor = 0xe4b8ff; emissiveIntensity = 1.10; }
     else if (sk === 'camo_diamond') { emissiveColor = 0xdff6ff; emissiveIntensity = 0.75; }
     else if (sk === 'camo_gold') { emissiveColor = 0xffd252; emissiveIntensity = 0.25; }
     else if (sk === 'reactive_overdrive') { emissiveColor = 0x38eeff; emissiveIntensity = 1.05; }
@@ -4099,7 +4048,7 @@
     });
 
     if (
-      sk === 'camo_dark_matter' || sk === 'cod_aftershock' || sk === 'camo_diamond' ||
+      sk === 'camo_dark_matter' || sk === 'camo_diamond' || sk === 'camo_gold' ||
       sk === 'reactive_overdrive' || sk === 'reactive_oni' || sk === 'molten_magma' ||
       sk === 'cyber_wireframe' || sk === 'voidglass' || sk === 'holo_prism'
     ) {
