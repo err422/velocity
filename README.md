@@ -1,68 +1,61 @@
 # VELOCITY
 
-**A high-momentum browser FPS built around movement, aim, and mastery.**
+**A movement-first, first-person multiplayer game built around speed, precision, and mastery.**
 
-VELOCITY is a 3D first-person arena shooter where movement is part of the fight. Build speed, chain movement abilities, take unconventional routes through the map, and use that momentum to win gunfights. Outside of PvP, VELOCITY includes dedicated surf maps, time-trial courses, daily generated runs, and a progression-driven arsenal.
+VELOCITY is a browser-based 3D game where movement is more than getting from A to B. Build momentum, chain techniques, learn each map's routes, and find faster ways through every course. Jump into arena matches with friends, practice against bots, or leave combat behind and focus entirely on surfing and time trials.
 
-**Repository:** [err422/velocity](https://github.com/err422/velocity)
+- **Play:** [VELOCITY](https://err422.github.io/velocity/)
+- **Repository:** [err422/velocity](https://github.com/err422/velocity)
 
 ---
 
-## What is in the game?
+## Game modes
 
-### Arena combat
+### Arena
 
-- **1v1 Duels** and **4-player Free-for-All** matches.
+- 1v1 Duels and 4-player Free-for-All.
 - Six handcrafted arenas: **Surf Stadium**, **Aim Courtyard**, **Helix Spire**, **Cargo Killhouse**, **Skyline Run**, and **Redrock Canyon**.
-- Host or join public/private rooms, including private rooms with short join codes.
-- Peer-to-peer multiplayer using WebRTC data channels, with Firestore-backed lobby discovery and signaling.
-- Arena text chat over the existing WebRTC game channel, with local bot dialogue in solo warmups.
-- Arena map voting, scoreboards, kill feed, rematches, and solo bot warmups.
-- Bot opponents for solo practice and warmup matches.
+- Host or join public and private rooms with short join codes.
+- Peer-to-peer multiplayer using WebRTC data channels.
+- Lobby discovery and connection signaling backed by Firebase.
+- Map voting, scoreboards, match results, rematches, and a live match feed.
+- Bot opponents for solo practice and warmups.
+- In-game text chat for multiplayer rooms.
 
 ### Movement
 
-VELOCITY's movement system is designed to reward momentum and route knowledge. The movement toolkit includes:
+VELOCITY's movement system rewards momentum, timing, and route knowledge. Its movement toolkit includes:
 
-- Surfing along angled surfaces and chaining curves.
-- Sliding and slide-under routes.
+- Surfing across angled surfaces and chaining curves.
+- Sliding through open routes and low-clearance sections.
 - Wall-running and wall-jumps.
 - Grappling and tether-based movement.
 - Speed bursts, launch pads, boost rings, and momentum-preserving portals.
-- Checkpoints and run resets for course practice.
+- Checkpoints and quick run resets.
 
-Movement is not just a way to get around the map. It is a core part of combat: use speed, elevation, routes, and timing to create better engagements.
+Different maps emphasize different techniques. Learning how to preserve speed and connect routes is the heart of the experience.
 
-### Surf and time-trial courses
+### Surf and time trials
 
 - Dedicated surf maps across **five difficulty tiers (T1–T5)**.
-- A mix of linear and staged courses, with checkpoints and course-specific mechanics.
-- Time trials with personal-best tracking and ghost runs.
-- Daily seeded movement courses, a browsable archive, and custom seed runs.
-- Shared daily leaderboards when the online backend is available.
+- Linear and staged courses with checkpoints.
+- Personal-best tracking and replayable ghost runs.
+- Daily seeded movement courses.
+- A daily-course archive and custom seed runs.
+- Shared daily leaderboards when online services are available.
 
-### Weapons and progression
+### Customization and progression
 
-- A growing arsenal spanning assault rifles, SMGs, shotguns, sniper rifles, pistols, revolvers, and melee weapons.
-- Custom loadouts and a Gunsmith for weapon attachments.
-- Weapon XP and individual weapon levels, with unlocks as weapons progress.
-- Weapon skins, camos, knives, gloves, and an in-game armory.
-- Scorestreaks and additional combat equipment.
-
-The weapon system is built to support different playstyles without making movement an afterthought.
-
-### Play your way
-
-- Desktop keyboard/mouse controls.
-- On-screen touch controls for mobile devices.
-- Customizable settings for aim, camera, crosshair, keybinds, and weapon viewmodel framing.
-- Guest play, with account sign-in available for online identity and cloud-backed progression.
+- Player progression and account-backed data.
+- Customizable settings for camera, aim sensitivity, crosshair, keybinds, and viewmodel framing.
+- Match and course records, personal bests, and replay data.
+- Guest play, with sign-in available for online identity and cloud-backed features.
 
 ---
 
 ## Getting started
 
-VELOCITY runs in a modern browser and uses Three.js from a CDN. An internet connection is required to load the game's external dependencies and online services.
+VELOCITY runs in a modern browser and uses Three.js from a CDN. An internet connection is needed to load external dependencies and connect to online services.
 
 ### Run locally
 
@@ -81,7 +74,7 @@ VELOCITY runs in a modern browser and uses Three.js from a CDN. An internet conn
    npm install
    ```
 
-3. Start the development server:
+3. Start the local server:
 
    ```bash
    npm run dev
@@ -89,44 +82,38 @@ VELOCITY runs in a modern browser and uses Three.js from a CDN. An internet conn
 
 4. Open [http://localhost:3000](http://localhost:3000).
 
-You can also serve the project with any static HTTP server, but using the included Express server is the simplest way to run the project in its expected environment.
+You can also use `npm start` to launch the same Express server.
 
 ---
 
-## Controls
+## Movement controls
 
-The default keyboard and mouse bindings are:
+Default keyboard and mouse movement bindings:
 
 | Input | Action |
 |---|---|
 | `W A S D` | Move |
 | Mouse | Look |
-| Left mouse button | Fire |
-| Right mouse button | Aim down sights |
-| `1` / `2` / `3` | Equip primary / secondary / melee |
-| `4` | Swap weapon |
-| `R` | Reload |
 | `Space` | Jump / wall-jump |
 | `Left Shift` | Slide |
 | `E` | Grapple / release |
 | `Q` | Speed burst |
-| `F` | Inspect weapon |
 | `T` | Reset run |
 | `C` | Return to previous checkpoint |
 
-Keybinds can be customized in Settings. Mobile players use the on-screen movement and action controls.
+Keybinds can be customized in Settings. Mobile players can use the on-screen movement and action controls.
 
 ---
 
 ## Tech stack
 
 - **Three.js** — 3D rendering and scene management.
-- **JavaScript ES modules** — game systems and client-side architecture.
+- **JavaScript ES modules** — client-side game systems.
 - **WebRTC** — peer-to-peer real-time multiplayer data channels.
-- **Firebase / Firestore** — authentication, cloud-backed player data, lobby discovery, and WebRTC signaling.
-- **Node.js + Express** — local development server and optimized JavaScript bundle endpoint.
+- **Firebase / Firestore** — authentication, cloud-backed player data, lobby discovery, and connection signaling.
+- **Node.js + Express** — local development server and script-bundle endpoint.
 
-The game is primarily a browser client. Multiplayer gameplay traffic is peer-to-peer; Firestore is used for the supporting online services such as lobby discovery and connection signaling.
+VELOCITY is primarily a browser client. Multiplayer gameplay traffic is peer-to-peer; Firebase supports online services such as lobby discovery and connection signaling.
 
 ---
 
@@ -134,54 +121,50 @@ The game is primarily a browser client. Multiplayer gameplay traffic is peer-to-
 
 ```text
 velocity/
-├── index.html                 # Game shell, UI markup, and script manifest
-├── server.js                  # Express server and script bundle endpoint
+├── index.html              # Game shell, UI markup, and script manifest
+├── server.js               # Express development server and bundle endpoint
+├── package.json            # Project scripts and dependencies
+├── firestore.rules         # Firestore security rules
 ├── styles/
-│   └── main.css               # Main interface and HUD styling
+│   └── main.css            # Main interface and HUD styling
 ├── src/
-│   ├── core/                  # Game state, player, physics, input, game loop
-│   ├── maps/                  # Arenas, surf/time-trial courses, daily runs
-│   ├── models/                # Player, enemy, environment, and weapon models
-│   ├── systems/
-│   │   ├── bots/              # Bot behavior and decision-making
-│   │   ├── combat/            # Combat systems and multiplayer netcode
-│   │   ├── progression/       # Accounts, settings, inventory, cloud services
-│   │   └── replays/           # Personal-best ghost recording/playback
-│   ├── ui/                    # Menus, HUD, armory, gunsmith, settings
-│   ├── weapons/               # Firearms, melee weapons, projectiles
-│   ├── audio/                 # Weapon and interface audio
-│   └── utils/                 # Shared utilities and registries
-├── tests/                     # Node test suite
-├── assets/                    # Game assets
-└── public/                    # Public static files
+│   ├── audio/              # Audio systems
+│   ├── core/               # Player, physics, input, and game loop
+│   ├── maps/               # Arenas, surf courses, and daily runs
+│   ├── models/             # Player, environment, and game models
+│   ├── systems/            # Match, progression, online, and replay systems
+│   ├── ui/                 # Menus, HUD, settings, and interface
+│   ├── utils/              # Shared utilities and registries
+│   └── ...                 # Additional gameplay modules
+├── tests/                  # Automated Node.js tests
+├── assets/                 # Game assets
+└── public/                 # Public static files
 ```
 
-The game loads its modular scripts from the manifest in `index.html`. When served through `server.js`, the server can deliver those scripts as a compressed bundle; if the bundle endpoint is unavailable, the client falls back to loading the individual modules.
+The script manifest in `index.html` defines the client modules. When served through `server.js`, the server can provide a bundled script response; the client can fall back to loading individual modules if that endpoint is unavailable.
 
 ---
 
 ## Development
-
-Useful project scripts:
 
 | Command | Purpose |
 |---|---|
 | `npm run dev` | Start the local Express server |
 | `npm start` | Start the same server |
 | `npm test` | Run the automated Node.js test suite |
-| `npm run build` | Run JavaScript syntax checks across the server and game modules |
+| `npm run build` | Run JavaScript syntax checks across the server and client modules |
 | `npm run lint` | Run the configured lint command and syntax checks |
 
-Run the tests after changing gameplay systems:
+Run the test suite after changing gameplay systems:
 
 ```bash
 npm test
 ```
 
-The tests cover systems including arenas, surf courses, daily courses, ghosts, combat, bots, loadouts, knives, mobile controls, settings, authentication helpers, and weapon behavior.
+The current test suite includes coverage for daily courses, surf maps, ghosts, settings, match systems, bots, arenas, mobile controls, authentication helpers, chat, and other gameplay modules.
 
 ---
 
 ## Project status
 
-VELOCITY is an actively developed project. Features, balance, maps, weapons, and online systems are still evolving. The repository is the source of truth for the current implementation.
+VELOCITY is actively developed. Maps, movement systems, online features, progression, and balance continue to evolve. The source code on the default branch is the best reference for the current implementation.
