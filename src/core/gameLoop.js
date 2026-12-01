@@ -148,7 +148,10 @@ function applySavedLoadoutByIndex(idx){
   if(!slot)return false;
   window.activeLoadouts.activeIndex=cleanIdx;
   if(window.LoadoutsSystem&&typeof window.LoadoutsSystem.saveLocal==='function'){
-    window.LoadoutsSystem.saveLocal(window.activeLoadouts);
+    window.activeLoadouts=window.LoadoutsSystem.saveLocal(window.activeLoadouts,undefined,{markDirty:true});
+  }
+  if(typeof window.scheduleCloudLoadoutsSave==='function'){
+    window.scheduleCloudLoadoutsSave();
   }
   applyActiveLoadoutToRuntime({keepSlot:false});
   if(window.CombatSystem){
@@ -460,8 +463,19 @@ function afterDraw(cb){
 function frame(now){
   const dt=Math.min((now-last)/1000,.1);last=now;
   const activePlay=locked||(inLevel&&overlay.style.display==='none');
-  if(activePlay){acc+=dt;let n=0;while(acc>=TICK&&n<20){step(TICK);acc-=TICK;n++;}if(n===20)acc=0;}
-  else{acc=0;}
+  const worldNow=typeof getSyncedWorldTimeSec==='function'?getSyncedWorldTimeSec(now):now*0.001;
+  if(activePlay){
+    acc+=dt;
+    const steps=Math.min(20,Math.floor(acc/TICK));
+    for(let n=0;n<steps;n++){
+      step(TICK,worldNow-(steps-1-n)*TICK);
+      acc-=TICK;
+    }
+    if(steps===20)acc=0;
+  }else{
+    acc=0;
+    if(inLevel&&typeof updateLevelDynamics==='function')updateLevelDynamics(worldNow,true);
+  }
   render(dt);
   renderer.render(scene,camera);
   const kcPlaying=Boolean(window.KillcamSystem&&typeof window.KillcamSystem.isActive==='function'&&window.KillcamSystem.isActive());
@@ -540,6 +554,7 @@ function clearWorldGroup(){
   if(typeof boosters!=='undefined')boosters=[];
   if(typeof teleporters!=='undefined')teleporters=[];
   if(typeof failZones!=='undefined')failZones=[];
+  if(typeof levelUpdaters!=='undefined')levelUpdaters=[];
   if(typeof CombatSystem!=='undefined'&&typeof CombatSystem.clearCombatFx==='function')CombatSystem.clearCombatFx();
 }
 

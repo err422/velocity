@@ -2,10 +2,20 @@
 // ---------- state ----------
 let SPAWN=V3(0,0,-83),SPAWN_YAW=Math.PI;
 const player={pos:SPAWN.clone(),prev:SPAWN.clone(),vel:V3(),yaw:Math.PI,pitch:0,grounded:false,low:false,
-  wallrun:false,wallN:V3(),wallTimer:0,wallCd:0,noGround:0,slideCd:0,grapple:null,grappleLine:null,
+  wallrun:false,wallN:V3(),wallTimer:0,wallCd:0,noGround:0,slideCd:0,grapple:null,grappleSolid:null,grappleLine:null,
   surfing:false,surfN:V3(),surfGrace:0,surfTime:0,
   runStarted:false,runTime:0,gate:0,splits:[],cp:null,best:0,eye:CFG.eyeStand,roll:0};
-const contact={ground:false,wall:false,surf:false,gn:V3(),wn:V3(),sn:V3()};
+const contact={ground:false,groundSolid:null,wall:false,surf:false,gn:V3(),wn:V3(),sn:V3()};
+const WORLD_CLOCK_OFFSET=Date.now()*0.001-performance.now()*0.001;
+function getSyncedWorldTimeSec(perfMs){
+  return (perfMs!=null?perfMs:performance.now())*0.001+WORLD_CLOCK_OFFSET;
+}
+function updateLevelDynamics(tSec,resetDelta){
+  if(typeof levelUpdaters==='undefined'||!levelUpdaters.length)return;
+  for(let i=0;i<levelUpdaters.length;i++){
+    levelUpdaters[i](tSec,!!resetDelta);
+  }
+}
 const keys={},wish=V3();
 let locked=false,last=performance.now(),acc=0,jumpBuffer=0,coyote=0,burstCd=0,padCd=0,boosterCd=0,teleCd=0,toastTimer=0;
 let ghostRecorder=null,ghostPb=null,ghostLast=null,ghostMode='pb',ghostVisual=null;
@@ -58,7 +68,7 @@ function respawnAtSpawn(sp,refillAmmo){
   }
   p.vel.set(0,0,0);
   p.pitch=0;
-  p.grapple=null;p.grounded=false;p.low=false;p.wallrun=false;p.wallTimer=0;
+  p.grapple=null;p.grappleSolid=null;p.grounded=false;p.low=false;p.wallrun=false;p.wallTimer=0;
   p.surfing=false;p.surfGrace=0;
   if(typeof window.applyPendingLoadoutIfAny==='function')window.applyPendingLoadoutIfAny();
   if(refillAmmo&&window.CombatSystem){
@@ -79,13 +89,13 @@ function isDedicatedSurfMap(){
 function toggleGrapple(){
   const p=player;
   if(isDedicatedSurfMap()){
-    p.grapple=null;
+    p.grapple=null;p.grappleSolid=null;
     grappleEl.textContent='GRAPPLE DISABLED';
     showToast('GRAPPLE DISABLED IN SURF MAPS');
     return;
   }
   if(p.grapple){
-    p.grapple=null;
+    p.grapple=null;p.grappleSolid=null;
     grappleEl.textContent='GRAPPLE READY';
     return;
   }
@@ -93,7 +103,9 @@ function toggleGrapple(){
   raycaster.set(V3(p.pos.x,p.pos.y+p.eye,p.pos.z),dir);raycaster.far=CFG.grappleRange;
   const hits=raycaster.intersectObjects(solidMeshes,false).filter(h=>h.object&&h.object.visible!==false&&!(h.object.userData&&h.object.userData.disabled));
   if(hits.length){
-    p.grapple=hits[0].point.clone();grappleEl.textContent='GRAPPLE CONNECTED';showToast('TETHER CONNECTED');
+    p.grapple=hits[0].point.clone();
+    p.grappleSolid=(hits[0].object&&hits[0].object.userData&&hits[0].object.userData.solidEntry)||null;
+    grappleEl.textContent='GRAPPLE CONNECTED';showToast('TETHER CONNECTED');
   }
   else showToast('NO GRAPPLE ANCHOR');
 }
@@ -114,7 +126,7 @@ function burst(){
 function resetPlayer(){
   const p=player;
   p.pos.copy(SPAWN);p.prev.copy(SPAWN);p.vel.set(0,0,0);p.yaw=SPAWN_YAW;p.pitch=0;
-  p.grapple=null;p.grounded=false;p.low=false;p.wallrun=false;p.wallTimer=0;
+  p.grapple=null;p.grappleSolid=null;p.grounded=false;p.low=false;p.wallrun=false;p.wallTimer=0;
   p.surfing=false;p.surfGrace=0;p.surfTime=0;
   p.runStarted=false;p.runTime=0;p.gate=0;p.cp=null;p.splits=[];ghostRecorder=null;
   boosterCd=0;teleCd=0;
@@ -224,13 +236,31 @@ function toCheckpoint(customLabel){
   const g=course[p.cp.i];
   p.pos.copy(p.cp.pos);p.prev.copy(p.pos);p.vel.set(0,0,0);
   p.yaw=p.cp.yaw!=null?p.cp.yaw:Math.atan2(-g.n.x,-g.n.z);p.pitch=0;
-  p.grapple=null;p.wallrun=false;p.low=false;p.grounded=false;p.surfing=false;p.surfGrace=0;
+  p.grapple=null;p.grappleSolid=null;p.wallrun=false;p.low=false;p.grounded=false;p.surfing=false;p.surfGrace=0;
   showToast(customLabel||(level.format==='staged'?'STAGE RETRY':'CHECKPOINT'));
 }
 
-function step(dt){
+function step(dt,worldTimeSec){
   const p=player,v=p.vel,C=CFG;
   p.prev.copy(p.pos);
+  // Advance deterministic moving level geometry (e.g., Cargo Port gantry crane) before player collision
+  if(typeof levelUpdaters!=='undefined'&&levelUpdaters.length){
+    updateLevelDynamics(worldTimeSec!=null?worldTimeSec:getSyncedWorldTimeSec(),false);
+    if(p.grounded&&contact.groundSolid&&contact.groundSolid.delta){
+      const d=contact.groundSolid.delta;
+      const dMagSq=d.x*d.x+d.y*d.y+d.z*d.z;
+      if(dMagSq>1e-12&&dMagSq<4.0){
+        p.pos.x+=d.x;p.pos.y+=d.y;p.pos.z+=d.z;
+      }
+    }
+    if(p.grapple&&p.grappleSolid&&p.grappleSolid.delta){
+      const gd=p.grappleSolid.delta;
+      const gdMagSq=gd.x*gd.x+gd.y*gd.y+gd.z*gd.z;
+      if(gdMagSq>1e-12&&gdMagSq<4.0){
+        p.grapple.x+=gd.x;p.grapple.y+=gd.y;p.grapple.z+=gd.z;
+      }
+    }
+  }
   const chrono=window.CombatSystem&&typeof window.CombatSystem.getChronoState==='function'?window.CombatSystem.getChronoState():null;
   const chronoScale=chrono&&chrono.scale>0&&chrono.scale<1?chrono.scale:1;
   const moveDt=dt*chronoScale;
@@ -299,13 +329,34 @@ function step(dt){
 
   // Friction + acceleration (authentic CS surf: zero ramp friction + weight-aware air-strafe into ramp)
   const hs=Math.hypot(v.x,v.z);
+  const conv=(grounded&&contact.groundSolid&&contact.groundSolid.conveyorVel)?contact.groundSolid.conveyorVel:null;
   if(grounded){
     const fast=p.low&&hs>C.slideMinSpeed;
-    if(hs>0){const ns=Math.max(0,hs-Math.max(hs,C.stopSpeed)*(fast?C.slideFriction:C.friction)*moveDt);v.x*=ns/hs;v.z*=ns/hs;}
+    const convSlide=!!(conv&&p.low);
+    if(hs>0){
+      const fric=convSlide?(C.slideFriction*0.38):(fast?C.slideFriction:C.friction);
+      const ns=Math.max(0,hs-Math.max(hs,C.stopSpeed)*fric*moveDt);
+      v.x*=ns/hs;v.z*=ns/hs;
+    }
     if(hasWish){
       if(fast)accelerate(wish,C.airWishCap,C.airAccel,moveDt,effGroundSpeed);       // carve while sliding
       else if(p.low)accelerate(wish,effGroundSpeed*.5,C.slideAccel,moveDt);         // slow crouch-walk
       else accelerate(wish,effGroundSpeed,C.groundAccel,moveDt);
+    }
+    // Speed-boost conveyor belt carry & boosted directional slide surge (Terminal baggage & sorting tunnels)
+    if(conv){
+      const bSpd=Math.hypot(conv.x,conv.z);
+      if(bSpd>0.01){
+        const bx=conv.x/bSpd,bz=conv.z/bSpd;
+        const along=v.x*bx+v.z*bz;
+        const targetSpd=p.low?(bSpd+14.5):(bSpd+4.5);
+        const accelRate=p.low?34.0:18.0;
+        if(along<targetSpd){
+          const add=Math.min(targetSpd-along,accelRate*moveDt);
+          v.x+=bx*add;
+          v.z+=bz*add;
+        }
+      }
     }
   }else if(hasWish){
     const surfMode=p.surfing||p.surfGrace>0;
@@ -316,7 +367,7 @@ function step(dt){
   // Grapple pull
   if(p.grapple){
     const to=p.grapple.clone().sub(V3(p.pos.x,p.pos.y+1,p.pos.z)),dist=to.length();
-    if(dist<C.grappleRelease){p.grapple=null;grappleEl.textContent='GRAPPLE READY';}
+    if(dist<C.grappleRelease){p.grapple=null;p.grappleSolid=null;grappleEl.textContent='GRAPPLE READY';}
     else{to.divideScalar(dist);const along=v.dot(to);if(along<C.grapplePullSpeed)v.addScaledVector(to,Math.min(C.grapplePullAccel*moveDt,C.grapplePullSpeed-along));grappleEl.textContent='TETHER '+Math.round(dist)+'M';}
   }
 
@@ -403,7 +454,7 @@ function step(dt){
         }else{
           v.set(0,0,0);
         }
-        p.grapple=null;p.grounded=false;p.surfing=false;p.surfGrace=0;
+        p.grapple=null;p.grappleSolid=null;p.grounded=false;p.surfing=false;p.surfGrace=0;
         teleCd=tp.cooldown!=null?tp.cooldown:.55;
         if(course&&tp.gateIndex!=null&&p.gate===tp.gateIndex){
           course[tp.gateIndex].spawn=tp.dest.clone();
@@ -423,7 +474,7 @@ function step(dt){
       if(p.pos.y<fz.minY&&p.pos.x>=fz.minX&&p.pos.x<=fz.maxX&&p.pos.z>=fz.minZ&&p.pos.z<=fz.maxZ){
         if(fz.respawn){
           p.pos.copy(fz.respawn);p.prev.copy(fz.respawn);p.vel.set(0,0,0);
-          p.yaw=fz.respawnYaw;p.pitch=0;p.grapple=null;p.grounded=false;p.surfing=false;p.surfGrace=0;
+          p.yaw=fz.respawnYaw;p.pitch=0;p.grapple=null;p.grappleSolid=null;p.grounded=false;p.surfing=false;p.surfGrace=0;
           showToast(fz.label||'STAGE RETRY');
         }else{
           toCheckpoint(fz.label||'STAGE RETRY');

@@ -195,6 +195,8 @@ function updateLoadoutsSyncLabel(override){
   loadoutsSyncNoteEl.textContent=(st.user&&st.user.uid)?(st.user.isAnonymous?'PRIVATE GUEST · SYNCED':'CLOUD SYNCED'):'LOCAL ONLY';
 }
 
+let loadoutsSaveRevision=0;
+
 function performCloudLoadoutsSave(){
   if(window.VELOCITY_TEST_MODE){
     updateLoadoutsSyncLabel('DEV SANDBOX · LOCAL ONLY');
@@ -205,11 +207,18 @@ function performCloudLoadoutsSave(){
     updateLoadoutsSyncLabel('LOCAL ONLY');
     return Promise.resolve(false);
   }
+  const targetRev=loadoutsSaveRevision;
+  const snapshot=window.activeLoadouts;
   updateLoadoutsSyncLabel('SAVING...');
-  return window.DailyBackend.saveUserLoadouts(window.activeLoadouts).then((saved)=>{
+  return window.DailyBackend.saveUserLoadouts(snapshot).then((saved)=>{
     if(saved){
-      if(typeof LoadoutsSystem.setLocalDirty==='function')LoadoutsSystem.setLocalDirty(false);
-      updateLoadoutsSyncLabel(st.user.isAnonymous?'PRIVATE GUEST · SYNCED':'CLOUD SYNCED');
+      if(loadoutsSaveRevision===targetRev){
+        if(typeof LoadoutsSystem.setLocalDirty==='function')LoadoutsSystem.setLocalDirty(false);
+        updateLoadoutsSyncLabel(st.user.isAnonymous?'PRIVATE GUEST · SYNCED':'CLOUD SYNCED');
+      }else{
+        // Newer local weapon XP or loadout edits occurred while this write was in flight — persist them too!
+        scheduleCloudLoadoutsSave();
+      }
     }else{
       updateLoadoutsSyncLabel('LOCAL FALLBACK');
     }
@@ -226,6 +235,7 @@ function scheduleCloudLoadoutsSave(immediate){
     updateLoadoutsSyncLabel('DEV SANDBOX · LOCAL ONLY');
     return;
   }
+  loadoutsSaveRevision+=1;
   if(typeof LoadoutsSystem.setLocalDirty==='function')LoadoutsSystem.setLocalDirty(true);
   const st=window.DailyBackend?window.DailyBackend.getState():{user:null};
   if(!st.user||!st.user.uid||!window.DailyBackend||!window.DailyBackend.saveUserLoadouts){
@@ -242,7 +252,7 @@ function scheduleCloudLoadoutsSave(immediate){
   cloudLoadoutsSaveTimer=setTimeout(()=>{
     cloudLoadoutsSaveTimer=null;
     performCloudLoadoutsSave();
-  },260);
+  },220);
 }
 
 function flushCloudLoadoutsSave(){
@@ -286,6 +296,7 @@ async function hydrateCloudLoadoutsForUser(user){
     }
     const cloudSanitized=cloudDoc?LoadoutsSystem.sanitizeLoadoutState(cloudDoc):null;
     const needsSync=!cloudSanitized||localDirty||JSON.stringify(mergedState)!==JSON.stringify(cloudSanitized);
+    const revBeforeWrite=loadoutsSaveRevision;
     if(needsSync){
       if(cloudLoadoutsSaveTimer){clearTimeout(cloudLoadoutsSaveTimer);cloudLoadoutsSaveTimer=null;}
       const saved=await window.DailyBackend.saveUserLoadouts(window.activeLoadouts);
@@ -295,8 +306,12 @@ async function hydrateCloudLoadoutsForUser(user){
         return;
       }
     }
-    if(typeof LoadoutsSystem.setLocalDirty==='function')LoadoutsSystem.setLocalDirty(false);
-    updateLoadoutsSyncLabel(user.isAnonymous?'PRIVATE GUEST · SYNCED':'CLOUD SYNCED');
+    if(loadoutsSaveRevision===revBeforeWrite){
+      if(typeof LoadoutsSystem.setLocalDirty==='function')LoadoutsSystem.setLocalDirty(false);
+      updateLoadoutsSyncLabel(user.isAnonymous?'PRIVATE GUEST · SYNCED':'CLOUD SYNCED');
+    }else{
+      scheduleCloudLoadoutsSave();
+    }
   }catch(err){
     lastLoadoutsSyncedUid=null;
     console.warn('Cloud loadouts hydration failed; keeping local loadouts intact:',err);

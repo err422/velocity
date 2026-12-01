@@ -48,11 +48,24 @@ test('all 19 weapons exist in both KnivesSystem and LoadoutsSystem with valid ar
   const katana = LoadoutsSystem.getWeaponSpec('katana');
   assert.equal(katana.slotCategory, 'primary');
   assert.equal(katana.isMeleeWeapon, true);
-  assert.ok(katana.katanaConfig && katana.katanaConfig.dashCooldown > 0 && katana.katanaConfig.dashSpeed > 25);
+  assert.equal(katana.damageBody, 100);
+  assert.equal(katana.damageHead, 200);
+  assert.equal(katana.range, 6.5);
+  assert.ok(katana.katanaConfig);
+  assert.equal(katana.katanaConfig.slashRange, 6.5);
+  assert.equal(katana.katanaConfig.slashConeDot, 0.35);
+  assert.equal(katana.katanaConfig.slashDamage, 100);
+  assert.equal(katana.katanaConfig.slashHeadDamage, 200);
+  assert.equal(katana.katanaConfig.dashSpeed, 33);
+  assert.equal(katana.katanaConfig.dashDuration, 0.35);
+  assert.equal(katana.katanaConfig.dashCooldown, 2.0);
+  assert.equal(katana.katanaConfig.dashDamage, 150);
+  assert.equal(katana.katanaConfig.dashHitRadius, 2.5);
   assert.equal(katana.katanaConfig.dashResetOnKill, true);
-  assert.equal(katana.katanaConfig.deflectMaxSec, 2.0);
-  assert.equal(katana.katanaConfig.deflectRechargeSec, 5.5);
+  assert.equal(katana.katanaConfig.deflectMaxSec, 4.0);
+  assert.equal(katana.katanaConfig.deflectRechargeSec, 3.5);
   assert.equal(katana.katanaConfig.deflectMinCharge, 0.30);
+  assert.equal(katana.katanaConfig.deflectDamage, 115);
 });
 
 test('Shotguns, Revolver, and Rail Cannon enforce heavy grounded physics kickback', () => {
@@ -73,42 +86,38 @@ test('Shotguns, Revolver, and Rail Cannon enforce heavy grounded physics kickbac
   assert.ok(rail.kickbackForce >= 10 && rail.pierceTargets === true);
 });
 
-test('Katana timed bullet deflection drains in 2.0s, blocks re-engage under 30%, and recharges in 5.5s', () => {
-  const cfg = {
-    deflectMaxDurationSec: 2.0,
-    deflectRechargeSec: 5.5,
-    deflectMinChargePct: 0.30
-  };
+test('Katana timed bullet deflection uses katanaConfig (drains in 4.0s, blocks re-engage under 30%, recharges in 3.5s)', () => {
+  const cfg = LoadoutsSystem.getWeaponSpec('katana').katanaConfig;
 
-  // Start full, hold RMB for 1.0s -> 50% remaining and active
-  let st = CombatSystem.advanceKatanaDeflect(1.0, false, true, 1.0, cfg);
+  // Start full, hold RMB for 2.0s -> 50% remaining and active
+  let st = CombatSystem.advanceKatanaDeflect(1.0, false, true, 2.0, cfg);
   assert.equal(st.active, true);
   assert.equal(st.depleted, false);
   assert.ok(Math.abs(st.energy - 0.5) < 0.001);
 
-  // Hold another 1.05s -> fully depleted and forced out of deflect
-  st = CombatSystem.advanceKatanaDeflect(st.energy, st.active, true, 1.05, cfg);
+  // Hold another 2.05s -> fully depleted and forced out of deflect
+  st = CombatSystem.advanceKatanaDeflect(st.energy, st.active, true, 2.05, cfg);
   assert.equal(st.active, false);
   assert.equal(st.depleted, true);
   assert.equal(st.energy, 0);
   assert.equal(st.canEngage, false);
 
-  // Holding RMB while recharging below 30% (1.0s = 18.2%) cannot re-engage
-  st = CombatSystem.advanceKatanaDeflect(st.energy, st.active, true, 1.0, cfg);
+  // Holding RMB while recharging below 30% (0.7s = 20.0%) cannot re-engage
+  st = CombatSystem.advanceKatanaDeflect(st.energy, st.active, true, 0.7, cfg);
   assert.equal(st.active, false);
   assert.ok(st.energy > 0.15 && st.energy < 0.25);
   assert.equal(st.canEngage, false);
 
-  // After another 1.0s (~36.4% total), holding RMB re-engages deflect cleanly
-  st = CombatSystem.advanceKatanaDeflect(st.energy, st.active, false, 1.0, cfg);
+  // After another 0.7s (~40.0% total), holding RMB re-engages deflect cleanly
+  st = CombatSystem.advanceKatanaDeflect(st.energy, st.active, false, 0.7, cfg);
   assert.ok(st.energy >= 0.30);
   assert.equal(st.canEngage, true);
 
   st = CombatSystem.advanceKatanaDeflect(st.energy, st.active, true, 0.25, cfg);
   assert.equal(st.active, true);
 
-  // Full recharge from 0 takes 5.5s
-  let recharged = CombatSystem.advanceKatanaDeflect(0, false, false, 5.5, cfg);
+  // Full recharge from 0 takes 3.5s
+  const recharged = CombatSystem.advanceKatanaDeflect(0, false, false, 3.5, cfg);
   assert.equal(recharged.energy, 1.0);
   assert.equal(recharged.canEngage, true);
 });

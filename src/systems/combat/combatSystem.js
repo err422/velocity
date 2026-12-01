@@ -286,9 +286,9 @@
 
   function advanceKatanaDeflect(energy, active, held, dt, cfg) {
     const c = cfg || {};
-    const maxSec = Math.max(0.25, Number(c.deflectMaxDurationSec) || 2.0);
-    const rechargeSec = Math.max(0.5, Number(c.deflectRechargeSec) || 5.5);
-    const minPct = Math.max(0.05, Math.min(0.95, Number(c.deflectMinChargePct) || 0.30));
+    const maxSec = Math.max(0.25, Number(c.deflectMaxSec ?? c.deflectMaxDurationSec) || 4.0);
+    const rechargeSec = Math.max(0.5, Number(c.deflectRechargeSec) || 3.5);
+    const minPct = Math.max(0.05, Math.min(0.95, Number(c.deflectMinCharge ?? c.deflectMinChargePct) || 0.30));
     let nextEnergy = Math.max(0, Math.min(1, Number(energy)));
     if (!Number.isFinite(nextEnergy)) nextEnergy = 1;
     const delta = Math.max(0, Number(dt) || 0);
@@ -1541,8 +1541,13 @@
     }
     state.lastKillTimestampMs = nowMs;
 
-    // Katana dash cooldown resets instantly on ANY kill!
-    state.katanaDashCooldown = 0;
+    // Katana dash cooldown resets instantly on kill when dashResetOnKill is enabled in katanaConfig
+    const katSpec = root.LoadoutsSystem && typeof root.LoadoutsSystem.getWeaponSpec === 'function'
+      ? root.LoadoutsSystem.getWeaponSpec('katana')
+      : null;
+    if (!(katSpec && katSpec.katanaConfig && katSpec.katanaConfig.dashResetOnKill === false)) {
+      state.katanaDashCooldown = 0;
+    }
     if (root.ViewmodelSystem && typeof root.ViewmodelSystem.setMatchKillStreak === 'function') {
       root.ViewmodelSystem.setMatchKillStreak(state.currentLifeKillStreak);
     }
@@ -1659,14 +1664,16 @@
     if (!isKatanaEquipped()) return { dashed: false };
     if (state.katanaDashCooldown > 0.001) return { dashed: false, onCooldown: true, remaining: state.katanaDashCooldown };
     const build = getActiveBuild(state.activeSlot);
-    const kCfg = (build && build.katanaConfig) || { dashCooldownSec: 4.5, dashSpeed: 33, dashDamage: 120, dashReach: 6.8 };
+    const kCfg = (build && build.katanaConfig) || {};
+    const dashCooldownSec = Math.max(0.1, Number(kCfg.dashCooldown ?? kCfg.dashCooldownSec) || 2.0);
+    const dashDurationSec = Math.max(0.1, Number(kCfg.dashDuration) || 0.35);
+    const dashSpd = Math.max(5, Number(kCfg.dashSpeed) || 33);
     const dir = forwardDir.clone().normalize();
-    state.katanaDashCooldown = kCfg.dashCooldownSec || 4.5;
-    state.katanaDashTimer = 0.28;
+    state.katanaDashCooldown = dashCooldownSec;
+    state.katanaDashTimer = dashDurationSec;
     state.katanaDeflectActive = false;
     state.katanaDeflectHeld = false;
     if (playerObj && playerObj.vel) {
-      const dashSpd = kCfg.dashSpeed || 33;
       playerObj.vel.copy(dir).multiplyScalar(dashSpd);
       if (playerObj.grounded && dir.y < 0.25) {
         playerObj.vel.y = Math.max(playerObj.vel.y, 4.6);
@@ -1678,18 +1685,20 @@
       root.WeaponAudio.katanaDash();
     }
     if (root.ViewmodelSystem && typeof root.ViewmodelSystem.triggerKatanaDash === 'function') {
-      root.ViewmodelSystem.triggerKatanaDash();
+      root.ViewmodelSystem.triggerKatanaDash(dashDurationSec);
     }
-    // Slash-dash cleave corridor (damages bots & remote players in path)
-    const reach = kCfg.dashReach || 6.8;
-    const dmg = kCfg.dashDamage || 120;
+    // Slash-dash cleave corridor (damages bots & remote players in path using katanaConfig values)
+    const reach = Math.max(4.0, Number(kCfg.dashReach) || Math.max(6.8, dashSpd * dashDurationSec * 0.72));
+    const dmg = Math.max(1, Number(kCfg.dashDamage) || 150);
+    const hitRadius = Math.max(0.5, Number(kCfg.dashHitRadius) || 2.5);
+    const hitRadiusSq = hitRadius * hitRadius;
     const hitResults = [];
     const evalCleaveTarget = (targetPos, onHit) => {
       const to = _tmpA.copy(targetPos).sub(origin);
       const along = to.dot(dir);
       if (along < -0.5 || along > reach) return;
       const perpSq = to.lengthSq() - along * along;
-      if (perpSq <= 2.35 * 2.35) {
+      if (perpSq <= hitRadiusSq) {
         onHit(Math.max(1, along));
       }
     };
@@ -1715,6 +1724,13 @@
             updateAvatarGrappleVisual(bot.visual, null, null);
             warmupKills += 1;
             triggerHitmarker(false, true);
+            if (onWeaponXpCb && LS) {
+              const baseXp = LS.XP_REWARDS.botKill;
+              const amount = (root.BotAISystem && typeof root.BotAISystem.computeBotXpReward === 'function')
+                ? root.BotAISystem.computeBotXpReward(baseXp)
+                : baseXp;
+              onWeaponXpCb({ weaponId: 'katana', source: 'bot_kill', amount, isHeadshot: false });
+            }
             recordCombatKill({
               weaponId: 'katana',
               isBot: true,
@@ -1730,8 +1746,10 @@
         });
       }
     }
+    const localTeamDash = getLocalTeam();
     for (const [uid, av] of remoteAvatars) {
       if (!av.alive) continue;
+      if (localTeamDash && av.team && av.team === localTeamDash) continue;
       const pos = _tmpB.set(av.pos.x, av.pos.y + 1.1, av.pos.z);
       evalCleaveTarget(pos, (dist) => {
         spawnBurst(pos, 0x65e7ff, 14, 8.0);
@@ -1801,7 +1819,8 @@
     spawnTracer(sparkPos, endPt, 0x65e7ff);
     if (bestHit) {
       const ud = bestHit.object.userData || {};
-      const deflectDmg = 115;
+      const activeKat = getActiveBuild(state.activeSlot);
+      const deflectDmg = Math.max(1, Number(activeKat && activeKat.katanaConfig && activeKat.katanaConfig.deflectDamage) || 115);
       if (typeof ud.botIndex === 'number') {
         const bot = warmupBots[ud.botIndex];
         if (bot && bot.alive) {
@@ -1820,6 +1839,14 @@
             updateAvatarGrappleVisual(bot.visual, null, null);
             warmupKills += 1;
             triggerHitmarker(true, true);
+            if (onWeaponXpCb && LS) {
+              const isHead = ud.hitbox === 'head';
+              const baseXp = isHead ? LS.XP_REWARDS.botHeadshot : LS.XP_REWARDS.botKill;
+              const amount = (root.BotAISystem && typeof root.BotAISystem.computeBotXpReward === 'function')
+                ? root.BotAISystem.computeBotXpReward(baseXp)
+                : baseXp;
+              onWeaponXpCb({ weaponId: 'katana', source: isHead ? 'bot_headshot' : 'bot_kill', amount, isHeadshot: isHead });
+            }
             recordCombatKill({
               weaponId: 'katana',
               isBot: true,
@@ -3442,7 +3469,11 @@
       if (root.ViewmodelSystem && typeof root.ViewmodelSystem.triggerKatanaSlash === 'function') {
         root.ViewmodelSystem.triggerKatanaSlash(combo);
       }
-      const reach = (build.katanaConfig && build.katanaConfig.slashRange) || 4.8;
+      const kCfg = (build && build.katanaConfig) || {};
+      const reach = Math.max(1.5, Number(kCfg.slashRange) || 6.5);
+      const coneDot = Number.isFinite(Number(kCfg.slashConeDot)) ? Number(kCfg.slashConeDot) : 0.35;
+      const slashBase = Math.max(1, Number(kCfg.slashDamage) || 100);
+      const slashHead = Math.max(slashBase, Number(kCfg.slashHeadDamage) || 200);
       const dir = forwardDir.clone().normalize();
       const slashRes = {
         fired: true,
@@ -3464,16 +3495,16 @@
         kickbackForce: 0,
         kickbackGroundLift: 0
       };
-      // Cleave targets, warmup bots, and remote players inside front 60-degree arc
-      const baseDmg = combo === 2 ? 95 : 75;
-      const critDmg = combo === 2 ? 150 : 125;
+      // Cleave targets, warmup bots, and remote players inside katanaConfig slash cone
+      const baseDmg = combo === 2 ? Math.round(slashBase * 1.25) : slashBase;
+      const critDmg = combo === 2 ? Math.round(slashHead * 1.15) : slashHead;
       if (warmupEnabled) {
         for (const bot of warmupBots) {
           if (!bot.alive) continue;
           const bPos = _tmpA.set(bot.pos.x, bot.pos.y + 1.15, bot.pos.z);
           const to = _tmpB.copy(bPos).sub(origin);
           const dist = to.length();
-          if (dist <= reach && to.divideScalar(Math.max(0.01, dist)).dot(dir) >= 0.45) {
+          if (dist <= reach && to.divideScalar(Math.max(0.01, dist)).dot(dir) >= coneDot) {
             const isCrit = Math.abs((origin.y + dir.y * dist) - (bot.pos.y + 1.72)) < 0.42;
             const dmg = isCrit ? critDmg : baseDmg;
             bot.hp = Math.max(0, bot.hp - dmg);
@@ -3497,6 +3528,13 @@
               slashRes.killed = true;
               warmupKills += 1;
               triggerHitmarker(isCrit, true);
+              if (onWeaponXpCb && LS) {
+                const baseXp = isCrit ? LS.XP_REWARDS.botHeadshot : LS.XP_REWARDS.botKill;
+                const amount = (root.BotAISystem && typeof root.BotAISystem.computeBotXpReward === 'function')
+                  ? root.BotAISystem.computeBotXpReward(baseXp)
+                  : baseXp;
+                onWeaponXpCb({ weaponId: 'katana', source: isCrit ? 'bot_headshot' : 'bot_kill', amount, isHeadshot: isCrit });
+              }
               recordCombatKill({
                 weaponId: 'katana',
                 isBot: true,
@@ -3519,7 +3557,7 @@
         const aPos = _tmpA.set(av.pos.x, av.pos.y + 1.15, av.pos.z);
         const to = _tmpB.copy(aPos).sub(origin);
         const dist = to.length();
-        if (dist <= reach && to.divideScalar(Math.max(0.01, dist)).dot(dir) >= 0.45) {
+        if (dist <= reach && to.divideScalar(Math.max(0.01, dist)).dot(dir) >= coneDot) {
           const isCrit = Math.abs((origin.y + dir.y * dist) - (av.pos.y + 1.72)) < 0.42;
           const dmg = isCrit ? critDmg : baseDmg;
           slashRes.hitKind = 'player';
@@ -3540,12 +3578,20 @@
         const tPos = tgt.group.position;
         const to = _tmpB.copy(tPos).sub(origin);
         const dist = to.length();
-        if (dist <= reach && to.divideScalar(Math.max(0.01, dist)).dot(dir) >= 0.45) {
+        if (dist <= reach && to.divideScalar(Math.max(0.01, dist)).dot(dir) >= coneDot) {
           tgt.alive = false;
           tgt.group.visible = false;
           spawnBurst(tPos, 0x65e7ff, 10, 7.0);
           triggerHitmarker(false, false);
           if (root.WeaponAudio) root.WeaponAudio.targetShatter(false);
+          if (onWeaponXpCb && LS) {
+            onWeaponXpCb({
+              weaponId: 'katana',
+              source: 'target',
+              amount: LS.XP_REWARDS.targetHit,
+              isHeadshot: false
+            });
+          }
         }
       }
       return slashRes;
@@ -4718,17 +4764,24 @@
             : { flashAlpha: 0, stunIntensity: 0, stunActive: false, stimActive: false, stimSpeedMult: 1, stunMoveMult: 1, stunTurnMult: 1 }
         },
         currentLifeKillStreak: state.currentLifeKillStreak,
-        katana: {
-          equipped: isKatanaEquipped(),
-          dashCooldown: state.katanaDashCooldown,
-          dashMaxCooldown: 4.5,
-          dashReady: state.katanaDashCooldown <= 0.001,
-          deflectActive: state.katanaDeflectActive,
-          deflectEnergy: state.katanaDeflectEnergy,
-          deflectMinPct: 0.30,
-          deflectCanEngage: state.katanaDeflectActive || state.katanaDeflectEnergy >= 0.30,
-          deflectFlash: state.katanaDeflectFlash
-        },
+        katana: (() => {
+          const katCfg = (b && b.katanaConfig) ||
+            (root.LoadoutsSystem && typeof root.LoadoutsSystem.getWeaponSpec === 'function' && root.LoadoutsSystem.getWeaponSpec('katana')?.katanaConfig) ||
+            {};
+          const dashMaxCd = Math.max(0.1, Number(katCfg.dashCooldown ?? katCfg.dashCooldownSec) || 2.0);
+          const minPct = Math.max(0.05, Math.min(0.95, Number(katCfg.deflectMinCharge ?? katCfg.deflectMinChargePct) || 0.30));
+          return {
+            equipped: isKatanaEquipped(),
+            dashCooldown: state.katanaDashCooldown,
+            dashMaxCooldown: dashMaxCd,
+            dashReady: state.katanaDashCooldown <= 0.001,
+            deflectActive: state.katanaDeflectActive,
+            deflectEnergy: state.katanaDeflectEnergy,
+            deflectMinPct: minPct,
+            deflectCanEngage: state.katanaDeflectActive || state.katanaDeflectEnergy >= minPct,
+            deflectFlash: state.katanaDeflectFlash
+          };
+        })(),
         scorestreak: {
           id: sDef.id,
           name: sDef.name,

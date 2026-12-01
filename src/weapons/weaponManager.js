@@ -85,6 +85,7 @@
       katanaSlashT: 1,
       katanaSlashCombo: 0,
       katanaDashT: 1,
+      katanaDashDuration: 0.35,
       katanaDeflectProgress: 0,
       katanaDeflectActive: false,
       katanaDeflectEnergy: 1,
@@ -285,7 +286,8 @@
       weaponAnim.inspectT = 1;
     }
 
-    function triggerKatanaDash() {
+    function triggerKatanaDash(durationSec) {
+      weaponAnim.katanaDashDuration = Math.max(0.12, Number(durationSec) || 0.35);
       weaponAnim.katanaDashT = 0;
       weaponAnim.inspectT = 1;
     }
@@ -949,7 +951,7 @@
       weaponAnim.akimboLeftKick = Math.max(0, weaponAnim.akimboLeftKick - dt * 8.0);
       weaponAnim.akimboRightKick = Math.max(0, weaponAnim.akimboRightKick - dt * 8.0);
       if (weaponAnim.katanaSlashT < 1) weaponAnim.katanaSlashT = Math.min(1, weaponAnim.katanaSlashT + dt / 0.34);
-      if (weaponAnim.katanaDashT < 1) weaponAnim.katanaDashT = Math.min(1, weaponAnim.katanaDashT + dt / 0.28);
+      if (weaponAnim.katanaDashT < 1) weaponAnim.katanaDashT = Math.min(1, weaponAnim.katanaDashT + dt / (weaponAnim.katanaDashDuration || 0.35));
       const targetDeflect = (wt === 'katana' && weaponAnim.katanaDeflectActive) ? 1 : 0;
       weaponAnim.katanaDeflectProgress += (targetDeflect - weaponAnim.katanaDeflectProgress) * Math.min(1, dt * 16);
       if (wt === 'minigun') {

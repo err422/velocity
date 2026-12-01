@@ -455,382 +455,1704 @@
   }
 
   // =========================================================================
-  // MAP 5: HIGHRISE (arena_highrise) — 204m x 152m Skyscraper Rooftop & Crane
+  // MAP 5: HIGHRISE (arena_highrise) — 136m x 100m 6-Tower Skyline Grapple Arena
   // =========================================================================
   function buildArenaHighrise(opts) {
     const wb = getBuilder(opts, 'highrise');
     const art = getArt();
 
     if (wb && art) {
+      // Sun-drenched high-altitude metropolitan skyline sky dome
       art.addSkyDome(wb.group, {
-        top: '#2560a3', mid: '#78b3de', horizon: '#d4e4f2', ground: '#788ea6', sun: '#fff8e2'
+        top: '#1e58a4', mid: '#6eb2e6', horizon: '#e2eef7', ground: '#5e738a', sun: '#fff5d4'
       });
 
-      const roofConc = art.getMat('concrete', 0xa6b0ba, { roughness: 0.86, tileSize: 8 });
-      const officeWall = art.getMat('concrete', 0xd6dde3, { roughness: 0.80, tileSize: 6 });
-      const officeFloor = art.getMat('terrazzo', 0xc2ccd6, { roughness: 0.78, tileSize: 4 });
-      const darkSteel = art.getMat('grate', 0x3b4856, { roughness: 0.64, metalness: 0.42, tileSize: 4 });
-      const craneYel = art.getMat('solid', 0xe5a928, { roughness: 0.58, metalness: 0.24 });
-      const blueGlass = art.getMat('solid', 0x357299, { roughness: 0.24, metalness: 0.35 });
-      const redAccent = art.getMat('solid', 0xc9523b, { roughness: 0.66 });
-      const heliPadMat = art.getMat('asphalt', 0x454f59, { roughness: 0.88, tileSize: 6 });
+      // High-Readability Skyscraper Construction & Corporate Rooftop PBR Material Palette
+      const matWallCool      = art.getMat('officepanel', 0xdce3ea, { accentHex: 0x6f8296, roughness: 0.84, tileSize: 6 }); // Cool limestone/aluminum cladding
+      const matWallWarm      = art.getMat('officepanel', 0xe4ded4, { accentHex: 0x8a7d6d, roughness: 0.84, tileSize: 6 }); // Warm travertine corporate cladding
+      const matWallInd       = art.getMat('concrete', 0xd1d5da, { roughness: 0.88, tileSize: 6 });                           // Precast architectural concrete
+      const matFloorOffice   = art.getMat('terrazzo', 0xc2cbd4, { accentHex: 0x8899aa, roughness: 0.72, tileSize: 5 });    // Polished corporate terrazzo
+      const matFloorWarm     = art.getMat('terrazzo', 0xcac3b8, { accentHex: 0x9c8e7c, roughness: 0.74, tileSize: 5 });    // Warm stone office floor
+      const matRoofDeck      = art.getMat('concrete', 0x828e9a, { roughness: 0.90, tileSize: 6 });                         // Weathered rooftop concrete deck
+      const matParapetCap    = art.getMat('concrete', 0xc8d0d8, { roughness: 0.80, tileSize: 4 });                         // Crisp precast parapet coping cap
+      const matShaftGlass    = art.getMat('curtainwall', 0x4b6884, { accentHex: 0xaad6f8, roughness: 0.34, metalness: 0.36, tileSize: 10 }); // Skyscraper glass curtain-wall shaft
+      const matSkybridge     = art.getMat('grate', 0x5c6875, { roughness: 0.56, metalness: 0.44, tileSize: 3 });           // Steel-grate skybridges
+      const matStair         = art.getMat('grate', 0x68737f, { roughness: 0.62, metalness: 0.36, tileSize: 3 });           // Steel-tread staircases
+      const matCover         = art.getMat('concrete', 0x5c6773, { roughness: 0.84, tileSize: 4 });                         // Architectural waist/pillar cover
+      const matCoverCap      = art.getMat('solid', 0x313a44, { roughness: 0.46, metalness: 0.48 });                        // Anodized dark steel cover cap
+      const matHvacBody      = art.getMat('corrugated', 0x8b96a1, { roughness: 0.60, metalness: 0.38, tileSize: 3 });      // Galvanized rooftop HVAC chillers
+      const matHvacGrille    = art.getMat('grate', 0x2a323b, { roughness: 0.50, metalness: 0.52, tileSize: 1.5 });         // Rooftop HVAC fan grilles
+      const matCrateBlue     = art.getMat('corrugated', 0x356d8a, { roughness: 0.68, metalness: 0.28, tileSize: 3 });      // Catch-deck supply crates
+      const matCrateTimber   = art.getMat('wood', 0xa67c52, { roughness: 0.88, tileSize: 4 });                             // Crane cargo timber bundles
+      const matCatchDeck     = art.getMat('grate', 0x3d4752, { roughness: 0.66, metalness: 0.44, tileSize: 4 });           // Lower maintenance steel decks
+      const matHazardTrim    = art.getMat('hazard', 0xebb126, { accentHex: 0x22272c, roughness: 0.68, tileSize: 2.5 });    // Diagonal safety-hazard stripe
+      const matCraneYel      = art.getMat('solid', 0xebae1c, { roughness: 0.46, metalness: 0.32 });                        // Painted industrial tower-crane yellow
+      const matCraneSteel    = art.getMat('solid', 0x303943, { roughness: 0.44, metalness: 0.58 });                        // Gunmetal structural steel
+      const matCabGlass      = art.getMat('solid', 0x203c52, { roughness: 0.14, metalness: 0.66 });                        // Tinted operator cab visor glass
+      const matBeaconRed     = art.getMat('solid', 0xe83a2d, { roughness: 0.22, emissive: 0xd92418, emissiveIntensity: 0.92 }); // Aviation warning beacon
+      const matHeliLamp      = art.getMat('solid', 0xffd258, { roughness: 0.25, emissive: 0xf4a61a, emissiveIntensity: 0.72 }); // Helipad perimeter lamp
+      const matStairCurb     = art.getMat('concrete', 0x626f7c, { roughness: 0.82, tileSize: 4 });                         // Concrete stairwell hatch curb
+      const matBulkheadSide  = art.getMat('corrugated', 0x5c6876, { roughness: 0.62, metalness: 0.36, tileSize: 3 });      // Corrugated rooftop bulkhead screen
+      const matGrappleCyan   = art.getMat('solid', 0x24cff2, { roughness: 0.32, metalness: 0.42, emissive: 0x0d5870, emissiveIntensity: 0.44 }); // Anodized cyan grapple anchors
+      const matWindowSill    = art.getMat('solid', 0xd6e8f4, { roughness: 0.36, metalness: 0.42, emissive: 0x1d6882, emissiveIntensity: 0.22 }); // Brushed aluminum window frames
+      const matWallrun       = art.getMat('billboard', 0x39434f, { accentHex: 0xf56e22, roughness: 0.68, metalness: 0.26, tileSize: 4 }); // Urban wallrun billboards
+      const matHeliPad       = art.getMat('asphalt', 0x3b444f, { roughness: 0.88, tileSize: 5 });                          // Elastomeric asphalt helipad deck
+      const matHeliPaint     = art.getMat('solid', 0xf2be2b, { roughness: 0.72, metalness: 0.08 });                        // Aviation-yellow helipad paint
+      const matMistDeck      = art.getMat('solid', 0x738ba4, { roughness: 0.96, metalness: 0.02 });                        // Deep urban canyon atmospheric haze floor
+      const matSkyGlassA     = art.getMat('curtainwall', 0x66819c, { accentHex: 0xbcd8ee, roughness: 0.52, metalness: 0.28, tileSize: 16 });
+      const matSkyGlassB     = art.getMat('curtainwall', 0x7a92aa, { accentHex: 0xd0e4f2, roughness: 0.56, metalness: 0.24, tileSize: 16 });
+      const matSkyConc       = art.getMat('concrete', 0x899cb0, { roughness: 0.86, tileSize: 14 });
 
-      art.addCitySkylineHorizon(wb, 152);
+      // 6 Distinct Tower Architectural Identity Fascia & Parapet Materials (instant mid-air callouts)
+      const matCobalt  = art.getMat('solid', 0x276ab8, { roughness: 0.54, metalness: 0.22 }); // T1 Alpha Spire (West)
+      const matCrimson = art.getMat('solid', 0xc74538, { roughness: 0.54, metalness: 0.22 }); // T2 Bravo Block (East)
+      const matAmber   = art.getMat('solid', 0xd99622, { roughness: 0.54, metalness: 0.22 }); // T3 Amber Loft (NW High)
+      const matJade    = art.getMat('solid', 0x249279, { roughness: 0.54, metalness: 0.22 }); // T4 Jade Terrace (NE Mid-High)
+      const matOchre   = art.getMat('solid', 0xd4672b, { roughness: 0.54, metalness: 0.22 }); // T5 Ochre Works (SW Low-Mid)
+      const matViolet  = art.getMat('solid', 0x7454bd, { roughness: 0.54, metalness: 0.22 }); // T6 Violet Relay (SE Mid)
 
-      // Main solid skyscraper rooftop deck (204m x 152m, sturdy concrete parapet all around — zero cheap void traps!)
-      wb.addBox(0, -1.0, 0, 204, 2.0, 152, roofConc, true);
-      // Tall exterior facade walls dropping down below the rooftop
-      wb.addBox(0, -40, 0, 202, 78, 150, art.getMat('concrete', 0x627385, { tileSize: 12 }), false);
-      // Perimeter rooftop parapet guardrails (E/W trimmed so 4 corners NEVER Z-fight!)
-      wb.addBox(0, 0.75, -75.4, 204, 1.5, 1.0, darkSteel, true);
-      wb.addBox(0, 0.75, 75.4, 204, 1.5, 1.0, darkSteel, true);
-      wb.addBox(-101.4, 0.75, 0, 1.0, 1.5, 149.8, darkSteel, true);
-      wb.addBox(101.4, 0.75, 0, 1.0, 1.5, 149.8, darkSteel, true);
+      // Helper: exact non-overlapping axis-aligned slab from [x0,x1] x [y0,y1] x [z0,z1]
+      const addSpanBox = (x0, x1, y0, y1, z0, z1, mat, collide = true) => {
+        const sx = x1 - x0;
+        const sy = y1 - y0;
+        const sz = z1 - z0;
+        if (sx <= 0.02 || sy <= 0.02 || sz <= 0.02) return null;
+        return wb.addBox((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5, sx, sy, sz, mat, collide);
+      };
 
-      // -----------------------------------------------------------------------
-      // WEST (APEX) & EAST (VERTEX) ENTERABLE 2-STORY OFFICE TOWERS
-      // -----------------------------------------------------------------------
-      function buildOfficeTower(sideSign, cx, accentMat, title) {
-        const roofFace = sideSign < 0 ? 'E' : 'W';
-        const backFace = sideSign < 0 ? 'W' : 'E';
-        // Ground-Floor Corporate Lobby (parapetH: 0 so nothing stabs through 2nd floor!)
-        wb.addBuilding(cx, 0, 0, 32, 5.4, 80, {
-          wallMat: officeWall, floorMat: officeFloor, roofMat: officeFloor, trimMat: darkSteel,
-          parapetH: 0,
-          doors: [
-            { side: roofFace, offset: 0, width: 6.4, height: 4.2 },
-            { side: roofFace, offset: -24, width: 5.0, height: 4.2 },
-            { side: roofFace, offset: 24, width: 5.0, height: 4.2 },
-            { side: 'N', offset: 0, width: 5.4, height: 4.2 },
-            { side: 'S', offset: 0, width: 5.4, height: 4.2 }
-          ],
-          windows: [
-            { side: roofFace, offset: -12, width: 6.8, sillH: 1.24, headH: 3.8 },
-            { side: roofFace, offset: 12, width: 6.8, sillH: 1.24, headH: 3.8 }
-          ]
-        });
-        // Reception desk & office partition cover inside lobby
-        wb.addBox(cx - sideSign * 4, 0.64, 0, 2.4, 1.28, 12.0, accentMat, true);
-        wb.addBox(cx + sideSign * 4, 0.64, -18, 5.6, 1.28, 2.2, darkSteel, true);
-        wb.addBox(cx + sideSign * 4, 0.64, 18, 5.6, 1.28, 2.2, darkSteel, true);
+      // Helper: true point-to-point 3D structural steel strut / cable (for crane stay-cables, lattice X-bracing & knee braces)
+      const addStrut = (a, b, w, h, mat) => {
+        if (typeof THREE === 'undefined' || !wb.group) return null;
+        const A = new THREE.Vector3(a[0], a[1], a[2]);
+        const B = new THREE.Vector3(b[0], b[1], b[2]);
+        const dir = B.clone().sub(A);
+        const len = dir.length();
+        if (len < 0.05) return null;
+        const geom = new THREE.BoxGeometry(w, h, len);
+        const m = new THREE.Mesh(geom, mat);
+        m.position.copy(A).add(B).multiplyScalar(0.5);
+        const up = Math.abs(dir.y / len) > 0.96 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0);
+        m.quaternion.setFromRotationMatrix(new THREE.Matrix4().lookAt(dir.normalize(), new THREE.Vector3(), up));
+        m.matrixAutoUpdate = false;
+        m.updateMatrix();
+        wb.group.add(m);
+        return m;
+      };
 
-        // Second-Floor Executive Overlook (iconic glass sniper windows facing center rooftop!)
-        wb.addBuilding(cx, 5.4, 0, 30, 5.2, 66, {
-          wallMat: officeWall, floorMat: officeFloor, roofMat: roofConc, trimMat: accentMat,
-          doors: [
-            { side: 'N', offset: 0, width: 5.0, height: 4.0 },
-            { side: 'S', offset: 0, width: 5.0, height: 4.0 }
-          ],
-          windows: [
-            { side: roofFace, offset: 0, width: 10.0, sillH: 1.24, headH: 3.8 },
-            { side: roofFace, offset: -18, width: 7.5, sillH: 1.24, headH: 3.8 },
-            { side: roofFace, offset: 18, width: 7.5, sillH: 1.24, headH: 3.8 },
-            { side: backFace, offset: 0, width: 8.0, sillH: 1.24, headH: 3.8 }
-          ]
-        });
-        // Wide twin exterior staircases up to 2nd Floor North & South balconies (cleanly outside 1st floor roof!)
-        wb.addBox(cx, 5.1, -37.2, 14, 0.58, 7.2, darkSteel, true);
-        wb.addBox(cx, 5.1, 37.2, 14, 0.58, 7.2, darkSteel, true);
-        wb.addStaircase(cx - sideSign * 16.5, 0.0, -37.2, cx - sideSign * 7.1, 5.4, -37.2, 4.6, darkSteel);
-        wb.addStaircase(cx - sideSign * 16.5, 0.0, 37.2, cx - sideSign * 7.1, 5.4, 37.2, 4.6, darkSteel);
+      // Helper: emit a structural floor/roof slab with an exact clean rectangular stairwell cutout (zero overlap!)
+      const emitCutoutSlab = (x0, x1, z0, z1, y0, y1, cut, mat) => {
+        if (!cut) {
+          addSpanBox(x0, x1, y0, y1, z0, z1, mat, true);
+          return;
+        }
+        addSpanBox(x0, x1, y0, y1, z0, cut.z0, mat, true);
+        addSpanBox(x0, x1, y0, y1, cut.z1, z1, mat, true);
+        addSpanBox(x0, cut.x0, y0, y1, cut.z0, cut.z1, mat, true);
+        addSpanBox(cut.x1, x1, y0, y1, cut.z0, cut.z1, mat, true);
+      };
 
-        // Corporate rooftop facade signage
-        art.addSignBoard(wb, cx - sideSign * 15.8, 12.8, 0, 18, 4.2, sideSign < 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
-          sideSign < 0 ? '#1c4f73' : '#8f2d22', '#f5f7fa', title, 'CORPORATE TOWER');
+      // Helper: clean architectural rooftop stairwell bulkhead canopy (frames roof stair exit with wide open headroom)
+      const addRoofBulkhead = (x0, x1, z0, z1, roofY, accentMat, openEnd) => {
+        const capH = 2.95;
+        const postS = 0.34;
+        // Flat overhead concrete canopy slab + crisp tower-color fascia trim
+        addSpanBox(x0, x1, roofY + capH, roofY + capH + 0.32, z0, z1, matRoofDeck, true);
+        addSpanBox(x0 - 0.06, x1 + 0.06, roofY + capH + 0.04, roofY + capH + 0.28, z0 - 0.06, z0 + 0.06, accentMat, false);
+        addSpanBox(x0 - 0.06, x1 + 0.06, roofY + capH + 0.04, roofY + capH + 0.28, z1 - 0.06, z1 + 0.06, accentMat, false);
+        // 4 slim dark structural steel corner posts (never block stair traffic!)
+        for (const px of [x0 + postS * 0.5, x1 - postS * 0.5]) {
+          for (const pz of [z0 + postS * 0.5, z1 - postS * 0.5]) {
+            wb.addBox(px, roofY + capH * 0.5, pz, postS, capH, postS, matCraneSteel, true);
+          }
+        }
+        // Corrugated steel wind-screen back panel opposite the open exit end
+        if (openEnd === 'E') {
+          addSpanBox(x0, x0 + 0.28, roofY, roofY + capH, z0 + 0.25, z1 - 0.25, matBulkheadSide, true);
+        } else if (openEnd === 'W') {
+          addSpanBox(x1 - 0.28, x1, roofY, roofY + capH, z0 + 0.25, z1 - 0.25, matBulkheadSide, true);
+        } else if (openEnd === 'S') {
+          addSpanBox(x0 + 0.25, x1 - 0.25, roofY, roofY + capH, z0, z0 + 0.28, matBulkheadSide, true);
+        } else if (openEnd === 'N') {
+          addSpanBox(x0 + 0.25, x1 - 0.25, roofY, roofY + capH, z1 - 0.28, z1, matBulkheadSide, true);
+        }
+      };
+
+      // Deep downtown canyon mist floor + layered glass-and-concrete metropolitan skyline far outside playable abyss
+      wb.addBox(0, -76, 0, 1050, 2, 1050, matMistDeck, false);
+      const distantTowers = [
+        [-115, -72, 26, 108, 28, 0], [-122, 4, 30, 128, 36, 1], [-110, 74, 28, 102, 26, 2],
+        [115, -74, 28, 118, 28, 1],  [122, 6, 30, 132, 34, 0],  [112, 76, 26, 104, 28, 2],
+        [-52, -104, 34, 114, 24, 2], [8, -110, 38, 136, 28, 0], [62, -102, 30, 106, 24, 1],
+        [-54, 104, 32, 106, 26, 1],  [6, 112, 36, 124, 26, 2],  [60, 104, 32, 110, 26, 0],
+        [-168, -36, 34, 142, 34, 1], [-162, 48, 30, 118, 32, 0],
+        [168, -42, 36, 148, 32, 0],  [164, 46, 32, 122, 34, 1],
+        [-94, -142, 38, 134, 30, 0], [92, -146, 34, 140, 32, 2],
+        [-88, 146, 36, 128, 30, 1],  [96, 142, 34, 136, 30, 0]
+      ];
+      const skyMats = [matSkyGlassA, matSkyGlassB, matSkyConc];
+      for (const [bx, bz, bw, bh, bd, mIdx] of distantTowers) {
+        const topY = bh - 74;
+        wb.addBox(bx, bh * 0.5 - 74, bz, bw, bh, bd, skyMats[mIdx % skyMats.length], false);
+        // Mechanical rooftop penthouse crown on taller skyline towers
+        if (bh >= 114) {
+          wb.addBox(bx, topY + 3.2, bz, bw * 0.58, 6.4, bd * 0.58, matSkyConc, false);
+          if (bh >= 130) {
+            wb.addBox(bx, topY + 10.4, bz, 0.7, 8.0, 0.7, matCraneSteel, false);
+            wb.addBox(bx, topY + 14.8, bz, 1.1, 1.1, 1.1, matBeaconRed, false);
+          }
+        }
       }
 
-      buildOfficeTower(-1, -78, blueGlass, 'APEX CORP');
-      buildOfficeTower(1, 78, redAccent, 'VERTEX LABS');
-
       // -----------------------------------------------------------------------
-      // CENTER LANE: Raised Circular Helipad, HVAC Units & Generator Shacks
+      // HELPER: MULTI-STORY SKYSCRAPER TOWER (Glass Curtain-Wall Shaft + 2 Windowed Floors + Open Roof)
       // -----------------------------------------------------------------------
-      wb.addBox(0, 0.45, 0, 28, 0.9, 28, heliPadMat, true);
-      // Clean non-overlapping painted H (2 side bars + 1 trimmed crossbar strictly between them!)
-      wb.addBox(-5.5, 0.95, 0, 2.2, 0.08, 12, craneYel, false);
-      wb.addBox(5.5, 0.95, 0, 2.2, 0.08, 12, craneYel, false);
-      wb.addBox(0, 0.95, 0, 8.76, 0.08, 2.2, craneYel, false);
-      // Four smooth ramps onto Helipad
-      wb.addRamp([-18, 0.0, 0], [-14.05, 0.9, 0], 8, darkSteel, 0.3);
-      wb.addRamp([18, 0.0, 0], [14.05, 0.9, 0], 8, darkSteel, 0.3);
-      wb.addRamp([0, 0.0, -18], [0, 0.9, -14.05], 8, darkSteel, 0.3);
-      wb.addRamp([0, 0.0, 18], [0, 0.9, 14.05], 8, darkSteel, 0.3);
+      const buildSkyscraperTower = (cfg) => {
+        const {
+          cx, cz, w, d, f1Y, accentMat,
+          wallMat = matWallCool, floorMat = matFloorOffice,
+          f1Doors = [], f1Windows = [], f2Doors = [], f2Windows = [],
+          f2Cutout = null, roofCutout = null,
+          parapetGaps = {},
+          interiorCoverF1 = [], interiorCoverF2 = [], roofCover = []
+        } = cfg;
+        const x0 = cx - w * 0.5;
+        const x1 = cx + w * 0.5;
+        const z0 = cz - d * 0.5;
+        const z1 = cz + d * 0.5;
+        const floorH = 5.0;
+        const slabH = 0.60;
+        const wallH = floorH - slabH; // 4.40m clear interior ceiling height
+        const f2Y = f1Y + floorH;
+        const roofY = f1Y + floorH * 2;
 
-      // Twin Mid Rooftop Generator Shacks & HVAC Headglitch Cover
-      wb.addBuilding(-28, 0, -24, 14, 4.6, 12, {
-        wallMat: darkSteel, trimMat: craneYel, roofMat: roofConc,
-        doors: [{ side: 'E', offset: 0, width: 4.2, height: 3.6 }, { side: 'S', offset: 0, width: 4.2, height: 3.6 }]
+        // 1. Floor 1 foundation slab + upper grappleable curtain-wall glass shaft (down to y=-20m) + deep visual shaft (-74m)
+        addSpanBox(x0, x1, f1Y - 1.0, f1Y, z0, z1, floorMat, true);
+        addSpanBox(x0 + 0.35, x1 - 0.35, -20.0, f1Y - 1.04, z0 + 0.35, z1 - 0.35, matShaftGlass, true);
+        addSpanBox(x0 + 0.55, x1 - 0.55, -74.0, -20.05, z0 + 0.55, z1 - 0.55, matShaftGlass, false);
+
+        // 2. Floor 1 enterable windowed office interior (walls strictly below Floor 2 slab: zero Z-fighting!)
+        wb.addBuilding(cx, f1Y, cz, w, wallH, d, {
+          wallMat, floorMat, roofMat: floorMat, trimMat: matWindowSill,
+          wallThick: 0.70, floor: false, roof: false, parapetH: 0, ceilingLight: false,
+          doors: f1Doors, windows: f1Windows
+        });
+
+        // 3. Floor 2 structural slab with clean stairwell cutout
+        emitCutoutSlab(x0, x1, z0, z1, f1Y + wallH, f2Y, f2Cutout, floorMat);
+
+        // 4. Floor 2 enterable windowed interior (wide swing-through windows!)
+        wb.addBuilding(cx, f2Y, cz, w, wallH, d, {
+          wallMat, floorMat, roofMat: matRoofDeck, trimMat: matWindowSill,
+          wallThick: 0.70, floor: false, roof: false, parapetH: 0, ceilingLight: false,
+          doors: f2Doors, windows: f2Windows
+        });
+
+        // 5. Open rooftop concrete deck slab with clean interior stairwell cutout
+        emitCutoutSlab(x0, x1, z0, z1, f2Y + wallH, roofY, roofCutout, matRoofDeck);
+
+        // 6. Distinct Corporate Exterior Tower Identity Fascia Bands at Floor 2 & Roof eaves
+        for (const bandY of [f2Y - 0.30, roofY - 0.30]) {
+          wb.addBox(cx, bandY, z0 - 0.10, w + 0.24, 0.44, 0.16, accentMat, false);
+          wb.addBox(cx, bandY, z1 + 0.10, w + 0.24, 0.44, 0.16, accentMat, false);
+          wb.addBox(x0 - 0.10, bandY, cz, 0.16, 0.44, d - 0.04, accentMat, false);
+          wb.addBox(x1 + 0.10, bandY, cz, 0.16, 0.44, d - 0.04, accentMat, false);
+        }
+
+        // 7. Rooftop low parapet walls with precast coping caps & cyan-trimmed grapple launch lips
+        const pH = 0.92;
+        const pT = 0.46;
+        const emitParapetEdge = (side, alongX, fixedCoord, s0, s1) => {
+          const gap = parapetGaps[side];
+          const segs = gap
+            ? [[s0, gap[0]], [gap[1], s1]]
+            : [[s0, s1]];
+          for (const [a, b] of segs) {
+            if (b - a < 0.4) continue;
+            if (alongX) {
+              addSpanBox(a, b, roofY, roofY + pH, fixedCoord - pT * 0.5, fixedCoord + pT * 0.5, accentMat, true);
+              addSpanBox(a, b, roofY + pH, roofY + pH + 0.08, fixedCoord - pT * 0.56, fixedCoord + pT * 0.56, matParapetCap, false);
+            } else {
+              addSpanBox(fixedCoord - pT * 0.5, fixedCoord + pT * 0.5, roofY, roofY + pH, a, b, accentMat, true);
+              addSpanBox(fixedCoord - pT * 0.56, fixedCoord + pT * 0.56, roofY + pH, roofY + pH + 0.08, a, b, matParapetCap, false);
+            }
+          }
+          // Anodized cyan grapple launch curb marker inside open rooftop lip
+          if (gap && gap[1] - gap[0] > 0.6) {
+            if (alongX) addSpanBox(gap[0] + 0.08, gap[1] - 0.08, roofY, roofY + 0.16, fixedCoord - 0.24, fixedCoord + 0.24, matGrappleCyan, false);
+            else addSpanBox(fixedCoord - 0.24, fixedCoord + 0.24, roofY, roofY + 0.16, gap[0] + 0.08, gap[1] - 0.08, matGrappleCyan, false);
+          }
+        };
+        emitParapetEdge('N', true, z0 + pT * 0.5, x0, x1);
+        emitParapetEdge('S', true, z1 - pT * 0.5, x0, x1);
+        emitParapetEdge('W', false, x0 + pT * 0.5, z0 + pT + 0.02, z1 - pT - 0.02);
+        emitParapetEdge('E', false, x1 - pT * 0.5, z0 + pT + 0.02, z1 - pT - 0.02);
+
+        // 8. Dressed interior office/construction cover & rooftop galvanized HVAC chiller units (exact same colliders!)
+        for (const [ox, oz, sx, sy, sz] of interiorCoverF1) {
+          wb.addBox(cx + ox, f1Y + sy * 0.5, cz + oz, sx, sy, sz, matCover, true);
+          wb.addBox(cx + ox, f1Y + sy + 0.035, cz + oz, sx + 0.08, 0.07, sz + 0.08, matCoverCap, false);
+        }
+        for (const [ox, oz, sx, sy, sz] of interiorCoverF2) {
+          wb.addBox(cx + ox, f2Y + sy * 0.5, cz + oz, sx, sy, sz, matCover, true);
+          wb.addBox(cx + ox, f2Y + sy + 0.035, cz + oz, sx + 0.08, 0.07, sz + 0.08, matCoverCap, false);
+        }
+        for (const [ox, oz, sx, sy, sz] of roofCover) {
+          wb.addBox(cx + ox, roofY + sy * 0.5, cz + oz, sx, sy, sz, matHvacBody, true);
+          wb.addBox(cx + ox, roofY + sy + 0.04, cz + oz, sx * 0.86, 0.08, sz * 0.86, matHvacGrille, false);
+        }
+      };
+
+      // =======================================================================
+      // 1. SIX STAGGERED SKYSCRAPER TOWERS (T1–T6) WITH CLEAN INTEGRATED STAIRWELLS
+      // =======================================================================
+
+      // T1: COBALT SPIRE (West Alpha Spawn · x∈[-59,-37], z∈[-16,+16] · F1:0m, F2:+5m, Roof:+10m)
+      buildSkyscraperTower({
+        cx: -48, cz: 0, w: 22, d: 32, f1Y: 0.0, accentMat: matCobalt, wallMat: matWallCool, floorMat: matFloorOffice,
+        f1Doors: [
+          { side: 'E', offset: 0, width: 6.2, height: 4.1 },
+          { side: 'N', offset: 2, width: 5.0, height: 4.0 },
+          { side: 'S', offset: 2, width: 5.0, height: 4.0 }
+        ],
+        f1Windows: [
+          { side: 'E', offset: -10, width: 6.2, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: 10, width: 6.2, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: 0, width: 7.0, sillH: 1.45, headH: 3.85 }
+        ],
+        f2Doors: [],
+        f2Windows: [
+          { side: 'E', offset: 0, width: 9.0, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: -10.5, width: 5.6, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: 10.5, width: 5.6, sillH: 0.72, headH: 4.15 },
+          { side: 'N', offset: 1.5, width: 7.6, sillH: 0.72, headH: 4.15 },
+          { side: 'S', offset: 1.5, width: 7.6, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: 0, width: 7.0, sillH: 1.35, headH: 3.85 }
+        ],
+        f2Cutout: { x0: -58.2, x1: -53.2, z0: -13.2, z1: -1.4 },
+        roofCutout: { x0: -58.2, x1: -53.2, z0: 1.4, z1: 13.2 },
+        parapetGaps: { E: [-6.5, 6.5], N: [-51.5, -42.5], S: [-51.5, -42.5] },
+        interiorCoverF1: [[2.5, 0, 1.8, 1.26, 5.4], [1.5, -8.5, 4.2, 1.26, 1.6], [1.5, 8.5, 4.2, 1.26, 1.6]],
+        interiorCoverF2: [[3.2, -6.0, 2.0, 1.26, 4.6], [3.2, 6.0, 2.0, 1.26, 4.6]],
+        roofCover: [[4.0, -9.5, 4.4, 1.35, 2.4], [4.0, 9.5, 4.4, 1.35, 2.4], [-2.5, 0, 2.4, 1.45, 4.8]]
       });
-      wb.addBuilding(28, 0, 24, 14, 4.6, 12, {
-        wallMat: darkSteel, trimMat: craneYel, roofMat: roofConc,
-        doors: [{ side: 'W', offset: 0, width: 4.2, height: 3.6 }, { side: 'N', offset: 0, width: 4.2, height: 3.6 }]
+      // T1 clean wide architectural stairs (no clunky dark rail sticks — sleek low hatch curbs + rooftop bulkhead!)
+      wb.addStaircase(-55.7, 0.0, -1.8, -55.7, 5.0, -12.6, 4.0, matStair, { rails: false });
+      wb.addStaircase(-55.7, 5.0, 1.8, -55.7, 10.0, 12.6, 4.0, matStair, { rails: false });
+      addSpanBox(-53.22, -52.94, 5.0, 5.88, -13.2, -1.4, matStairCurb, true);
+      addSpanBox(-53.22, -52.94, 10.0, 10.88, 1.4, 13.2, matStairCurb, true);
+      addSpanBox(-58.2, -52.94, 10.0, 10.88, 1.2, 1.48, matStairCurb, true);
+      addRoofBulkhead(-58.4, -52.9, 1.2, 9.4, 10.0, matCobalt, 'S');
+      art.addSignBoard(wb, -53.2, 14.24, 5.3, 6.2, 1.6, Math.PI * 0.5, '#1b477a', '#f2f7fc', 'ALPHA SPIRE', 'SECTOR 01');
+
+      // T2: CRIMSON BLOCK (East Bravo Spawn · x∈[+37,+59], z∈[-16,+16] · F1:0m, F2:+5m, Roof:+10m)
+      buildSkyscraperTower({
+        cx: 48, cz: 0, w: 22, d: 32, f1Y: 0.0, accentMat: matCrimson, wallMat: matWallWarm, floorMat: matFloorWarm,
+        f1Doors: [
+          { side: 'W', offset: 0, width: 6.2, height: 4.1 },
+          { side: 'N', offset: -2, width: 5.0, height: 4.0 },
+          { side: 'S', offset: -2, width: 5.0, height: 4.0 }
+        ],
+        f1Windows: [
+          { side: 'W', offset: -10, width: 6.2, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: 10, width: 6.2, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: 0, width: 7.0, sillH: 1.45, headH: 3.85 }
+        ],
+        f2Doors: [],
+        f2Windows: [
+          { side: 'W', offset: 0, width: 9.0, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: -10.5, width: 5.6, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: 10.5, width: 5.6, sillH: 0.72, headH: 4.15 },
+          { side: 'N', offset: -1.5, width: 7.6, sillH: 0.72, headH: 4.15 },
+          { side: 'S', offset: -1.5, width: 7.6, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: 0, width: 7.0, sillH: 1.35, headH: 3.85 }
+        ],
+        f2Cutout: { x0: 53.2, x1: 58.2, z0: -13.2, z1: -1.4 },
+        roofCutout: { x0: 53.2, x1: 58.2, z0: 1.4, z1: 13.2 },
+        parapetGaps: { W: [-6.5, 6.5], N: [42.5, 51.5], S: [42.5, 51.5] },
+        interiorCoverF1: [[-2.5, 0, 1.8, 1.26, 5.4], [-1.5, -8.5, 4.2, 1.26, 1.6], [-1.5, 8.5, 4.2, 1.26, 1.6]],
+        interiorCoverF2: [[-3.2, -6.0, 2.0, 1.26, 4.6], [-3.2, 6.0, 2.0, 1.26, 4.6]],
+        roofCover: [[-4.0, -9.5, 4.4, 1.35, 2.4], [-4.0, 9.5, 4.4, 1.35, 2.4], [2.5, 0, 2.4, 1.45, 4.8]]
       });
-      // Rooftop HVAC cover clusters & steel I-beams
-      for (const [hx, hz] of [[-26, 18], [26, -18], [-44, 0], [44, 0], [0, -28], [0, 28]]) {
-        wb.addBox(hx, 0.65, hz, 5.8, 1.3, 3.4, darkSteel, true);
+      wb.addStaircase(55.7, 0.0, -1.8, 55.7, 5.0, -12.6, 4.0, matStair, { rails: false });
+      wb.addStaircase(55.7, 5.0, 1.8, 55.7, 10.0, 12.6, 4.0, matStair, { rails: false });
+      addSpanBox(52.94, 53.22, 5.0, 5.88, -13.2, -1.4, matStairCurb, true);
+      addSpanBox(52.94, 53.22, 10.0, 10.88, 1.4, 13.2, matStairCurb, true);
+      addSpanBox(52.94, 58.2, 10.0, 10.88, 1.2, 1.48, matStairCurb, true);
+      addRoofBulkhead(52.9, 58.4, 1.2, 9.4, 10.0, matCrimson, 'S');
+      art.addSignBoard(wb, 53.2, 14.24, 5.3, 6.2, 1.6, -Math.PI * 0.5, '#8c2b22', '#fcf3f0', 'BRAVO BLOCK', 'SECTOR 02');
+
+      // Helper: clean integrated parallel switchback stairwell tucked inside the back bay of T3–T6 (ZERO exterior fire-escapes!)
+      // Flight 1 (F1->F2) climbs from innerX to outerX; Flight 2 (F2->Roof) switches back from outerX to innerX along outer wall.
+      const addFlankIntegratedStairs = (cfg) => {
+        const { innerX, outerX, f1Z, f2Z, f1Y, accentMat, northSide } = cfg;
+        const f2Y = f1Y + 5.0;
+        const roofY = f1Y + 10.0;
+        const minX = Math.min(innerX, outerX);
+        const maxX = Math.max(innerX, outerX);
+        // Clean stepped flights with zero floating rail sticks
+        wb.addStaircase(innerX, f1Y, f1Z, outerX, f2Y, f1Z, 3.4, matStair, { rails: false });
+        wb.addStaircase(outerX, f2Y, f2Z, innerX, roofY, f2Z, 3.4, matStair, { rails: false });
+        // Low architectural hatch curb along open interior edge of F2 cutout
+        const f2CurbZ = northSide ? f1Z + 2.0 : f1Z - 2.0;
+        addSpanBox(minX - 0.2, maxX + 0.2, f2Y, f2Y + 0.88, f2CurbZ - 0.14, f2CurbZ + 0.14, matStairCurb, true);
+        // Low architectural hatch curb guarding open interior & turn sides of Roof cutout (exit end stays 100% open!)
+        const roofCurbZ = northSide ? f2Z + 2.0 : f2Z - 2.0;
+        addSpanBox(minX - 0.2, maxX + 0.2, roofY, roofY + 0.88, roofCurbZ - 0.14, roofCurbZ + 0.14, matStairCurb, true);
+        const turnCurbX = outerX < innerX ? minX - 0.22 : maxX + 0.22;
+        const rz0 = Math.min(f2Z - 1.9, f2Z + 1.9);
+        const rz1 = Math.max(f2Z - 1.9, f2Z + 1.9);
+        addSpanBox(turnCurbX - 0.14, turnCurbX + 0.14, roofY, roofY + 0.88, rz0, rz1, matStairCurb, true);
+        // Clean rooftop stairwell bulkhead canopy over the deeper 65% of the roof stair hatch
+        const hoodX0 = outerX < innerX ? minX - 0.35 : maxX - 6.8;
+        const hoodX1 = outerX < innerX ? minX + 6.8 : maxX + 0.35;
+        addRoofBulkhead(hoodX0, hoodX1, rz0 - 0.12, rz1 + 0.12, roofY, accentMat, outerX < innerX ? 'E' : 'W');
+      };
+
+      // T3: AMBER LOFT (NW High Flank · x∈[-26,-8], z∈[-42,-20] · F1:+2m, F2:+7m, Roof:+12m)
+      buildSkyscraperTower({
+        cx: -17, cz: -31, w: 18, d: 22, f1Y: 2.0, accentMat: matAmber, wallMat: matWallWarm, floorMat: matFloorWarm,
+        f1Doors: [{ side: 'S', offset: -6.2, width: 3.6, height: 3.9 }],
+        f1Windows: [
+          { side: 'S', offset: 2.2, width: 7.4, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: 3.0, width: 7.2, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: 3.0, width: 7.2, sillH: 0.72, headH: 4.15 }
+        ],
+        f2Doors: [
+          { side: 'E', offset: 2.0, width: 4.8, height: 4.0 } // North Upper Skybridge to T4 at z=-29
+        ],
+        f2Windows: [
+          { side: 'S', offset: 0, width: 9.0, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: 3.0, width: 8.0, sillH: 0.72, headH: 4.15 }
+        ],
+        f2Cutout: { x0: -22.2, x1: -11.4, z0: -37.2, z1: -33.4 },
+        roofCutout: { x0: -22.2, x1: -11.4, z0: -41.2, z1: -37.4 },
+        parapetGaps: { S: [-21.0, -13.0], E: [-33.0, -25.0], W: [-33.0, -25.0] },
+        interiorCoverF1: [[0, 3.5, 4.4, 1.26, 1.6]],
+        interiorCoverF2: [[0, 3.5, 4.4, 1.26, 1.6]],
+        roofCover: [[-4.2, 4.5, 3.4, 1.32, 2.2], [3.8, 0.5, 2.4, 1.32, 3.4]]
+      });
+      addFlankIntegratedStairs({ innerX: -11.8, outerX: -21.8, f1Z: -35.3, f2Z: -39.3, f1Y: 2.0, accentMat: matAmber, northSide: true });
+
+      // T4: JADE TERRACE (NE Mid-High Flank · x∈[+8,+26], z∈[-42,-20] · F1:+1m, F2:+6m, Roof:+11m)
+      buildSkyscraperTower({
+        cx: 17, cz: -31, w: 18, d: 22, f1Y: 1.0, accentMat: matJade, wallMat: matWallCool, floorMat: matFloorOffice,
+        f1Doors: [{ side: 'S', offset: 6.2, width: 3.6, height: 3.9 }],
+        f1Windows: [
+          { side: 'S', offset: -2.2, width: 7.4, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: 3.0, width: 7.2, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: 3.0, width: 7.2, sillH: 0.72, headH: 4.15 }
+        ],
+        f2Doors: [
+          { side: 'W', offset: 2.0, width: 4.8, height: 4.0 } // North Upper Skybridge from T3 at z=-29
+        ],
+        f2Windows: [
+          { side: 'S', offset: 0, width: 9.0, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: 3.0, width: 8.0, sillH: 0.72, headH: 4.15 }
+        ],
+        f2Cutout: { x0: 11.4, x1: 22.2, z0: -37.2, z1: -33.4 },
+        roofCutout: { x0: 11.4, x1: 22.2, z0: -41.2, z1: -37.4 },
+        parapetGaps: { S: [13.0, 21.0], W: [-33.0, -25.0], E: [-33.0, -25.0] },
+        interiorCoverF1: [[0, 3.5, 4.4, 1.26, 1.6]],
+        interiorCoverF2: [[0, 3.5, 4.4, 1.26, 1.6]],
+        roofCover: [[4.2, 4.5, 3.4, 1.32, 2.2], [-3.8, 0.5, 2.4, 1.32, 3.4]]
+      });
+      addFlankIntegratedStairs({ innerX: 11.8, outerX: 21.8, f1Z: -35.3, f2Z: -39.3, f1Y: 1.0, accentMat: matJade, northSide: true });
+
+      // T5: OCHRE WORKS (SW Low-Mid Flank · x∈[-26,-8], z∈[+20,+42] · F1:-1m, F2:+4m, Roof:+9m)
+      buildSkyscraperTower({
+        cx: -17, cz: 31, w: 18, d: 22, f1Y: -1.0, accentMat: matOchre, wallMat: matWallInd, floorMat: matFloorWarm,
+        f1Doors: [{ side: 'N', offset: -6.2, width: 3.6, height: 3.9 }],
+        f1Windows: [
+          { side: 'N', offset: 2.2, width: 7.4, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: -3.0, width: 7.2, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: -3.0, width: 7.2, sillH: 0.72, headH: 4.15 }
+        ],
+        f2Doors: [
+          { side: 'E', offset: -2.0, width: 4.8, height: 4.0 } // South Upper Skybridge to T6 at z=+29
+        ],
+        f2Windows: [
+          { side: 'N', offset: 0, width: 9.0, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: -3.0, width: 8.0, sillH: 0.72, headH: 4.15 }
+        ],
+        f2Cutout: { x0: -22.2, x1: -11.4, z0: 33.4, z1: 37.2 },
+        roofCutout: { x0: -22.2, x1: -11.4, z0: 37.4, z1: 41.2 },
+        parapetGaps: { N: [-21.0, -13.0], E: [25.0, 33.0], W: [25.0, 33.0] },
+        interiorCoverF1: [[0, -3.5, 4.4, 1.26, 1.6]],
+        interiorCoverF2: [[0, -3.5, 4.4, 1.26, 1.6]],
+        roofCover: [[-4.2, -4.5, 3.4, 1.32, 2.2], [3.8, -0.5, 2.4, 1.32, 3.4]]
+      });
+      addFlankIntegratedStairs({ innerX: -11.8, outerX: -21.8, f1Z: 35.3, f2Z: 39.3, f1Y: -1.0, accentMat: matOchre, northSide: false });
+
+      // T6: VIOLET RELAY (SE Mid Flank · x∈[+8,+26], z∈[+20,+42] · F1:0m, F2:+5m, Roof:+10m)
+      buildSkyscraperTower({
+        cx: 17, cz: 31, w: 18, d: 22, f1Y: 0.0, accentMat: matViolet, wallMat: matWallCool, floorMat: matFloorOffice,
+        f1Doors: [{ side: 'N', offset: 6.2, width: 3.6, height: 3.9 }],
+        f1Windows: [
+          { side: 'N', offset: -2.2, width: 7.4, sillH: 0.72, headH: 4.15 },
+          { side: 'W', offset: -3.0, width: 7.2, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: -3.0, width: 7.2, sillH: 0.72, headH: 4.15 }
+        ],
+        f2Doors: [
+          { side: 'W', offset: -2.0, width: 4.8, height: 4.0 } // South Upper Skybridge from T5 at z=+29
+        ],
+        f2Windows: [
+          { side: 'N', offset: 0, width: 9.0, sillH: 0.72, headH: 4.15 },
+          { side: 'E', offset: -3.0, width: 8.0, sillH: 0.72, headH: 4.15 }
+        ],
+        f2Cutout: { x0: 11.4, x1: 22.2, z0: 33.4, z1: 37.2 },
+        roofCutout: { x0: 11.4, x1: 22.2, z0: 37.4, z1: 41.2 },
+        parapetGaps: { N: [13.0, 21.0], W: [25.0, 33.0], E: [25.0, 33.0] },
+        interiorCoverF1: [[0, -3.5, 4.4, 1.26, 1.6]],
+        interiorCoverF2: [[0, -3.5, 4.4, 1.26, 1.6]],
+        roofCover: [[4.2, -4.5, 3.4, 1.32, 2.2], [-3.8, -0.5, 2.4, 1.32, 3.4]]
+      });
+      addFlankIntegratedStairs({ innerX: 11.8, outerX: 21.8, f1Z: 35.3, f2Z: 39.3, f1Y: 0.0, accentMat: matViolet, northSide: false });
+
+      // =======================================================================
+      // 2. CENTRAL SUSPENDED HELIPAD & LEAN STEEL-GRATE SKYBRIDGES
+      // =======================================================================
+      // Central suspended Helipad platform (14m x 14m at y=0m) + steel truss underside skirt
+      addSpanBox(-7.0, 7.0, -0.85, 0.0, -7.0, 7.0, matHeliPad, true);
+      addSpanBox(-6.6, 6.6, -1.25, -0.86, -6.6, 6.6, matCraneSteel, false);
+      // Clean non-overlapping painted yellow H + perimeter landing zone frame (raised +0.03m, zero Z-fighting)
+      wb.addBox(-2.8, 0.03, 0, 1.1, 0.05, 6.4, matHeliPaint, false);
+      wb.addBox(2.8, 0.03, 0, 1.1, 0.05, 6.4, matHeliPaint, false);
+      wb.addBox(0, 0.03, 0, 4.46, 0.05, 1.1, matHeliPaint, false);
+      wb.addBox(0, 0.03, -6.35, 12.6, 0.04, 0.34, matHeliPaint, false);
+      wb.addBox(0, 0.03,  6.35, 12.6, 0.04, 0.34, matHeliPaint, false);
+      wb.addBox(-6.35, 0.03, 0, 0.34, 0.04, 11.9, matHeliPaint, false);
+      wb.addBox( 6.35, 0.03, 0, 0.34, 0.04, 11.9, matHeliPaint, false);
+      // Corner tactical cover blocks + amber aviation deck perimeter marker lamps
+      for (const [hx, hz] of [[-5.0, -5.0], [5.0, -5.0], [-5.0, 5.0], [5.0, 5.0]]) {
+        wb.addBox(hx, 0.64, hz, 2.6, 1.28, 1.4, matCover, true);
+        wb.addBox(hx, 1.315, hz, 2.68, 0.07, 1.48, matCoverCap, false);
       }
-      // Architectural wallrun concrete shear panels flanking Mid
-      art.addWallrunShearWall(wb, -14, 0, -36, 26, 4.8, Math.PI * 0.5, 0x9aa6b2, 0x2d7da8);
-      art.addWallrunShearWall(wb, 14, 0, 36, 26, 4.8, Math.PI * 0.5, 0x9aa6b2, 0xe5a928);
+      for (const [lx, lz] of [[-6.55, -6.55], [6.55, -6.55], [-6.55, 6.55], [6.55, 6.55]]) {
+        wb.addBox(lx, 0.14, lz, 0.38, 0.24, 0.38, matHeliLamp, false);
+      }
 
-      // -----------------------------------------------------------------------
-      // SOUTH FLANK: Iconic Yellow Tower Crane Boom & Walkable Catwalk!
-      // NORTH FLANK: Guarded Multi-Tier Construction Scaffolding Corridor!
-      // -----------------------------------------------------------------------
-      art.addTowerCrane(wb, -34, 0, 56, 7.6, 78, Math.PI * 0.5);
-      // Wide stairs up to the crane boom from both West & East sides!
-      wb.addStaircase(-54, 0.0, 56, -36.2, 7.6, 56, 4.0, darkSteel);
-      wb.addStaircase(56, 0.0, 56, 38.2, 7.6, 56, 4.0, darkSteel);
+      // West & East Mid Skybridges (T1 <-> Helipad <-> T2 at y=0.0m, width 5.6m) + structural steel side girders
+      addSpanBox(-37.0, -7.0, -0.65, 0.0, -2.8, 2.8, matSkybridge, true);
+      addSpanBox(7.0, 37.0, -0.65, 0.0, -2.8, 2.8, matSkybridge, true);
+      for (const [x0, x1] of [[-37.0, -7.0], [7.0, 37.0]]) {
+        addSpanBox(x0, x1, -0.78, -0.04, -3.02, -2.82, matCraneSteel, false);
+        addSpanBox(x0, x1, -0.78, -0.04,  2.82,  3.02, matCraneSteel, false);
+      }
+      // Mid skybridge intermittent corrugated steel cover ribs with top coping rail
+      for (const bx of [-26, -16, 16, 26]) {
+        wb.addBox(bx, 0.62, -2.55, 4.4, 1.24, 0.36, matHvacBody, true);
+        wb.addBox(bx, 1.275, -2.55, 4.48, 0.07, 0.44, matCoverCap, false);
+        wb.addBox(bx, 0.62, 2.55, 4.4, 1.24, 0.36, matHvacBody, true);
+        wb.addBox(bx, 1.275, 2.55, 4.48, 0.07, 0.44, matCoverCap, false);
+      }
 
-      // North Flank Elevated Steel Maintenance Catwalk (y = 5.4m, wide & guarded!)
-      wb.addThinDeck(0, 5.4, -56, 86, 6.2, darkSteel, 0.65);
-      wb.addBox(0, 5.4 + 0.63, -59.0, 86, 1.24, 0.34, craneYel, true);
-      wb.addBox(-24, 5.4 + 0.63, -53.0, 18, 1.24, 0.34, darkSteel, true);
-      wb.addBox(24, 5.4 + 0.63, -53.0, 18, 1.24, 0.34, darkSteel, true);
-      wb.addStaircase(-56, 0.0, -56, -43.1, 5.4, -56, 4.2, darkSteel);
-      wb.addStaircase(56, 0.0, -56, 43.1, 5.4, -56, 4.2, darkSteel);
-      // Ground-level protected maintenance tunnel corridor strictly under the North Catwalk (4.70 < 4.75!)
-      wb.addBox(0, 2.35, -52.8, 34, 4.70, 0.6, officeWall, true);
-      wb.addBox(-30, 2.35, -52.8, 12, 4.70, 0.6, officeWall, true);
-      wb.addBox(30, 2.35, -52.8, 12, 4.70, 0.6, officeWall, true);
+      // North & South Lean Upper Flank Skybridges (T3 F2:+7m <-> T4 F2:+6m and T5 F2:+4m <-> T6 F2:+5m)
+      wb.addRamp([-8.0, 7.0, -29.0], [8.0, 6.0, -29.0], 4.2, matSkybridge, 0.45);
+      wb.addRamp([-8.0, 4.0, 29.0], [8.0, 5.0, 29.0], 4.2, matSkybridge, 0.45);
+      // Center waist cover blocks on upper flank bridges
+      wb.addBox(0, 7.12, -27.2, 3.6, 1.22, 0.42, matHvacBody, true);
+      wb.addBox(0, 7.765, -27.2, 3.68, 0.07, 0.48, matCoverCap, false);
+      wb.addBox(0, 5.12, 27.2, 3.6, 1.22, 0.42, matHvacBody, true);
+      wb.addBox(0, 5.765, 27.2, 3.68, 0.07, 0.48, matCoverCap, false);
+
+      // =======================================================================
+      // 3. COHESIVE CONSTRUCTION TOWER CRANE & GROUNDED ROOFTOP GRAPPLE GANTRIES
+      //    (Zero detached floating bars — every member is structurally anchored!)
+      // =======================================================================
+      const craneX = -11.0;
+      const craneZ = -11.0;
+      const craneYaw = -0.58; // Local +X (Main Jib) points SE across central Helipad toward T2/T6
+      const cUx = Math.cos(craneYaw);
+      const cUz = -Math.sin(craneYaw);
+      const cSx = Math.sin(craneYaw);
+      const cSz = Math.cos(craneYaw);
+      const cranePt = (along, y, side = 0) => [
+        craneX + along * cUx + side * cSx,
+        y,
+        craneZ + along * cUz + side * cSz
+      ];
+      const addCraneRotBox = (along, y, side, lenAlong, h, thickSide, mat, collide = true) => {
+        const p = cranePt(along, y, side);
+        return wb.addRotBox(p[0], p[1], p[2], lenAlong, h, thickSide, craneYaw, mat, collide);
+      };
+
+      // 3A. Grounded Concrete Pier & Pedestal Base seated cleanly on the NW Catch Deck (-11, -5.5, -11)
+      addSpanBox(craneX - 1.9, craneX + 1.9, -24.0, -5.55, craneZ - 1.9, craneZ + 1.9, matCover, false);
+      addSpanBox(craneX - 2.1, craneX + 2.1, -5.5, -3.7, craneZ - 2.1, craneZ + 2.1, matCover, true);
+      addSpanBox(craneX - 2.16, craneX + 2.16, -3.7, -3.52, craneZ - 2.16, craneZ + 2.16, matHazardTrim, false);
+
+      // 3B. Open 4-Corner Yellow Steel Lattice Mast (y = -3.7m .. +21.5m) with Horizontal Collars & Diagonal X-Bracing
+      const mastHalf = 1.15;
+      for (const mx of [-mastHalf, mastHalf]) {
+        for (const mz of [-mastHalf, mastHalf]) {
+          wb.addBox(craneX + mx, 8.9, craneZ + mz, 0.34, 25.2, 0.34, matCraneYel, true);
+        }
+      }
+      const mastBays = [-3.4, 0.2, 3.8, 7.4, 11.0, 14.6, 18.2, 21.4];
+      for (let i = 0; i < mastBays.length; i++) {
+        const by = mastBays[i];
+        wb.addBox(craneX, by, craneZ - mastHalf, mastHalf * 2 + 0.12, 0.28, 0.26, matCraneYel, true);
+        wb.addBox(craneX, by, craneZ + mastHalf, mastHalf * 2 + 0.12, 0.28, 0.26, matCraneYel, true);
+        wb.addBox(craneX - mastHalf, by, craneZ, 0.26, 0.28, mastHalf * 2 + 0.12, matCraneYel, true);
+        wb.addBox(craneX + mastHalf, by, craneZ, 0.26, 0.28, mastHalf * 2 + 0.12, matCraneYel, true);
+        if (i < mastBays.length - 1) {
+          const ny = mastBays[i + 1];
+          const flip = i % 2 === 0;
+          const a1 = flip ? -mastHalf : mastHalf;
+          const a2 = -a1;
+          addStrut([craneX + a1, by, craneZ - mastHalf], [craneX + a2, ny, craneZ - mastHalf], 0.14, 0.14, matCraneYel);
+          addStrut([craneX + a2, by, craneZ + mastHalf], [craneX + a1, ny, craneZ + mastHalf], 0.14, 0.14, matCraneYel);
+          addStrut([craneX - mastHalf, by, craneZ + a1], [craneX - mastHalf, ny, craneZ + a2], 0.14, 0.14, matCraneYel);
+          addStrut([craneX + mastHalf, by, craneZ + a2], [craneX + mastHalf, ny, craneZ + a1], 0.14, 0.14, matCraneYel);
+        }
+      }
+
+      // 3C. Slewing Turntable, Offset Operator Cab & Triangular A-Frame Cathead Apex (all aligned along craneYaw!)
+      addCraneRotBox(0, 21.8, 0, 3.2, 0.85, 3.2, matCraneSteel, true);
+      // Side Operator Cab bolted cleanly to turntable right cheek facing SE
+      addCraneRotBox(1.4, 22.9, 2.0, 2.6, 2.3, 1.75, matCraneYel, true);
+      addCraneRotBox(2.55, 23.0, 2.0, 0.42, 1.55, 1.45, matCabGlass, false);
+      addCraneRotBox(0.5, 22.0, 1.1, 1.4, 0.42, 0.9, matCraneSteel, false);
+      // A-Frame Cathead Pyramid rising from slewing collar up to apex peak at y=+27.8m + red aviation beacon
+      const apexPt = cranePt(0, 27.8, 0);
+      addCraneRotBox(0, 27.8, 0, 0.9, 0.7, 0.9, matCraneSteel, true);
+      addCraneRotBox(0, 28.42, 0, 0.42, 0.48, 0.42, matBeaconRed, false);
+      for (const [ax, az] of [[-1.15, -1.15], [1.15, -1.15], [-1.15, 1.15], [1.15, 1.15]]) {
+        addStrut(cranePt(ax, 22.2, az), apexPt, 0.24, 0.24, matCraneYel);
+      }
+
+      // 3D. Properly Attached Horizontal Main Jib (0..+48m) & Counter-Jib (-14.5..0m) + Concrete Counterweight
+      // Main Jib triangular truss: twin lower chords + top central spine + periodic web crossbars
+      addCraneRotBox(24.0, 22.15, -0.82, 48.0, 0.34, 0.32, matCraneYel, true);
+      addCraneRotBox(24.0, 22.15,  0.82, 48.0, 0.34, 0.32, matCraneYel, true);
+      addCraneRotBox(23.5, 23.85,  0.0,  47.0, 0.34, 0.36, matCraneYel, true);
+      addCraneRotBox(24.0, 21.92,  0.0,  47.6, 0.16, 1.38, matGrappleCyan, false); // Underside grapple readability strip
+      for (let along = 3.0; along <= 46.5; along += 4.5) {
+        addCraneRotBox(along, 22.15, 0, 0.22, 0.24, 1.72, matCraneYel, false);
+        addStrut(cranePt(along, 22.15, -0.82), cranePt(along, 23.85, 0), 0.14, 0.14, matCraneYel);
+        addStrut(cranePt(along, 22.15,  0.82), cranePt(along, 23.85, 0), 0.14, 0.14, matCraneYel);
+        if (along + 4.5 <= 47.0) {
+          addStrut(cranePt(along, 22.15, -0.82), cranePt(along + 4.5, 23.85, 0), 0.12, 0.12, matCraneYel);
+          addStrut(cranePt(along, 22.15,  0.82), cranePt(along + 4.5, 23.85, 0), 0.12, 0.12, matCraneYel);
+        }
+      }
+      // Counter-Jib & Concrete Counterweight Blocks (-14.5m..0m)
+      addCraneRotBox(-7.4, 22.15, -0.85, 14.8, 0.42, 0.34, matCraneYel, true);
+      addCraneRotBox(-7.4, 22.15,  0.85, 14.8, 0.42, 0.34, matCraneYel, true);
+      addCraneRotBox(-7.4, 22.05,  0.0,  14.4, 0.24, 1.55, matCraneSteel, true);
+      addCraneRotBox(-12.2, 23.1,  0.0,   4.4, 2.25, 2.55, matCover, true);
+      addCraneRotBox(-12.2, 24.3,  0.0,   4.5, 0.18, 2.62, matHazardTrim, false);
+
+      // 3E. Angled Steel Suspension Tie-Rods (Pendants) connecting A-Frame Apex cleanly to Main Jib & Counter-Jib!
+      addStrut(apexPt, cranePt(20.0, 23.85, 0), 0.15, 0.15, matCraneSteel);
+      addStrut(apexPt, cranePt(43.0, 23.85, 0), 0.14, 0.14, matCraneSteel);
+      addStrut(apexPt, cranePt(-13.6, 22.3, -0.85), 0.15, 0.15, matCraneSteel);
+      addStrut(apexPt, cranePt(-13.6, 22.3,  0.85), 0.15, 0.15, matCraneSteel);
+
+      // 3F. Overhead Trolley, Twin Vertical Hoist Cables & Suspended Walkable Steel I-Beam Cargo Deck over Helipad!
+      const trolleyAlong = 18.0; // Hovering cleanly at x≈+4.1, z≈-1.1 right above central Helipad
+      const loadY = 11.4;
+      addCraneRotBox(trolleyAlong, 21.45, 0, 2.6, 0.72, 2.1, matCraneSteel, true);
+      // Twin vertical hoist cables from trolley down to spreader bar
+      addStrut(cranePt(trolleyAlong - 0.55, 21.1, 0), cranePt(trolleyAlong - 0.55, loadY + 2.4, 0), 0.10, 0.10, matCraneSteel);
+      addStrut(cranePt(trolleyAlong + 0.55, 21.1, 0), cranePt(trolleyAlong + 0.55, loadY + 2.4, 0), 0.10, 0.10, matCraneSteel);
+      // Spreader bar + 4 diagonal rigging slings down to suspended construction cargo platform
+      addCraneRotBox(trolleyAlong, loadY + 2.4, 0, 3.6, 0.34, 0.42, matCraneYel, true);
+      for (const [slA, slS] of [[-4.2, -1.2], [-4.2, 1.2], [4.2, -1.2], [4.2, 1.2]]) {
+        addStrut(cranePt(trolleyAlong + (slA < 0 ? -1.5 : 1.5), loadY + 2.3, 0), cranePt(trolleyAlong + slA, loadY + 0.35, slS), 0.09, 0.09, matCraneSteel);
+      }
+      // Walkable & grappleable suspended cargo deck (10m x 3.2m at y=+11.4m) with strapped timber cargo bundle
+      addCraneRotBox(trolleyAlong, loadY, 0, 10.0, 0.68, 3.2, matSkybridge, true);
+      addCraneRotBox(trolleyAlong, loadY + 0.38, -1.52, 10.1, 0.16, 0.18, matGrappleCyan, false);
+      addCraneRotBox(trolleyAlong, loadY + 0.38,  1.52, 10.1, 0.16, 0.18, matGrappleCyan, false);
+      addCraneRotBox(trolleyAlong, loadY + 0.56, -1.06, 7.6, 0.38, 0.62, matCrateTimber, false);
+
+      // 3G. Grounded Rooftop Grapple Gantries & Cantilevered Davits (physically bolted to tower roofs — zero floating sticks!)
+      // T1 East & T2 West Roof Cantilever Grapple Portals (bolted cleanly onto parapet piers, projecting 3.4m over mid chasms)
+      for (const sideSign of [-1, 1]) {
+        const edgeX = sideSign * 37.3;
+        const projX = sideSign * 33.9;
+        const roofY = 10.0;
+        const beamY = roofY + 4.8;
+        // Twin steel vertical piers anchored into roof deck
+        wb.addBox(edgeX, roofY + 2.4, -7.2, 0.48, 4.8, 0.48, matCraneSteel, true);
+        wb.addBox(edgeX, roofY + 2.4,  7.2, 0.48, 4.8, 0.48, matCraneSteel, true);
+        // Horizontal cantilever arms + diagonal knee-braces projecting cleanly out over chasm
+        addSpanBox(Math.min(edgeX, projX), Math.max(edgeX, projX), beamY - 0.24, beamY + 0.24, -7.42, -6.98, matCraneSteel, true);
+        addSpanBox(Math.min(edgeX, projX), Math.max(edgeX, projX), beamY - 0.24, beamY + 0.24,  6.98,  7.42, matCraneSteel, true);
+        addStrut([edgeX, roofY + 2.4, -7.2], [projX, beamY - 0.15, -7.2], 0.20, 0.20, matCraneSteel);
+        addStrut([edgeX, roofY + 2.4,  7.2], [projX, beamY - 0.15,  7.2], 0.20, 0.20, matCraneSteel);
+        // High-visibility cyan overhead grapple crossbar spanning z∈[-7.6, +7.6]
+        wb.addBox(projX, beamY, 0, 0.62, 0.62, 15.2, matGrappleCyan, true);
+      }
+
+      // North (T3<->T4) & South (T5<->T6) Grounded Overhead Skybridge Steel Truss Spans (bolted onto both tower roofs!)
+      const addAnchoredRoofSpan = (zPos, leftRoofY, rightRoofY, spanY) => {
+        // Vertical end-piers anchored squarely on both opposing tower roof edges (x = ±8.3)
+        addSpanBox(-8.6, -8.1, leftRoofY, spanY + 0.3, zPos - 0.3, zPos + 0.3, matCraneSteel, true);
+        addSpanBox(8.1, 8.6, rightRoofY, spanY + 0.3, zPos - 0.3, zPos + 0.3, matCraneSteel, true);
+        // Diagonal knee-braces tying beam into both tower roofs
+        addStrut([-8.35, leftRoofY + 1.2, zPos], [-4.8, spanY - 0.1, zPos], 0.22, 0.22, matCraneSteel);
+        addStrut([ 8.35, rightRoofY + 1.2, zPos], [ 4.8, spanY - 0.1, zPos], 0.22, 0.22, matCraneSteel);
+        // Main overhead steel + cyan grapple beam spanning T3<->T4 or T5<->T6
+        addSpanBox(-8.6, 8.6, spanY - 0.28, spanY + 0.32, zPos - 0.36, zPos + 0.36, matGrappleCyan, true);
+        addSpanBox(-8.6, 8.6, spanY + 0.32, spanY + 0.56, zPos - 0.40, zPos + 0.40, matCraneYel, false);
+      };
+      addAnchoredRoofSpan(-29.0, 12.0, 11.0, 15.0);
+      addAnchoredRoofSpan( 29.0,  9.0, 10.0, 13.0);
+
+      // 4 Grounded Flank-Corner Cantilevered Grapple Davits (bolted onto inner diagonal corners of T3–T6 toward T1/T2!)
+      for (const [bx, bz, roofY, dx, dz] of [
+        [-25.4, -20.6, 12.0, -5.0,  2.8], // T3 SW corner leaning toward T1
+        [ 25.4, -20.6, 11.0,  5.0,  2.8], // T4 SE corner leaning toward T2
+        [-25.4,  20.6,  9.0, -5.0, -2.8], // T5 NW corner leaning toward T1
+        [ 25.4,  20.6, 10.0,  5.0, -2.8]  // T6 NE corner leaning toward T2
+      ]) {
+        const topY = roofY + 4.2;
+        const tipX = bx + dx;
+        const tipZ = bz + dz;
+        const yaw = Math.atan2(-(tipZ - bz), tipX - bx);
+        const len = Math.hypot(dx, dz);
+        // Grounded vertical mast bolted to roof corner
+        wb.addBox(bx, roofY + 2.2, bz, 0.46, 4.4, 0.46, matCraneSteel, true);
+        // Angled structural knee brace
+        addStrut([bx, roofY + 1.4, bz], [bx + dx * 0.72, topY - 0.15, bz + dz * 0.72], 0.20, 0.20, matCraneSteel);
+        // Cantilevered cyan grapple boom arm projecting cleanly into the flank swing corridor
+        wb.addRotBox((bx + tipX) * 0.5, topY, (bz + tipZ) * 0.5, len + 0.4, 0.54, 0.56, yaw, matGrappleCyan, true);
+        wb.addRotBox(tipX, topY - 0.15, tipZ, 0.85, 0.85, 0.85, yaw, matCraneYel, true);
+      }
+
+      // =======================================================================
+      // 4. EXTERIOR WALLRUN BILLBOARDS (Safety Orange Dev-Grid, collide:true)
+      // =======================================================================
+      // 4 Diagonal Flank Billboards connecting T1/T2 Floor 2 windows <-> T3/T4/T5/T6 Floor 2 windows
+      const billboards = [
+        { x: -35.5, y: 7.2, z: -24.0, len: 15.6, h: 5.2, yaw: 0.58 },  // NW: T1 <-> T3
+        { x: 35.5,  y: 6.8, z: -24.0, len: 15.6, h: 5.2, yaw: -0.58 }, // NE: T2 <-> T4
+        { x: -35.5, y: 6.0, z: 24.0,  len: 15.6, h: 5.2, yaw: -0.58 }, // SW: T1 <-> T5
+        { x: 35.5,  y: 6.4, z: 24.0,  len: 15.6, h: 5.2, yaw: 0.58 },  // SE: T2 <-> T6
+        // 2 Mid-Chasm Floating Wallrun Fins for cross-chasm momentum chains
+        { x: 0.0,   y: 7.6, z: -16.8, len: 12.0, h: 4.6, yaw: 0.0 },
+        { x: 0.0,   y: 6.6, z: 16.8,  len: 12.0, h: 4.6, yaw: 0.0 }
+      ];
+      for (const bb of billboards) {
+        wb.addRotBox(bb.x, bb.y, bb.z, bb.len, bb.h, 0.72, bb.yaw, matWallrun, true);
+        wb.addRotBox(bb.x, bb.y + bb.h * 0.5 + 0.14, bb.z, bb.len + 0.2, 0.24, 0.86, bb.yaw, matHazardTrim, false);
+        wb.addRotBox(bb.x, bb.y - bb.h * 0.5 - 0.14, bb.z, bb.len + 0.2, 0.24, 0.86, bb.yaw, matCraneSteel, false);
+      }
+
+      // =======================================================================
+      // 5. FORGIVING SUSPENDED LOWER CATCH DECKS & CATWALKS (y = -5.5m)
+      //    Outer perimeter & deep diagonal pockets remain TRUE FATAL ABYSS (killY = -18m)
+      // =======================================================================
+      const catchY = -5.5;
+      // Central Under-Chasm Catch Platform (28m x 28m directly beneath Helipad & inner chasm)
+      addSpanBox(-14.0, 14.0, catchY - 0.65, catchY, -14.0, 14.0, matCatchDeck, true);
+      // West & East Under-Bridge Maintenance Catwalks (catch falls off the mid skybridges)
+      addSpanBox(-37.0, -14.0, catchY - 0.65, catchY, -5.5, 5.5, matCatchDeck, true);
+      addSpanBox(14.0, 37.0, catchY - 0.65, catchY, -5.5, 5.5, matCatchDeck, true);
+      // T1 & T2 catch-deck stair connector spurs
+      addSpanBox(-37.0, -32.2, catchY - 0.65, catchY, -15.5, -5.5, matCatchDeck, true);
+      addSpanBox(32.2, 37.0, catchY - 0.65, catchY, 5.5, 15.5, matCatchDeck, true);
+      // North & South Inner-Flank Catch Catwalks beneath T3/T4 and T5/T6 inner window faces
+      addSpanBox(-24.0, 24.0, catchY - 0.65, catchY, -20.2, -14.0, matCatchDeck, true);
+      addSpanBox(-24.0, 24.0, catchY - 0.65, catchY, 14.0, 20.2, matCatchDeck, true);
+
+      // Diagonal hazard-stripe edge curbs along primary catch deck ledges + corrugated supply crates below mid
+      wb.addBox(0, catchY + 0.08, -20.0, 48.0, 0.16, 0.34, matHazardTrim, false);
+      wb.addBox(0, catchY + 0.08, 20.0, 48.0, 0.16, 0.34, matHazardTrim, false);
+      wb.addBox(-25.5, catchY + 0.08, -5.3, 22.8, 0.16, 0.34, matHazardTrim, false);
+      wb.addBox(25.5, catchY + 0.08, 5.3, 22.8, 0.16, 0.34, matHazardTrim, false);
+      for (const [cx, cz] of [[-7, -7], [7, -7], [-7, 7], [7, 7]]) {
+        wb.addBox(cx, catchY + 0.68, cz, 2.8, 1.36, 2.8, matCrateBlue, true);
+        wb.addBox(cx, catchY + 1.395, cz, 2.88, 0.07, 2.88, matCoverCap, false);
+      }
+
+      // 6 Climbable Return Staircases from Lower Catch Decks (y = -5.5m) back up into Floor 1 of all 6 towers!
+      // T1 Return Stair (West Spur -> West Skybridge / T1 F1 Entry)
+      wb.addStaircase(-34.6, catchY, -14.2, -34.6, 0.0, -2.8, 3.4, matStair);
+      // T2 Return Stair (East Spur -> East Skybridge / T2 F1 Entry)
+      wb.addStaircase(34.6, catchY, 14.2, 34.6, 0.0, 2.8, 3.4, matStair);
+      // T3 Return Stair (North Catch Catwalk -> T3 South-West F1 Door at y=+2.0m)
+      addSpanBox(-25.6, -21.2, 1.45, 2.0, -20.0, -15.4, matSkybridge, true);
+      wb.addStaircase(-11.2, catchY, -17.4, -21.4, 2.0, -17.4, 3.2, matStair);
+      // T4 Return Stair (North Catch Catwalk -> T4 South-East F1 Door at y=+1.0m)
+      addSpanBox(21.2, 25.6, 0.45, 1.0, -20.0, -15.4, matSkybridge, true);
+      wb.addStaircase(11.2, catchY, -17.4, 21.4, 1.0, -17.4, 3.2, matStair);
+      // T5 Return Stair (South Catch Catwalk -> T5 North-West F1 Door at y=-1.0m)
+      addSpanBox(-25.6, -21.2, -1.55, -1.0, 15.4, 20.0, matSkybridge, true);
+      wb.addStaircase(-12.2, catchY, 17.4, -21.4, -1.0, 17.4, 3.2, matStair);
+      // T6 Return Stair (South Catch Catwalk -> T6 North-East F1 Door at y=0.0m)
+      addSpanBox(21.2, 25.6, -0.55, 0.0, 15.4, 20.0, matSkybridge, true);
+      wb.addStaircase(11.8, catchY, 17.4, 21.4, 0.0, 17.4, 3.2, matStair);
     }
 
+    // Alpha Spawns (T1 Cobalt Spire F1 & F2 — all cleanly inside playable interior east of stairwell)
     const teamASpawns = [
-      { x: -82, y: 0.2, z: 0, yaw: -Math.PI * 0.5 }, { x: -82, y: 0.2, z: -18, yaw: -Math.PI * 0.5 },
-      { x: -82, y: 0.2, z: 18, yaw: -Math.PI * 0.5 }, { x: -84, y: 0.2, z: -32, yaw: -Math.PI * 0.5 },
-      { x: -84, y: 0.2, z: 32, yaw: -Math.PI * 0.5 }, { x: -78, y: 5.5, z: 0, yaw: -Math.PI * 0.5 },
-      { x: -78, y: 5.5, z: -20, yaw: -Math.PI * 0.5 }, { x: -78, y: 5.5, z: 20, yaw: -Math.PI * 0.5 },
-      { x: -92, y: 0.1, z: -52, yaw: -Math.PI * 0.45 }, { x: -92, y: 0.1, z: 52, yaw: -Math.PI * 0.55 },
-      { x: -72, y: 0.2, z: -12, yaw: -Math.PI * 0.5 }, { x: -72, y: 0.2, z: 12, yaw: -Math.PI * 0.5 }
+      { x: -50, y: 0.2, z: 0, yaw: -Math.PI * 0.5 },   { x: -50, y: 0.2, z: -10, yaw: -Math.PI * 0.5 },
+      { x: -50, y: 0.2, z: 10, yaw: -Math.PI * 0.5 },  { x: -43, y: 0.2, z: -6, yaw: -Math.PI * 0.5 },
+      { x: -43, y: 0.2, z: 6, yaw: -Math.PI * 0.5 },   { x: -48, y: 0.2, z: -13, yaw: -Math.PI * 0.45 },
+      { x: -48, y: 0.2, z: 13, yaw: -Math.PI * 0.55 }, { x: -48, y: 5.2, z: 0, yaw: -Math.PI * 0.5 },
+      { x: -48, y: 5.2, z: -10, yaw: -Math.PI * 0.5 }, { x: -48, y: 5.2, z: 10, yaw: -Math.PI * 0.5 },
+      { x: -43, y: 5.2, z: -4, yaw: -Math.PI * 0.5 },  { x: -43, y: 5.2, z: 4, yaw: -Math.PI * 0.5 }
     ];
+    // Bravo Spawns (T2 Crimson Block F1 & F2 — 100m across from Alpha!)
     const teamBSpawns = [
-      { x: 82, y: 0.2, z: 0, yaw: Math.PI * 0.5 }, { x: 82, y: 0.2, z: 18, yaw: Math.PI * 0.5 },
-      { x: 82, y: 0.2, z: -18, yaw: Math.PI * 0.5 }, { x: 84, y: 0.2, z: 32, yaw: Math.PI * 0.5 },
-      { x: 84, y: 0.2, z: -32, yaw: Math.PI * 0.5 }, { x: 78, y: 5.5, z: 0, yaw: Math.PI * 0.5 },
-      { x: 78, y: 5.5, z: 20, yaw: Math.PI * 0.5 }, { x: 78, y: 5.5, z: -20, yaw: Math.PI * 0.5 },
-      { x: 92, y: 0.1, z: 52, yaw: Math.PI * 0.55 }, { x: 92, y: 0.1, z: -52, yaw: Math.PI * 0.45 },
-      { x: 72, y: 0.2, z: 12, yaw: Math.PI * 0.5 }, { x: 72, y: 0.2, z: -12, yaw: Math.PI * 0.5 }
+      { x: 50, y: 0.2, z: 0, yaw: Math.PI * 0.5 },    { x: 50, y: 0.2, z: 10, yaw: Math.PI * 0.5 },
+      { x: 50, y: 0.2, z: -10, yaw: Math.PI * 0.5 },  { x: 43, y: 0.2, z: 6, yaw: Math.PI * 0.5 },
+      { x: 43, y: 0.2, z: -6, yaw: Math.PI * 0.5 },   { x: 48, y: 0.2, z: 13, yaw: Math.PI * 0.55 },
+      { x: 48, y: 0.2, z: -13, yaw: Math.PI * 0.45 }, { x: 48, y: 5.2, z: 0, yaw: Math.PI * 0.5 },
+      { x: 48, y: 5.2, z: 10, yaw: Math.PI * 0.5 },   { x: 48, y: 5.2, z: -10, yaw: Math.PI * 0.5 },
+      { x: 43, y: 5.2, z: 4, yaw: Math.PI * 0.5 },    { x: 43, y: 5.2, z: -4, yaw: Math.PI * 0.5 }
     ];
+    // FFA Spawns distributed cleanly across all 6 towers (F1, F2, Roofs) & Central Helipad
     const ffaSpawns = [
       teamASpawns[0], teamBSpawns[0],
-      { x: 0, y: 1.0, z: 0, yaw: 0 },
-      { x: 0, y: 5.5, z: -56, yaw: 0 },
-      { x: 0, y: 8.1, z: 56, yaw: Math.PI },
-      { x: -28, y: 0.2, z: -24, yaw: -Math.PI * 0.4 },
-      { x: 28, y: 0.2, z: 24, yaw: Math.PI * 0.6 },
-      teamASpawns[5], teamBSpawns[5],
-      { x: -48, y: 0.1, z: 42, yaw: -Math.PI * 0.6 },
-      { x: 48, y: 0.1, z: -42, yaw: Math.PI * 0.4 },
-      { x: 0, y: 0.1, z: -56, yaw: 0 }
+      { x: -17, y: 2.2, z: -26, yaw: 0 },               // T3 Amber Loft F1
+      { x: -17, y: 7.2, z: -26, yaw: -Math.PI * 0.25 }, // T3 Amber Loft F2
+      { x: 17,  y: 1.2, z: -26, yaw: 0 },               // T4 Jade Terrace F1
+      { x: 17,  y: 6.2, z: -26, yaw: Math.PI * 0.25 },  // T4 Jade Terrace F2
+      { x: -17, y: -0.8, z: 26, yaw: Math.PI },         // T5 Ochre Works F1
+      { x: -17, y: 4.2, z: 26, yaw: -Math.PI * 0.75 },  // T5 Ochre Works F2
+      { x: 17,  y: 0.2, z: 26, yaw: Math.PI },          // T6 Violet Relay F1
+      { x: 17,  y: 5.2, z: 26, yaw: Math.PI * 0.75 },   // T6 Violet Relay F2
+      { x: 0,   y: 0.2, z: 0, yaw: 0 },                 // Central Helipad
+      { x: -46, y: 10.2, z: 0, yaw: -Math.PI * 0.5 },   // T1 Roof
+      { x: 46,  y: 10.2, z: 0, yaw: Math.PI * 0.5 }     // T2 Roof
     ];
+    // Multi-tier connected Bot Navigation Graph across all 6 towers (F1, F2 & Roofs), skybridges, helipad & lower catch decks
     const botNodes = [
-      { x: -78, y: 0.2, z: 0 }, { x: -78, y: 5.5, z: 0 }, { x: -46, y: 0.1, z: 0 },
-      { x: -46, y: 0.1, z: -56 }, { x: 0, y: 5.5, z: -56 }, { x: 46, y: 0.1, z: -56 },
-      { x: 0, y: 1.0, z: 0 }, { x: -24, y: 0.1, z: 26 }, { x: 24, y: 0.1, z: -26 },
-      { x: -46, y: 0.1, z: 56 }, { x: 0, y: 8.1, z: 56 }, { x: 46, y: 0.1, z: 56 },
-      { x: 46, y: 0.1, z: 0 }, { x: 78, y: 0.2, z: 0 }, { x: 78, y: 5.5, z: 0 }
+      // T1 & T2 Spawn Towers (F1, F2, Roof)
+      { x: -46, y: 0.2, z: 0 },  { x: -46, y: 5.2, z: 0 },  { x: -46, y: 10.2, z: 0 },
+      { x: 46,  y: 0.2, z: 0 },  { x: 46,  y: 5.2, z: 0 },  { x: 46,  y: 10.2, z: 0 },
+      // Central Skybridges & Suspended Helipad
+      { x: -24, y: 0.2, z: 0 },  { x: 0,   y: 0.2, z: 0 },  { x: 24,  y: 0.2, z: 0 },
+      // North Flank Towers (T3 Amber Loft, T4 Jade Terrace: F1, F2, Roof) + North Upper Skybridge
+      { x: -17, y: 2.2, z: -26 }, { x: -17, y: 7.2, z: -26 }, { x: -17, y: 12.2, z: -27 }, { x: 0, y: 6.7, z: -29 },
+      { x: 17,  y: 1.2, z: -26 }, { x: 17,  y: 6.2, z: -26 }, { x: 17,  y: 11.2, z: -27 },
+      // South Flank Towers (T5 Ochre Works, T6 Violet Relay: F1, F2, Roof) + South Upper Skybridge
+      { x: -17, y: -0.8, z: 26 }, { x: -17, y: 4.2, z: 26 },  { x: -17, y: 9.2, z: 27 },   { x: 0, y: 4.7, z: 29 },
+      { x: 17,  y: 0.2, z: 26 },  { x: 17,  y: 5.2, z: 26 },  { x: 17,  y: 10.2, z: 27 },
+      // Forgiving Lower Catch Decks & Maintenance Catwalks (y = -5.5m)
+      { x: -24, y: -5.3, z: 0 },  { x: 0,   y: -5.3, z: 0 },  { x: 24,  y: -5.3, z: 0 },
+      { x: 0,   y: -5.3, z: -17 }, { x: 0,  y: -5.3, z: 17 }
     ];
 
     const radarZones = [
-      { x: -78, z: 0, w: 32, d: 80, color: 'rgba(53, 114, 153, 0.36)' }, // APEX Corporate Tower
-      { x: 78, z: 0, w: 32, d: 80, color: 'rgba(201, 82, 59, 0.36)' }, // VERTEX Corporate Tower
-      { x: 0, z: 0, w: 28, d: 28, color: 'rgba(229, 169, 40, 0.30)' }, // Center Helipad
-      { x: 0, z: 56, w: 86, d: 8, color: 'rgba(229, 169, 40, 0.42)' }, // South Tower Crane Boom
-      { x: 0, z: -56, w: 86, d: 8, color: 'rgba(148, 163, 184, 0.30)' }, // North Steel Catwalk
-      { x: -28, z: -24, w: 14, d: 12, color: 'rgba(100, 116, 139, 0.32)' }, // NW Generator Shack
-      { x: 28, z: 24, w: 14, d: 12, color: 'rgba(100, 116, 139, 0.32)' } // SE Generator Shack
+      { x: -48, z: 0,   w: 22, d: 32, color: 'rgba(47, 116, 192, 0.42)' }, // T1 Cobalt Spire
+      { x: 48,  z: 0,   w: 22, d: 32, color: 'rgba(207, 74, 60, 0.42)' },  // T2 Crimson Block
+      { x: -17, z: -31, w: 18, d: 22, color: 'rgba(217, 155, 38, 0.42)' }, // T3 Amber Loft
+      { x: 17,  z: -31, w: 18, d: 22, color: 'rgba(40, 158, 130, 0.42)' }, // T4 Jade Terrace
+      { x: -17, z: 31,  w: 18, d: 22, color: 'rgba(217, 110, 48, 0.42)' }, // T5 Ochre Works
+      { x: 17,  z: 31,  w: 18, d: 22, color: 'rgba(125, 92, 198, 0.42)' }, // T6 Violet Relay
+      { x: 0,   z: 0,   w: 14, d: 14, color: 'rgba(38, 212, 247, 0.36)' }  // Central Helipad
     ];
 
     return {
       id: 'arena_highrise', theme: 'highrise', isArena: true, course: null,
-      bound: 112, killY: -18, voidHazard: false,
+      bound: 74, killY: -18, voidHazard: true,
       spawn: makeV3(teamASpawns[0].x, teamASpawns[0].y, teamASpawns[0].z),
       yaw: teamASpawns[0].yaw,
       spawns: ffaSpawns, arenaSpawns: ffaSpawns, teamASpawns, teamBSpawns,
       tdmSpawns: { alpha: teamASpawns, bravo: teamBSpawns },
       radarZones, botNodes,
-      minimapBounds: { minX: -102, maxX: 102, minZ: -76, maxZ: 76 },
-      previewWaypoints: [[-86, 36, -64], [86, 32, -64], [86, 36, 66], [-86, 30, 66]]
+      minimapBounds: { minX: -68, maxX: 68, minZ: -50, maxZ: 50 },
+      previewWaypoints: [[-56, 28, -40], [56, 26, -40], [56, 28, 42], [-56, 24, 42]]
     };
   }
 
   // =========================================================================
-  // MAP 6: TERMINAL (arena_terminal) — 208m x 166m Airport Concourse & Airliner
+  // MAP 6: TERMINAL (arena_terminal) — 160m x 120m Quarantined Overgrown Airport (Night Rainstorm)
+  //   - Classic L-shaped 4-tier Terminal (40%) wrapping 60% Outdoor Tarmac & Hangar
+  //   - Tier -1 Underground Baggage Sorting Tunnel with Speed-Boost Conveyor Lanes
+  //   - Tier 0 Baggage Claim (boost carousels), Security Checkpoint (X-ray belts) & Crash Atrium
+  //   - Tier +1 Upper Mezzanine with wide open-frame glass windows + Open Shattered Jetway
+  //   - Tier +2 Full Walkable Terminal Roof with HVAC cover, overgrown moss & 3 open drop skylights
+  //   - Centerpiece Crashed Wide-Body Airliner slicing diagonally into the L-terminal glass
+  //   - Playable Mid-Height ATC Tower & Open-Bay Tarmac Maintenance Hangar
+  //   - Nighttime rainstorm, glowing neon airport signs, flickering lights & overgrown foliage
+  //   - 100% authentic airport architecture (zero artificial grapple/wallrun markers)
   // =========================================================================
   function buildArenaTerminal(opts) {
     const wb = getBuilder(opts, 'terminal');
     const art = getArt();
 
     if (wb && art) {
+      const T = typeof THREE !== 'undefined' ? THREE : null;
+
+      // Moody moonlit nighttime rainstorm sky dome (high-readability night contrast!)
       art.addSkyDome(wb.group, {
-        top: '#3276bd', mid: '#8cbce4', horizon: '#e0eaf2', ground: '#8c99a6', sun: '#fff9e8'
+        top: '#08101c', mid: '#142336', horizon: '#24384e', ground: '#111a24', sun: '#d4e8ff', night: true
       });
 
-      const tarmacMat = art.getMat('asphalt', 0x525c66, { roughness: 0.90, tileSize: 10 });
-      const terrazzo = art.getMat('terrazzo', 0xdedad0, { roughness: 0.78, tileSize: 5 });
-      const wallWhite = art.getMat('stucco', 0xebeef2, { roughness: 0.80, tileSize: 6 });
-      const slateSteel = art.getMat('concrete', 0x586878, { roughness: 0.78, tileSize: 6 });
-      const tealAccent = art.getMat('solid', 0x2e7da8, { roughness: 0.62, metalness: 0.14 });
-      const coralAccent = art.getMat('solid', 0xd64f3b, { roughness: 0.62, metalness: 0.14 });
-      const woodTrim = art.getMat('wood', 0x9c7b58, { roughness: 0.84, tileSize: 4 });
+      // Bespoke post-apocalyptic rain-drenched airport PBR materials (zero devgrid, zero artificial markers!)
+      const matTarmac = art.getMat('wettarmac', 0x374350, { roughness: 0.58, metalness: 0.08, tileSize: 6 });
+      const matTermFloor = art.getMat('terrazzo_ruin', 0x76828c, { roughness: 0.62, metalness: 0.05, tileSize: 4 });
+      const matTermWall = art.getMat('term_panel', 0x82909c, { accentHex: 0x3b6c7a, roughness: 0.72, metalness: 0.08, tileSize: 5 });
+      const matMezz = art.getMat('terrazzo_ruin', 0x64727e, { roughness: 0.64, metalness: 0.06, tileSize: 4, seed: 2 });
+      const matRoof = art.getMat('overgrown_roof', 0x414e5a, { roughness: 0.68, metalness: 0.06, tileSize: 6 });
+      const matTunnelFloor = art.getMat('wetdock', 0x485662, { roughness: 0.64, metalness: 0.06, tileSize: 5 });
+      const matTunnelWall = art.getMat('tunnel_tile', 0x5e6c78, { accentHex: 0xd9a028, roughness: 0.68, metalness: 0.08, tileSize: 4 });
+      const matSteel = art.getMat('shipdeck', 0x2c3742, { roughness: 0.56, metalness: 0.42, tileSize: 4 });
+      const matStair = art.getMat('grate', 0x4e5d6b, { roughness: 0.56, metalness: 0.34, tileSize: 3 });
+      const matRamp = art.getMat('wetdock', 0x586673, { roughness: 0.60, metalness: 0.14, tileSize: 3, seed: 2 });
 
-      // Wide airport runway & mountain backdrop outside perimeter
-      wb.addBox(0, -1.2, 0, 980, 1.4, 980, tarmacMat, false);
-      // Distant Air Traffic Control Tower on the West horizon!
-      wb.addBox(-154, 24, -68, 12, 48, 12, wallWhite, false);
-      wb.addBox(-154, 52, -68, 22, 9, 22, slateSteel, false);
-      wb.addBox(-154, 58, -68, 24, 2.5, 24, tealAccent, false);
+      // Landmark weathered aircraft, hangar, ATC & quarantine materials
+      const matPlaneBody = art.getMat('airliner_hull', 0xcfd8e0, { roughness: 0.52, metalness: 0.28, tileSize: 4 });
+      const matPlaneLivery = art.getMat('rusthull', 0xaa382c, { roughness: 0.54, metalness: 0.20, tileSize: 4, seed: 2 });
+      const matPlaneWing = art.getMat('airliner_wing', 0x909fae, { roughness: 0.54, metalness: 0.30, tileSize: 4 });
+      const matJetway = art.getMat('hangar_corrugated', 0x627382, { roughness: 0.58, metalness: 0.28, tileSize: 3, seed: 2 });
+      const matHangar = art.getMat('hangar_corrugated', 0x2c5c6a, { roughness: 0.60, metalness: 0.26, tileSize: 5 });
+      const matAtc = art.getMat('atc_cladding', 0x7b8894, { roughness: 0.68, metalness: 0.12, tileSize: 4 });
+      const matQuarantine = art.getMat('quarantine_tarp', 0x9c782c, { accentHex: 0xe6b428, roughness: 0.72, metalness: 0.06, tileSize: 3 });
+      const matCover = art.getMat('concrete', 0x687480, { roughness: 0.76, metalness: 0.06, tileSize: 3 });
+      const matTriage = art.getMat('quarantine_tarp', 0x3b6352, { accentHex: 0xc29e38, roughness: 0.76, metalness: 0.05, tileSize: 3, seed: 3 });
+      const matConveyor = art.getMat('conveyor', 0x222a32, { accentHex: 0xf2b538, roughness: 0.56, tileSize: 3 });
+      const matTunnelLight = art.getMat('solid', 0xdff2ff, { roughness: 0.20, emissive: 0xbce4ff, emissiveIntensity: 1.85 });
+      const matMountain = art.getMat('solid', 0x243344, { roughness: 0.94 });
+      const matMountainFar = art.getMat('solid', 0x192534, { roughness: 0.96 });
+      const matRunwayStripe = art.getMat('solid', 0xa6b3c0, { roughness: 0.62 });
 
-      // Playable 208m x 166m Airport Floor: West Tarmac (-104..-28) + East Concourse (-28..+104)
-      wb.addBox(-66, -0.5, 0, 76, 1.0, 166, tarmacMat, true);
-      wb.addBox(38, -0.5, 0, 132, 1.0, 166, terrazzo, true);
+      // Dedicated per-build emissive materials for animated dying-ballast fluorescent flicker & pulsing red aviation beacons
+      const matFlickerLight = T
+        ? new T.MeshStandardMaterial({ color: 0xdff2ff, roughness: 0.22, emissive: 0xa6dcff, emissiveIntensity: 1.8 })
+        : matTunnelLight;
+      const matBeaconRed = T
+        ? new T.MeshStandardMaterial({ color: 0xff4236, roughness: 0.20, emissive: 0xff281a, emissiveIntensity: 2.2 })
+        : art.getMat('solid', 0xff3b30, { roughness: 0.25, emissive: 0xff2d20, emissiveIntensity: 2.0 });
 
-      // Perimeter airport security fences & terminal exterior walls (E/W trimmed so corners NEVER Z-fight!)
-      wb.addBox(0, 4.0, -82.5, 208, 8.0, 1.0, slateSteel, true);
-      wb.addBox(0, 4.0, 82.5, 208, 8.0, 1.0, slateSteel, true);
-      wb.addBox(-103.5, 3.0, 0, 1.0, 6.0, 163.8, slateSteel, true);
-      wb.addBox(103.5, 5.5, 0, 1.0, 11.0, 163.8, wallWhite, true);
+      // Full textured prop & overgrown foliage materials for TerminalProps
+      const termMats = {
+        planeBody: matPlaneBody,
+        planeFloor: art.getMat('shipdeck', 0x4b5865, { roughness: 0.64, metalness: 0.22, tileSize: 3, seed: 4 }),
+        planeBelly: art.getMat('airliner_hull', 0x9aa7b4, { roughness: 0.52, metalness: 0.30, tileSize: 4, seed: 3 }),
+        planeLivery: matPlaneLivery,
+        planeWing: matPlaneWing,
+        steel: matSteel,
+        ramp: matRamp,
+        cover: matCover,
+        roof: matRoof,
+        termFloor: matTermFloor,
+        quarantine: matQuarantine,
+        triage: matTriage,
+        tunnelLight: matTunnelLight,
+        flickerLight: matFlickerLight,
+        floodWarm: art.getMat('solid', 0xffdfa0, { roughness: 0.24, emissive: 0xffb84d, emissiveIntensity: 2.1 }),
+        runwayGlowWhite: art.getMat('solid', 0xeef6ff, { roughness: 0.22, emissive: 0xd8ecff, emissiveIntensity: 2.3 }),
+        taxiGlowBlue: art.getMat('solid', 0x4cc4ff, { roughness: 0.22, emissive: 0x229eff, emissiveIntensity: 2.3 }),
+        seatNavy: art.getMat('solid', 0x263f5c, { roughness: 0.76 }),
+        darkGlass: art.getMat('solid', 0x101c28, { roughness: 0.26, metalness: 0.38 }),
+        rubber: art.getMat('solid', 0x161a20, { roughness: 0.88 }),
+        evacSlide: art.getMat('solid', 0xdca828, { roughness: 0.48 }),
+        screenGlow: art.getMat('solid', 0x4de6d0, { roughness: 0.26, emissive: 0x22c8b0, emissiveIntensity: 1.50 }),
+        beaconRed: matBeaconRed,
+        scorch: art.getMat('solid', 0x1a1e24, { roughness: 0.94 }),
+        rubble: art.getMat('concrete', 0x5c6670, { roughness: 0.86, tileSize: 2, seed: 4 }),
+        cafeWarm: art.getMat('wood', 0x7d4f34, { roughness: 0.76, tileSize: 3 }),
+        mossFoliage: art.getMat('moss_foliage', 0x346238, { roughness: 0.86, metalness: 0.02, tileSize: 2 }),
+        vineStem: art.getMat('solid', 0x20341e, { roughness: 0.90 }),
+        puddle: art.getMat('solid', 0x1d3142, { roughness: 0.38, metalness: 0.20, opacity: 0.44 })
+      };
+      const termProps = typeof TerminalProps !== 'undefined'
+        ? TerminalProps
+        : (typeof require === 'function' ? require('./terminalProps.js') : null);
+
+      const addSpanBox = (x0, x1, y0, y1, z0, z1, mat, col = true) =>
+        wb.addBox((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5, x1 - x0, y1 - y0, z1 - z0, mat, col);
+
+      const addConveyorLane = (x0, x1, yTop, z0, z1, vx, vz) => {
+        const cx = (x0 + x1) * 0.5;
+        const cz = (z0 + z1) * 0.5;
+        const sx = x1 - x0;
+        const sz = z1 - z0;
+        const sy = 0.24;
+        const cy = yTop - sy * 0.5;
+        if (typeof wb.addConveyor === 'function') {
+          wb.addConveyor(cx, cy, cz, sx, sy, sz, vx, vz, matConveyor);
+        } else {
+          wb.addBox(cx, cy, cz, sx, sy, sz, matConveyor, true);
+        }
+        // Subtle steel belt frame skirts along the sides perpendicular to travel
+        if (Math.abs(vx) >= Math.abs(vz)) {
+          wb.addBox(cx, cy + 0.04, z0 - 0.14, sx, 0.26, 0.22, matSteel, false);
+          wb.addBox(cx, cy + 0.04, z1 + 0.14, sx, 0.26, 0.22, matSteel, false);
+        } else {
+          wb.addBox(x0 - 0.14, cy + 0.04, cz, 0.22, 0.26, sz, matSteel, false);
+          wb.addBox(x1 + 0.14, cy + 0.04, cz, 0.22, 0.26, sz, matSteel, false);
+        }
+      };
 
       // -----------------------------------------------------------------------
-      // WEST LANE: Outdoor Tarmac + Full Composite Commercial Passenger Jet!
+      // 1. EXTENDED RUNWAY APRON & MOUNTAIN-RINGED HORIZON SILHOUETTES
       // -----------------------------------------------------------------------
-      art.addCommercialJet(wb, -68, 0, -4, 0.08);
-      // Boarding Jetway Bridge linking Terminal Gate B2 straight into the Airplane cabin!
-      wb.addThinDeck(-46, 3.2, 8, 34.4, 5.2, wallWhite, 0.55);
-      wb.addBox(-46, 3.2 + 0.66, 5.5, 33.6, 1.28, 0.34, tealAccent, true);
-      wb.addBox(-46, 3.2 + 0.66, 10.5, 33.6, 1.28, 0.34, tealAccent, true);
-      // Smooth boarding stairs onto Jetway from tarmac & concourse sides
-      wb.addStaircase(-34, 0.0, 22, -34, 3.2, 10.7, 4.4, slateSteel);
-      wb.addStaircase(-68, 0.0, -32, -68, 3.2, -18.5, 4.4, slateSteel); // Rear tarmac airstairs into plane!
-      // Tarmac baggage carts & fuel truck cover
-      art.addRetroSedan(wb, -46, -42, 0.4, 0xe0a62f);
-      art.addRetroSedan(wb, -84, 38, -0.3, 0xe0a62f);
-      art.addShippingContainer(wb, -44, 0, 46, 0.15, 0x3b6e84, true, 14, 4.6, 4.2);
-
-      // Terminal-to-Tarmac Glass Curtain Wall (x = -28) with 3 WIDE Gate Openings!
-      wb.addBox(-28, 5.5, -58, 1.0, 11.0, 46, wallWhite, true);
-      wb.addBox(-28, 5.5, -14, 1.0, 11.0, 22, wallWhite, true);
-      wb.addBox(-28, 5.5, 28, 1.0, 11.0, 22, wallWhite, true);
-      wb.addBox(-28, 5.5, 64, 1.0, 11.0, 34, wallWhite, true);
-      art.addWallrunShearWall(wb, -26.8, 0, -58, 34, 5.2, 0, 0xd8e0e8, 0x2e7da8);
-
-      // -----------------------------------------------------------------------
-      // CENTER LANE: Vaulted Concourse, Security Checkpoint, Bookstore & Burger Bistro!
-      // -----------------------------------------------------------------------
-      // Security Metal Detector Archways & X-Ray Conveyors (zero lintel/post coplanar overlap!)
-      for (const sx of [-6, 8, 22]) {
-        wb.addBox(sx, 0.64, 0, 3.2, 1.28, 6.2, slateSteel, true); // X-ray conveyor headglitch!
-        wb.addBox(sx + 5.2, 1.77, 0, 0.5, 3.54, 1.2, tealAccent, true); // Metal detector gate post
-        wb.addBox(sx + 2.6, 3.80, 0, 5.6, 0.48, 1.22, tealAccent, false); // Overhead lintel strictly atop post
+      wb.addBox(0, -5.8, 0, 980, 1.0, 980, matTarmac, false); // Deep apron cleanly below Tier -1 tunnel (-5.2)
+      // Outer runway markings + threshold piano keys outside perimeter fence
+      wb.addBox(-142, -0.45, 0, 98, 0.8, 620, matTarmac, false);
+      for (let rz = -240; rz <= 240; rz += 32) {
+        wb.addBox(-142, -0.02, rz, 2.2, 0.06, 16, matRunwayStripe, false);
       }
-      art.addSignBoard(wb, 8, 6.2, 0, 18, 3.2, 0, '#1e4a6b', '#f7fafc', 'SECURITY CHECKPOINT', 'GATES A1 - B4');
+      for (let px = -172; px <= -112; px += 8) {
+        if (Math.abs(px + 142) < 6) continue;
+        wb.addBox(px, -0.01, -268, 3.6, 0.06, 22, matRunwayStripe, false);
+        wb.addBox(px, -0.01, 268, 3.6, 0.06, 22, matRunwayStripe, false);
+      }
+      // Distant airport terminal & hangar silhouettes beyond the fence
+      wb.addBox(-178, 7.0, 92, 34, 14, 58, matMountain, false);
+      wb.addBox(-182, 8.5, -108, 38, 17, 64, matMountain, false);
+      wb.addBox(22, 6.0, 132, 92, 12, 28, matMountain, false);
+      // Two-Tier Layered Mountain Peak Range encircling the international airport valley
+      for (let i = 0; i < 16; i++) {
+        const ang = (i / 16) * Math.PI * 2 + 0.14;
+        const dist = 215 + (i % 3) * 28;
+        const mx = Math.cos(ang) * dist;
+        const mz = Math.sin(ang) * dist;
+        const mh = 56 + (i % 4) * 20;
+        const mr = 58 + (i % 3) * 18;
+        if (T && wb.group) {
+          const peak = new T.Mesh(new T.ConeGeometry(mr, mh, 7), matMountain);
+          peak.position.set(mx, mh * 0.5 - 6.0, mz);
+          peak.rotation.y = i * 0.65;
+          wb.group.add(peak);
+          // Taller distant alpine backdrop peak behind every ridge!
+          const farAng = ang + 0.19;
+          const farDist = 310 + (i % 2) * 35;
+          const farH = 112 + (i % 3) * 28;
+          const farR = 86 + (i % 3) * 22;
+          const farPeak = new T.Mesh(new T.ConeGeometry(farR, farH, 7), matMountainFar);
+          farPeak.position.set(Math.cos(farAng) * farDist, farH * 0.5 - 6.0, Math.sin(farAng) * farDist);
+          farPeak.rotation.y = i * 1.1;
+          wb.group.add(farPeak);
+        } else {
+          wb.addBox(mx, mh * 0.5 - 6.0, mz, mr * 1.1, mh, mr * 1.1, matMountain, false);
+        }
+      }
 
-      // Enterable Bookstore (x = +14, z = +34) & Burger Bistro (x = -4, z = -38)
-      wb.addBuilding(14, 0, 34, 24, 5.0, 20, {
-        wallMat: wallWhite, floorMat: terrazzo, roofMat: slateSteel, trimMat: tealAccent,
+      // -----------------------------------------------------------------------
+      // 2. TIER 0 STRICTLY NON-OVERLAPPING GROUND SLABS (y: -0.6..0.0)
+      //    Exact 160m x 120m (x: -80..+80, z: -60..+60) partitioned around 3
+      //    subterranean access cutouts (Zero overlap, Zero Z-fighting!):
+      //      Cutout A (Baggage Drop Ramp):      x ∈ [-32, -16], z ∈ [-48, -42]
+      //      Cutout B (Security Basement Stair): x ∈ [+54, +60], z ∈ [+4, +20]
+      //      Cutout C (Tarmac Cargo Ramp):       x ∈ [-32, -16], z ∈ [+18, +24]
+      // -----------------------------------------------------------------------
+      // Band 1: x ∈ [-80, -32]
+      addSpanBox(-80, -32, -0.6, 0.0, -60, -32, matTermFloor, true);
+      addSpanBox(-80, -32, -0.6, 0.0, -32, 60, matTarmac, true);
+      // Band 2: x ∈ [-32, -16] (carved cleanly around Cutout A & Cutout C)
+      addSpanBox(-32, -16, -0.6, 0.0, -60, -48, matTermFloor, true);
+      addSpanBox(-32, -16, -0.6, 0.0, -42, -32, matTermFloor, true);
+      addSpanBox(-32, -16, -0.6, 0.0, -32, 18, matTarmac, true);
+      addSpanBox(-32, -16, -0.6, 0.0, 24, 60, matTarmac, true);
+      // Band 3: x ∈ [-16, +42]
+      addSpanBox(-16, 42, -0.6, 0.0, -60, -32, matTermFloor, true);
+      addSpanBox(-16, 42, -0.6, 0.0, -32, 60, matTarmac, true);
+      // Band 4: x ∈ [+42, +54]
+      addSpanBox(42, 54, -0.6, 0.0, -60, 60, matTermFloor, true);
+      // Band 5: x ∈ [+54, +60] (carved cleanly around Cutout B)
+      addSpanBox(54, 60, -0.6, 0.0, -60, 4, matTermFloor, true);
+      addSpanBox(54, 60, -0.6, 0.0, 20, 60, matTermFloor, true);
+      // Band 6: x ∈ [+60, +80]
+      addSpanBox(60, 80, -0.6, 0.0, -60, 60, matTermFloor, true);
+
+      // -----------------------------------------------------------------------
+      // 3. TIER -1 UNDERGROUND BAGGAGE SORTING TUNNEL (y = -4.6m, headroom 4.0m)
+      //    Connects Baggage Claim <-> Security Basement <-> Tarmac/Hangar!
+      // -----------------------------------------------------------------------
+      addSpanBox(-34, 64, -5.2, -4.6, -51, 27, matTunnelFloor, true);
+
+      // 3 Smooth Subterranean Access Ramps / Stairs + Tier 0 Protective Rim Curbs
+      // Cutout A: Baggage Claim Drop Ramp (-32 -> -16, z = -45)
+      wb.addRamp([-31.9, 0.0, -45.0], [-16.1, -4.6, -45.0], 5.6, matRamp, 0.55);
+      addSpanBox(-31.8, -15.6, 0.0, 0.95, -48.35, -48.0, matSteel, true);
+      addSpanBox(-31.8, -15.6, 0.0, 0.95, -42.0, -41.65, matSteel, true);
+      addSpanBox(-16.0, -15.65, 0.0, 0.95, -48.0, -42.0, matSteel, true);
+
+      // Cutout B: Security Basement Stairwell (x = +57, z = +20 -> +4)
+      wb.addStaircase(57.0, 0.0, 19.8, 57.0, -4.6, 4.2, 5.4, matStair);
+      addSpanBox(53.65, 54.0, 0.0, 0.95, 3.65, 19.6, matSteel, true);
+      addSpanBox(60.0, 60.35, 0.0, 0.95, 3.65, 19.6, matSteel, true);
+      addSpanBox(54.0, 60.0, 0.0, 0.95, 3.65, 4.0, matSteel, true);
+
+      // Cutout C: Tarmac Cargo Service Ramp (-32 -> -16, z = +21)
+      wb.addRamp([-31.9, 0.0, 21.0], [-16.1, -4.6, 21.0], 5.6, matRamp, 0.55);
+      addSpanBox(-29.95, -15.6, 0.0, 1.05, 17.65, 18.0, matQuarantine, true);
+      addSpanBox(-29.95, -15.6, 0.0, 1.05, 24.0, 24.35, matQuarantine, true);
+      addSpanBox(-16.0, -15.65, 0.0, 1.05, 18.0, 24.0, matQuarantine, true);
+
+      // Underground Tunnel Perimeter & Core Partition Walls (y: -4.6..-0.65, strictly under -0.60 soffit!)
+      addSpanBox(-33.5, 62.5, -4.6, -0.65, -50.2, -49.2, matTunnelWall, true); // North outer tunnel wall
+      addSpanBox(61.5, 62.5, -4.6, -0.65, -49.2, 22.5, matTunnelWall, true);   // East outer tunnel wall
+      addSpanBox(52.5, 61.5, -4.6, -0.65, 21.5, 22.5, matTunnelWall, true);    // South seal behind Stair B
+      addSpanBox(-33.5, -32.5, -4.6, -0.65, -49.2, -40.5, matTunnelWall, true);// West cap behind Ramp A
+      addSpanBox(-33.5, -32.5, -4.6, -0.65, 16.5, 25.5, matTunnelWall, true);  // West cap behind Ramp C
+      addSpanBox(-32.5, -11.5, -4.6, -0.65, 24.5, 25.5, matTunnelWall, true);  // South seal behind Ramp C
+      addSpanBox(-21.2, -20.2, -4.6, -0.65, -40.5, 16.5, matTunnelWall, true); // West Cargo Link outer wall
+      addSpanBox(-32.5, -20.2, -4.6, -0.65, -41.5, -40.5, matTunnelWall, true);// Ramp A south wing wall
+      addSpanBox(-32.5, -20.2, -4.6, -0.65, 16.5, 17.5, matTunnelWall, true);  // Ramp C north wing wall
+      // Two solid concrete soil/core blocks carving out the 4-way sorting loop (North Chute, Mid Cross-Cut, West Link, East Shaft)
+      addSpanBox(-11.5, 52.5, -4.6, -0.65, -40.5, -16.5, matTunnelWall, true);
+      addSpanBox(-11.5, 52.5, -4.6, -0.65, -7.5, 24.5, matTunnelWall, true);
+
+      // 3 High-Speed Underground Baggage Sorting Conveyor Lanes (Speed-Boost Slide Lanes!)
+      addConveyorLane(-10.0, 48.0, -4.36, -46.8, -43.2, 9.5, 0);   // North Chute -> East toward Security
+      addConveyorLane(-17.8, -14.2, -4.36, -36.0, 12.0, 0, 9.5);   // West Cargo Link -> South toward Tarmac/Hangar
+      addConveyorLane(-8.0, 48.0, -4.36, -13.8, -10.2, -9.5, 0);   // Mid Cross-Cut -> West from Security to Tarmac
+
+      // Underground Tactical Cover Crates & Overhead Fluorescent Light Strips (cleanly clear of conveyor skirts!)
+      for (const [bx, bz] of [[18, -48.25], [36, -41.75], [54.2, -28], [59.8, -18], [-19.25, -22], [20, -8.75]]) {
+        wb.addBox(bx, -3.96, bz, 1.8, 1.28, 1.5, matCover, true);
+      }
+      for (let lx = -6; lx <= 46; lx += 13) {
+        wb.addBox(lx, -0.72, -45.0, 4.2, 0.12, 0.65, matTunnelLight, false);
+        wb.addBox(lx, -0.72, -12.0, 4.2, 0.12, 0.65, matTunnelLight, false);
+      }
+      for (let lz = -34; lz <= 12; lz += 14) {
+        wb.addBox(-16.0, -0.72, lz, 0.65, 0.12, 4.2, matTunnelLight, false);
+        wb.addBox(57.0, -0.72, lz, 0.65, 0.12, 4.2, matTunnelLight, false);
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. L-SHAPED QUARANTINED TERMINAL BUILDING (40% Footprint, 3 Indoor Tiers + Walkable Roof)
+      //    North Wing (Baggage Claim): x ∈ [-80, +42], z ∈ [-60, -32]
+      //    East Wing (Crash Atrium, Security Checkpoint & Departures): x ∈ [+42, +80], z ∈ [-60, +60]
+      // -----------------------------------------------------------------------
+      // Outer Perimeter Terminal Walls (y: 0..11.15m including 1.15m roof parapet — trimmed strictly at corners!)
+      addSpanBox(-80.0, 80.0, 0.0, 11.15, -60.0, -59.0, matTermWall, true); // North outer wall
+      addSpanBox(79.0, 80.0, 0.0, 11.15, -59.0, 60.0, matTermWall, true);   // East outer wall
+      addSpanBox(-80.0, -79.0, 0.0, 11.15, -59.0, -32.0, matTermWall, true);// West end of North Wing
+      addSpanBox(42.0, 79.0, 0.0, 11.15, 59.0, 60.0, matTermWall, true);    // South end of East Wing
+
+      // Outdoor Tarmac Perimeter Airport Security Fence (cleanly abutting L-terminal corners!)
+      addSpanBox(-80.0, -79.2, 0.0, 5.2, -32.0, 60.0, matSteel, true);      // West perimeter security fence
+      addSpanBox(-79.2, 42.0, 0.0, 5.2, 59.2, 60.0, matSteel, true);        // South perimeter security fence
+
+      // Inner L-Terminal Curtain Wall facing Outdoor Tarmac (z = -32 and x = +42)
+      // Ground-Floor Piers + Wide Quarantine Doors + MASSIVE Crash Impact Breach at (x: 20..42, z: -32) & (x: 42, z: -32..-8)!
+      // Along North Wing South Face (z = -32.2..-31.4):
+      addSpanBox(-79.0, -62.0, 0.0, 5.0, -32.2, -31.4, matTermWall, true);
+      // Wide Ground Exit Door (-62..-52) to ATC Plaza (overhead transom y: 4.0..5.0)
+      addSpanBox(-62.0, -52.0, 4.0, 5.0, -32.2, -31.4, matSteel, true);
+      addSpanBox(-52.0, -24.0, 0.0, 5.0, -32.2, -31.4, matTermWall, true);
+      // Ground Exit Door (-24..-14) under Shattered Jetway
+      addSpanBox(-24.0, -14.0, 4.0, 5.0, -32.2, -31.4, matSteel, true);
+      addSpanBox(-14.0, 18.0, 0.0, 5.0, -32.2, -31.4, matTermWall, true);
+      // [x: +18..+42 at z = -32 is COMPLETELY BLOWN OPEN by the Crashed Airliner Nose!]
+
+      // Along East Wing West Face (x = +41.6..+42.4):
+      // [z: -32..-8 at x = +42 is COMPLETELY BLOWN OPEN by the Crashed Airliner & Starboard Wing!]
+      addSpanBox(41.6, 42.4, 0.0, 5.0, -8.0, -2.0, matTermWall, true);
+      // Wide Security Tarmac Door (-2..+8)
+      addSpanBox(41.6, 42.4, 4.0, 5.0, -2.0, 8.0, matSteel, true);
+      addSpanBox(41.6, 42.4, 0.0, 5.0, 8.0, 34.0, matTermWall, true);
+      // Wide South Departures Tarmac Door (+34..+46)
+      addSpanBox(41.6, 42.4, 4.0, 5.0, 34.0, 46.0, matSteel, true);
+      addSpanBox(41.6, 42.4, 0.0, 5.0, 46.0, 59.0, matTermWall, true);
+
+      // Tier +1 Wide Open-Frame Curtain Wall Glass Windows (y = 5.0..10.0m — zero coplanar overlap with roof/mullions!)
+      // North Wing Tarmac-Facing Open-Frame Windows (x: -79..+18, gap at x: -21.5..-16 for Shattered Jetway Entry!)
+      addSpanBox(-79.0, -21.5, 5.0, 5.95, -32.0, -31.4, matMezz, true); // Waist-high window sill
+      addSpanBox(-16.0, 18.0, 5.0, 5.95, -32.0, -31.4, matMezz, true);
+      addSpanBox(-79.0, 18.0, 9.4, 10.0, -32.0, -31.4, matSteel, true); // Upper fascia lintel cleanly outside roof edge z=-32.0
+      for (const mx of [-68, -56, -44, -32, -21.5, -16, -4, 8, 18]) {
+        wb.addBox(mx, 7.675, -31.7, 0.55, 3.43, 0.58, matSteel, true); // Mullions strictly between 5.96..9.39
+      }
+      // East Wing Tarmac-Facing Open-Frame Windows (z: -8..+59)
+      addSpanBox(41.4, 42.0, 5.0, 5.95, -8.0, 59.0, matMezz, true);
+      addSpanBox(41.4, 42.0, 9.4, 10.0, -8.0, 59.0, matSteel, true); // Upper fascia lintel cleanly outside roof edge x=42.0
+      for (const mz of [-8, 4, 16, 28, 40, 52]) {
+        wb.addBox(41.7, 7.675, mz, 0.58, 3.43, 0.55, matSteel, true);
+      }
+
+      // --- 4A. TIER 0 INDOOR ZONES: BAGGAGE CLAIM, SECURITY CHECKPOINT & DEPARTURES ---
+      // Two Oval Baggage Claim Carousels in North Wing (x = -54 & x = -2, z = -45) with Speed-Boost Belts!
+      for (const bcx of [-54.0, -2.0]) {
+        // Raised central luggage island cover (waist-to-chest height)
+        addSpanBox(bcx - 6.5, bcx + 6.5, 0.0, 1.28, -46.8, -43.2, matCover, true);
+        addSpanBox(bcx - 1.4, bcx + 1.4, 1.28, 2.35, -45.8, -44.2, matQuarantine, true); // Carousel pylon sign core
+        // Opposing high-speed conveyor slide belts flanking North & South edges of each carousel!
+        addConveyorLane(bcx - 9.0, bcx + 9.0, 0.24, -49.2, -46.9, 8.0, 0);
+        addConveyorLane(bcx - 9.0, bcx + 9.0, 0.24, -43.1, -40.8, -8.0, 0);
+      }
+      // Baggage Hall Quarantine Screening Partitions & Luggage Carts (tight SMG/shotgun sightline breaks)
+      wb.addBox(-38.0, 0.95, -36.5, 2.2, 1.9, 5.4, matQuarantine, true);
+      wb.addBox(-69.0, 0.64, -37.0, 4.2, 1.28, 2.0, matCover, true);
+      wb.addBox(-12.0, 0.64, -36.0, 3.4, 1.28, 2.4, matCover, true);
+      wb.addBox(12.0, 1.1, -49.0, 2.2, 2.2, 5.2, matQuarantine, true);
+
+      // Security Checkpoint in East Wing (z = -3.0, cleanly North of Cutout B at z ∈ [+4, +20]!)
+      // 3 Parallel X-Ray Conveyor Speed-Boost Lanes + Metal Detector Archways!
+      const secLanes = [
+        { x: 48.0, vz: 8.0 },
+        { x: 58.0, vz: -8.0 },
+        { x: 68.0, vz: 8.0 }
+      ];
+      for (const sl of secLanes) {
+        addConveyorLane(sl.x - 1.3, sl.x + 1.3, 0.24, -8.5, 2.0, 0, sl.vz);
+        // X-Ray Scanner Hood beside belt (headglitch cover)
+        wb.addBox(sl.x + 2.4, 0.72, -3.2, 1.8, 1.44, 3.6, matSteel, true);
+        // Metal Detector Archway Frame beside scanner (authentic airport CQB frame!)
+        wb.addBox(sl.x + 4.0, 1.5, -3.2, 0.36, 3.0, 0.85, matQuarantine, true);
+        wb.addBox(sl.x + 6.4, 1.5, -3.2, 0.36, 3.0, 0.85, matQuarantine, true);
+        wb.addBox(sl.x + 5.2, 3.18, -3.2, 2.76, 0.34, 0.88, matQuarantine, true);
+      }
+      // Quarantine Checkpoint Screening Desks & Sightline Divider (Departures shops & check-in counters built via TerminalProps!)
+      wb.addBox(48.0, 0.64, 14.0, 5.4, 1.28, 1.6, matQuarantine, true);
+      wb.addBox(68.0, 0.64, 18.0, 5.4, 1.28, 1.6, matQuarantine, true);
+      wb.addBox(56.0, 1.15, 25.0, 8.6, 2.3, 0.85, matQuarantine, true); // Sightline divider Security <-> Departures
+
+      // --- 4B. TIER +1 UPPER MEZZANINE OVERLOOK (y = +5.0m, slab y: 4.45..5.0) ---
+      // Strictly partitioned around ALL 4 Tier 0 -> Tier +1 Escalator/Stairwell Openings (ZERO blocked ceilings!)
+      // North Wing Mezzanine (Back Gallery + Tarmac Window Balcony + Open Stairwells at x=-74 & x=+18!)
+      addSpanBox(-79.0, 26.0, 4.45, 5.0, -59.0, -49.5, matMezz, true);
+      addSpanBox(-79.0, 18.0, 4.45, 5.0, -37.5, -32.2, matMezz, true);
+      addSpanBox(-79.0, -76.3, 4.45, 5.0, -49.5, -37.5, matMezz, true); // West bypass beside Escalator 1 (x:-76.3..-71.7 OPEN!)
+      addSpanBox(-71.7, -68.0, 4.45, 5.0, -49.5, -37.5, matMezz, true); // East bypass beside Escalator 1
+      addSpanBox(-36.0, -28.0, 4.45, 5.0, -49.5, -37.5, matMezz, true); // Mid-West overpass bridge
+      addSpanBox(10.0, 15.6, 4.45, 5.0, -49.5, -37.5, matMezz, true);   // East-North overpass beside Escalator 2 (x:15.6..20.4 OPEN!)
+      // North Mezzanine Lightwell & Stairwell Safety Railings (open at top of both escalators!)
+      addSpanBox(-68.0, -36.0, 5.0, 6.1, -49.85, -49.5, matSteel, true);
+      addSpanBox(-28.0, 10.0, 5.0, 6.1, -49.85, -49.5, matSteel, true);
+      addSpanBox(20.4, 26.0, 5.0, 6.1, -49.85, -49.5, matSteel, true);
+      addSpanBox(-68.0, -36.0, 5.0, 6.1, -37.5, -37.15, matSteel, true);
+      addSpanBox(-28.0, 10.0, 5.0, 6.1, -37.5, -37.15, matSteel, true);
+      addSpanBox(-76.65, -76.3, 5.0, 6.1, -49.5, -37.5, matSteel, true);
+      addSpanBox(-71.7, -71.35, 5.0, 6.1, -49.5, -37.5, matSteel, true);
+      addSpanBox(15.25, 15.6, 5.0, 6.1, -49.5, -37.5, matSteel, true);
+
+      // East Wing Mezzanine (starts cleanly at x=42.4 flush against curtain wall -> ZERO Z-fighting!)
+      addSpanBox(42.4, 52.5, 4.45, 5.0, -8.0, 59.0, matMezz, true);      // Tarmac overlook balcony
+      addSpanBox(26.0, 66.5, 4.45, 5.0, -59.0, -46.5, matMezz, true);    // Crash Atrium North gallery
+      // East Back Gallery carved cleanly around Stair 4 cutout (x ∈ [70.3, 74.7], z ∈ [8.0, 22.4] OPEN!)
+      addSpanBox(66.5, 79.0, 4.45, 5.0, -59.0, 8.0, matMezz, true);
+      addSpanBox(66.5, 70.3, 4.45, 5.0, 8.0, 22.4, matMezz, true);
+      addSpanBox(74.7, 79.0, 4.45, 5.0, 8.0, 22.4, matMezz, true);
+      addSpanBox(66.5, 79.0, 4.45, 5.0, 22.4, 59.0, matMezz, true);
+      // South Departures Upper Hall carved cleanly around Stair 3 Grand Escalator (x ∈ [56.4, 61.6], z ∈ [28.0, 42.2] OPEN!)
+      addSpanBox(52.5, 56.4, 4.45, 5.0, 28.0, 42.2, matMezz, true);
+      addSpanBox(61.6, 66.5, 4.45, 5.0, 28.0, 42.2, matMezz, true);
+      addSpanBox(52.5, 66.5, 4.45, 5.0, 42.2, 59.0, matMezz, true);
+      // East Mezzanine Lightwell & Stairwell Safety Railings (open at Stair 3 top z=42.2 & Stair 4 top z=8.0!)
+      addSpanBox(52.15, 52.5, 5.0, 6.1, -8.0, 28.0, matSteel, true);
+      addSpanBox(66.5, 66.85, 5.0, 6.1, -46.5, 28.0, matSteel, true);
+      addSpanBox(26.0, 66.5, 5.0, 6.1, -46.85, -46.5, matSteel, true);
+      addSpanBox(52.5, 56.4, 5.0, 6.1, 28.0, 28.35, matSteel, true);
+      addSpanBox(61.6, 66.5, 5.0, 6.1, 28.0, 28.35, matSteel, true);
+      addSpanBox(56.05, 56.4, 5.0, 6.1, 28.35, 42.2, matSteel, true);
+      addSpanBox(61.6, 61.95, 5.0, 6.1, 28.35, 42.2, matSteel, true);
+      addSpanBox(69.95, 70.3, 5.0, 6.1, 8.0, 22.4, matSteel, true);
+      addSpanBox(74.7, 75.05, 5.0, 6.1, 8.0, 22.4, matSteel, true);
+      addSpanBox(70.3, 74.7, 5.0, 6.1, 22.4, 22.75, matSteel, true);
+
+      // Grounded Structural Mezzanine Columns (strictly beneath 4.45m soffit & clear of all conveyor belts!)
+      for (const [cx, cz] of [[-62, -50.2], [-34, -50.2], [-8, -50.2], [20, -50.2], [51.8, 0], [51.8, 22], [67.2, -32], [64.2, 1.5], [67.2, 24]]) {
+        wb.addBox(cx, 2.22, cz, 1.1, 4.44, 1.1, matSteel, true);
+      }
+      for (const [cx, cz] of [[-52, -54], [-12, -54], [46, -53], [47, 10], [47, 36], [73, -24], [73, 4], [73, 30]]) {
+        wb.addBox(cx, 5.64, cz, 3.6, 1.28, 1.8, matCover, true);
+      }
+
+      // 4 Smooth Tier 0 -> Tier +1 Escalators / Staircases rising cleanly through OPEN stairwell holes!
+      wb.addStaircase(-74.0, 0.0, -37.5, -74.0, 5.0, -49.6, 3.8, matStair); // West Baggage Escalator -> North Mezz
+      wb.addStaircase(18.0, 0.0, -37.5, 18.0, 5.0, -49.6, 3.8, matStair);   // North Atrium Escalator -> North Mezz
+      wb.addStaircase(59.0, 0.0, 28.0, 59.0, 5.0, 42.2, 4.4, matStair);     // South Departures Grand Escalator -> South Mezz
+      wb.addStaircase(72.5, 0.0, 22.0, 72.5, 5.0, 8.0, 3.6, matStair);      // East Security Stair -> East Mezz
+
+      // --- 4C. TIER +2 FULL WALKABLE TERMINAL ROOFTOP (y = +10.0m, slab y: 9.4..10.0) ---
+      // Partitioned cleanly around 3 Open Drop Skylights + 2 Roof Stairwell Cutouts (Zero overlap!):
+      // North Wing Roof (x ∈ [-79, +42], z ∈ [-59, -32]):
+      //   Cutout 1 (NW Roof Stair):  x ∈ [-78, -65], z ∈ [-58.5, -53.5]
+      //   Cutout 2 (Baggage Skylight): x ∈ [-54, -40], z ∈ [-50, -39]
+      addSpanBox(-79.0, -65.0, 9.4, 10.0, -53.5, -32.0, matRoof, true);
+      addSpanBox(-65.0, -54.0, 9.4, 10.0, -59.0, -32.0, matRoof, true);
+      addSpanBox(-54.0, -40.0, 9.4, 10.0, -59.0, -50.0, matRoof, true);
+      addSpanBox(-54.0, -40.0, 9.4, 10.0, -39.0, -32.0, matRoof, true);
+      addSpanBox(-40.0, 42.0, 9.4, 10.0, -59.0, -32.0, matRoof, true);
+
+      // East Wing Roof (x ∈ [+42, +79], z ∈ [-59, +59]):
+      //   Cutout 3 (Crash Atrium Skylight): x ∈ [+48, +62], z ∈ [-44, -28]
+      //   Cutout 4 (Security Skylight):     x ∈ [+54, +66], z ∈ [-8, +6]
+      //   Cutout 5 (SE Roof Stair):         x ∈ [+71.5, +76.5], z ∈ [+40, +54.5]
+      addSpanBox(42.0, 48.0, 9.4, 10.0, -59.0, 59.0, matRoof, true);
+      addSpanBox(48.0, 62.0, 9.4, 10.0, -59.0, -44.0, matRoof, true);
+      addSpanBox(48.0, 62.0, 9.4, 10.0, -28.0, -8.0, matRoof, true);
+      addSpanBox(48.0, 54.0, 9.4, 10.0, -8.0, 6.0, matRoof, true);
+      addSpanBox(48.0, 66.0, 9.4, 10.0, 6.0, 59.0, matRoof, true);
+      addSpanBox(62.0, 66.0, 9.4, 10.0, -59.0, -8.0, matRoof, true);
+      addSpanBox(66.0, 71.5, 9.4, 10.0, -59.0, 59.0, matRoof, true);
+      addSpanBox(71.5, 76.5, 9.4, 10.0, -59.0, 40.0, matRoof, true);
+      addSpanBox(71.5, 76.5, 9.4, 10.0, 54.5, 59.0, matRoof, true);
+      addSpanBox(76.5, 79.0, 9.4, 10.0, -59.0, 59.0, matRoof, true);
+
+      // Inner Tarmac-Facing Roof Parapet Curbs (open at crash wing landing x = 42, z ∈ [-32, -16])
+      addSpanBox(-79.0, 22.0, 10.0, 11.1, -32.4, -31.8, matRoof, true);
+      addSpanBox(41.8, 42.4, 10.0, 11.1, -10.0, 59.0, matRoof, true);
+
+      // Authentic Exposed Steel Skylight Trusses spanning the 3 open drop skylights (non-coplanar cross beams!)
+      const addSkylightFrame = (x0, x1, z0, z1) => {
+        const cx = (x0 + x1) * 0.5, cz = (z0 + z1) * 0.5, w = x1 - x0, d = z1 - z0;
+        addSpanBox(x0, x1, 10.0, 10.6, z0 - 0.3, z0, matSteel, true);
+        addSpanBox(x0, x1, 10.0, 10.6, z1, z1 + 0.3, matSteel, true);
+        addSpanBox(x0 - 0.3, x0, 10.0, 10.6, z0, z1, matSteel, true);
+        addSpanBox(x1, x1 + 0.3, 10.0, 10.6, z0, z1, matSteel, true);
+        wb.addBox(cx, 10.22, cz, w, 0.24, 0.38, matSteel, true);
+        wb.addBox(cx, 10.48, cz, 0.38, 0.24, d, matSteel, true);
+      };
+      addSkylightFrame(-54, -40, -50, -39);
+      addSkylightFrame(48, 62, -44, -28);
+      addSkylightFrame(54, 66, -8, 6);
+
+      // 2 Walkable Roof Access Stairwells (Tier +1 Mezzanine y = 5.0 -> Tier +2 Roof y = 10.0 — wide open top exits!)
+      wb.addStaircase(-77.4, 5.0, -56.0, -65.2, 10.0, -56.0, 3.8, matStair); // Climbs East directly onto open North roof!
+      addSpanBox(-78.8, -65.0, 10.0, 11.2, -53.5, -53.1, matSteel, true);
+      wb.addStaircase(74.0, 5.0, 40.4, 74.0, 10.0, 54.4, 4.0, matStair);     // Climbs South onto wide SE roof landing!
+      addSpanBox(71.1, 71.5, 10.0, 11.2, 40.0, 54.5, matSteel, true);
+
+      // Grounded Rooftop HVAC Chillers, Ducts & Mechanical Penthouses (all solid & zero coplanar overlaps!)
+      const hvacUnits = [
+        [-60, -37, 6.2, 2.2, 4.4], [-24, -46, 8.0, 2.6, 5.2], [-4, -40, 6.4, 2.0, 4.2],
+        [18, -50, 7.6, 2.8, 5.0], [70, -42, 5.4, 2.6, 8.2], [70, -14, 5.2, 2.2, 7.4],
+        [46, 16, 4.4, 1.9, 6.2], [60, 24, 6.8, 2.4, 5.2], [54, 46, 7.4, 2.6, 5.4]
+      ];
+      for (const [hx, hz, hw, hh, hd] of hvacUnits) {
+        wb.addBox(hx, 10.0 + hh * 0.5, hz, hw, hh, hd, matCover, true);
+        wb.addBox(hx, 10.0 + hh + 0.15, hz, hw * 0.72, 0.28, hd * 0.72, matSteel, true);
+      }
+      // Authentic Rooftop Ventilation Duct Trunks linking HVAC banks
+      wb.addBox(-14, 10.75, -45, 14.0, 1.1, 1.2, matSteel, true);
+      wb.addBox(70, 10.75, -28, 1.3, 1.1, 18.0, matSteel, true);
+
+      // -----------------------------------------------------------------------
+      // 5. CENTERPIECE: CRASHED WIDE-BODY AIRLINER CUTTING INTO TERMINAL GLASS!
+      //    Full curved wide-body fuselage, cockpit flight deck, lived-in cabin seats,
+      //    deployed evacuation slide, hollow turbofans, landing bogies & swept tail!
+      // -----------------------------------------------------------------------
+      const planeCX = 20.0;
+      const planeCZ = -11.0;
+      const planeYaw = -Math.PI * 0.25;
+      const cosP = Math.cos(planeYaw), sinP = Math.sin(planeYaw);
+      const planePt = (lx, ly, lz) => [
+        planeCX + lx * cosP + lz * sinP,
+        ly,
+        planeCZ - lx * sinP + lz * cosP
+      ];
+      if (termProps) {
+        termProps.buildCrashedAirliner(wb, art, termMats, { cx: planeCX, cz: planeCZ, yaw: planeYaw });
+        termProps.buildTerminalInteriors(wb, art, termMats);
+      }
+
+      // -----------------------------------------------------------------------
+      // 6. OPEN SHATTERED JETWAY (North Wing Gate -> Crashed Airliner Mid-Cabin Breach)
+      //    Walkable fractured bridge + authentic exposed overhead structural steel ribs!
+      // -----------------------------------------------------------------------
+      const jA = [-18.8, 5.0, -32.0];
+      const jB = planePt(-2.8, 1.85, -2.0);
+      wb.addRamp(jA, jB, 4.4, matJetway, 0.48);
+      // Ground tarmac staircase rising cleanly onto mid-jetway landing
+      const jMid = [(jA[0] + jB[0]) * 0.5, (jA[1] + jB[1]) * 0.5, (jA[2] + jB[2]) * 0.5];
+      wb.addStaircase(jMid[0] - 8.5, 0.0, jMid[2] + 5.5, jMid[0] - 1.2, jMid[1], jMid[2] + 0.5, 3.4, matStair);
+      // 6 Authentic Exposed Overhead Structural Steel Portal Ribs along the Shattered Jetway (natural grapple ribs!)
+      const jYaw = Math.atan2(jB[0] - jA[0], jB[2] - jA[2]);
+      const jCos = Math.cos(jYaw), jSin = Math.sin(jYaw);
+      for (let i = 1; i <= 5; i++) {
+        const f = i / 6;
+        const rx = jA[0] + (jB[0] - jA[0]) * f;
+        const ry = jA[1] + (jB[1] - jA[1]) * f;
+        const rz = jA[2] + (jB[2] - jA[2]) * f;
+        // Left & right broken ribs + overhead structural steel hoop beam
+        wb.addRotBox(rx - 2.05 * jCos, ry + 1.85, rz + 2.05 * jSin, 0.32, 3.7, 0.36, jYaw, matSteel, true);
+        wb.addRotBox(rx + 2.05 * jCos, ry + 1.85, rz - 2.05 * jSin, 0.32, 3.7, 0.36, jYaw, matSteel, true);
+        wb.addRotBox(rx, ry + 3.75, rz, 4.5, 0.36, 0.40, jYaw, matSteel, true);
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. WEST TARMAC: PLAYABLE MID-HEIGHT ATC TOWER (x = -58, z = -12)
+      //    3 Levels: Base Lobby (0m) -> Mid Equipment Balcony (5.5m) -> 360° Cab (11.0m) -> Roof (15.6m)
+      // -----------------------------------------------------------------------
+      const atcX = -58.0, atcZ = -12.0;
+      // Tier 0 Base Lobby (13m x 13m, y = 0..5.5m) with 3 wide entries (roof:false -> Tier 1 ThinDeck is the single clean ceiling!)
+      wb.addBuilding(atcX, 0.0, atcZ, 13.0, 5.5, 13.0, {
+        wallMat: matAtc, roofMat: matMezz, trimMat: matSteel,
+        floor: false, roof: false, parapetH: 0,
         doors: [
-          { side: 'N', offset: 0, width: 5.2, height: 4.0 },
-          { side: 'W', offset: 0, width: 5.0, height: 4.0 },
-          { side: 'E', offset: 0, width: 5.0, height: 4.0 }
-        ],
-        windows: [{ side: 'S', offset: 0, width: 6.4, sillH: 1.24, headH: 3.6 }]
+          { side: 'N', offset: 0, width: 4.0, height: 3.6 },
+          { side: 'E', offset: 0, width: 4.0, height: 3.6 },
+          { side: 'S', offset: 0, width: 4.0, height: 3.6 }
+        ]
       });
-      wb.addBox(14, 0.64, 34, 8.0, 1.28, 2.2, woodTrim, true); // Book counter cover
+      wb.addBox(atcX, 0.64, atcZ, 3.8, 1.28, 2.2, matCover, true); // Lobby desk cover
 
-      wb.addBuilding(-4, 0, -38, 24, 5.0, 20, {
-        wallMat: wallWhite, floorMat: terrazzo, roofMat: slateSteel, trimMat: coralAccent,
+      // Tier 1 Mid Equipment Deck & Wrap-Around Balcony (16.8m x 16.8m at y = +5.5m)
+      wb.addThinDeck(atcX, 5.5, atcZ, 16.8, 16.8, matMezz, 0.55);
+      // North Exterior Switchback Stair 1: Tarmac (y=0) -> Tier 1 Balcony (y=5.5) + flush top landing!
+      wb.addStaircase(atcX + 6.5, 0.0, atcZ - 9.9, atcX - 4.2, 5.5, atcZ - 9.9, 3.0, matStair);
+      addSpanBox(atcX - 7.8, atcX - 4.2, 5.0, 5.5, atcZ - 11.4, atcZ - 8.4, matMezz, true);
+      wb.addBuilding(atcX, 5.5, atcZ, 11.4, 5.5, 11.4, {
+        wallMat: matAtc, roofMat: matMezz, trimMat: matSteel,
+        floor: false, roof: false, parapetH: 0,
         doors: [
-          { side: 'S', offset: 0, width: 5.2, height: 4.0 },
-          { side: 'W', offset: 0, width: 5.0, height: 4.0 },
-          { side: 'E', offset: 0, width: 5.0, height: 4.0 }
+          { side: 'W', offset: 0, width: 3.6, height: 3.4 },
+          { side: 'E', offset: 0, width: 3.6, height: 3.4 }
         ],
-        windows: [{ side: 'N', offset: 0, width: 6.4, sillH: 1.24, headH: 3.6 }]
+        windows: [
+          { side: 'N', offset: 0, width: 5.6, sillH: 1.05, headH: 3.4 },
+          { side: 'S', offset: 0, width: 5.6, sillH: 1.05, headH: 3.4 }
+        ]
       });
-      wb.addBox(-4, 0.64, -38, 8.0, 1.28, 2.2, coralAccent, true); // Burger counter
-      art.addSignBoard(wb, -4, 5.6, -27.3, 10, 2.4, 0, '#c9432e', '#fff7e8', 'BURGER TOWN', 'TERMINAL');
+      // South Exterior Switchback Stair 2: Tier 1 Balcony (y=5.5) -> Tier 2 Observation Cab (y=11.0) + flush non-overlapping landing!
+      wb.addStaircase(atcX - 5.5, 5.5, atcZ + 9.6, atcX + 4.4, 11.0, atcZ + 9.6, 3.0, matStair);
+      addSpanBox(atcX + 4.4, atcX + 8.0, 10.52, 11.0, atcZ + 7.7, atcZ + 11.2, matMezz, true);
 
-      // Concourse vaulted roof ribs (visual architectural rhythm overhead, open light!)
-      for (const rz of [-60, -30, 0, 30, 60]) {
-        wb.addBox(38, 12.2, rz, 129, 0.9, 1.8, slateSteel, false);
+      // Tier 2 Panoramic 360° Observation Cab (15.4m x 15.4m, y = 11.0..15.6m) with wide open-frame windows!
+      wb.addThinDeck(atcX, 11.0, atcZ, 15.4, 15.4, matMezz, 0.52);
+      wb.addBuilding(atcX, 11.0, atcZ, 15.0, 4.6, 15.0, {
+        wallMat: matAtc, roofMat: matRoof, trimMat: matSteel,
+        floor: false, roof: false, parapetH: 0,
+        doors: [{ side: 'S', offset: 4.5, width: 3.4, height: 3.2 }],
+        windows: [
+          { side: 'N', offset: 0, width: 9.8, sillH: 1.05, headH: 3.7 },
+          { side: 'E', offset: 0, width: 9.8, sillH: 1.05, headH: 3.7 },
+          { side: 'W', offset: 0, width: 9.8, sillH: 1.05, headH: 3.7 },
+          { side: 'S', offset: -2.8, width: 5.6, sillH: 1.05, headH: 3.7 }
+        ]
+      });
+      wb.addBox(atcX, 11.64, atcZ, 4.6, 1.28, 4.6, matSteel, true); // Central ATC radar console cover
+      // Authentic ATC Roof Radar Mast & Radome (seated cleanly atop y=16.02 roof deck!)
+      wb.addBox(atcX, 18.42, atcZ, 1.0, 4.8, 1.0, matSteel, true);
+      wb.addBox(atcX, 20.82, atcZ, 5.2, 0.45, 0.75, matPlaneBody, false);
+
+      // -----------------------------------------------------------------------
+      // 8. SOUTH-WEST TARMAC: OPEN-BAY MAINTENANCE HANGAR (x: -76..-30, z: +16..+56)
+      //    46m x 40m open steel bay with scaffolding catwalks & exposed roof rafters!
+      // -----------------------------------------------------------------------
+      // West & South Solid Hangar Walls (y: 0..12.0m)
+      addSpanBox(-76.0, -75.0, 0.0, 12.0, 16.0, 56.0, matHangar, true);
+      addSpanBox(-75.0, -30.0, 0.0, 12.0, 55.0, 56.0, matHangar, true);
+      // North Wall with 16m Wide Open Roll-Up Door (x ∈ [-60, -44]) facing ATC & North Tarmac
+      addSpanBox(-75.0, -60.0, 0.0, 12.0, 16.0, 17.0, matHangar, true);
+      addSpanBox(-44.0, -30.0, 0.0, 12.0, 16.0, 17.0, matHangar, true);
+      addSpanBox(-60.0, -44.0, 8.2, 12.0, 16.0, 17.0, matSteel, true); // Rolled-up bay door header
+      // East Tarmac-Facing Wall with Twin 13m Open Aircraft Bay Doors (non-overlapping bay headers!)
+      addSpanBox(-31.0, -30.0, 0.0, 12.0, 17.0, 20.0, matHangar, true);
+      addSpanBox(-31.0, -30.0, 0.0, 12.0, 33.0, 40.0, matHangar, true);
+      addSpanBox(-31.0, -30.0, 0.0, 12.0, 53.0, 55.0, matHangar, true);
+      addSpanBox(-31.0, -30.0, 8.4, 12.0, 20.0, 33.0, matSteel, true); // North bay door header
+      addSpanBox(-31.0, -30.0, 8.4, 12.0, 40.0, 53.0, matSteel, true); // South bay door header
+
+      // Exposed Steel Hangar Roof Rafters & Partial Roof Panels (natural grapple rafters + open light!)
+      for (const rz of [20, 28, 36, 44, 52]) {
+        addSpanBox(-75.0, -31.0, 11.2, 12.0, rz - 0.45, rz + 0.45, matSteel, true);
+      }
+      addSpanBox(-76.0, -56.0, 12.0, 12.6, 16.0, 56.0, matRoof, true); // West half roof deck (walkable!)
+      addSpanBox(-42.0, -30.0, 12.0, 12.6, 16.0, 56.0, matRoof, true); // East canopy lip (open central light bay!)
+
+      // Interior Maintenance Scaffolding Catwalk (y = +4.6m) + Twin Connected Steel Stairs (open top entries!)
+      addSpanBox(-75.0, -69.2, 4.1, 4.6, 17.0, 55.0, matMezz, true);
+      addSpanBox(-69.2, -64.8, 4.1, 4.6, 17.0, 20.6, matMezz, true); // Stair 1 top landing directly linked to West catwalk!
+      addSpanBox(-69.2, -31.0, 4.1, 4.6, 49.5, 55.0, matMezz, true);
+      addSpanBox(-69.5, -69.2, 4.6, 5.65, 20.6, 49.5, matSteel, true);
+      addSpanBox(-69.2, -38.0, 4.6, 5.65, 49.5, 49.8, matSteel, true);
+      wb.addStaircase(-67.0, 0.0, 30.6, -67.0, 4.6, 20.6, 3.2, matStair);
+      wb.addStaircase(-34.5, 0.0, 39.5, -34.5, 4.6, 49.6, 3.2, matStair);
+
+      // Hangar Interior Regional Commuter Jet (CRJ-900) under heavy maintenance + workstands & overhead crane!
+      if (termProps) {
+        termProps.buildHangarRegionalJet(wb, art, termMats, -52.0, 36.0);
+      } else {
+        wb.addBox(-52.0, 1.75, 36.0, 4.0, 3.1, 16.0, matPlaneBody, true);
+        wb.addBox(-52.0, 1.55, 34.0, 16.0, 0.45, 3.2, matPlaneWing, true);
+      }
+      wb.addBox(-62.0, 0.72, 44.0, 4.8, 1.44, 3.2, matCover, true);
+      wb.addBox(-42.0, 0.72, 24.0, 4.2, 1.44, 2.8, matCover, true);
+
+      // -----------------------------------------------------------------------
+      // 9. TARMAC QUARANTINE SIGHTLINE BREAKERS & LIVING APRON VEHICLES
+      // -----------------------------------------------------------------------
+      // Two Open-Ended Emergency Quarantine Triage Shelters on the Tarmac
+      const addTriageShelter = (tx, tz, yaw) => {
+        const c = Math.cos(yaw), s = Math.sin(yaw);
+        const place = (lx, ly, lz, sx, sy, sz, m, col = true) =>
+          wb.addRotBox(tx + lx * c + lz * s, ly, tz - lx * s + lz * c, sx, sy, sz, yaw, m, col);
+        place(-3.4, 1.65, 0, 0.35, 3.3, 10.4, matTriage, true);
+        place(3.4, 1.65, 0, 0.35, 3.3, 10.4, matTriage, true);
+        place(0, 3.48, 0, 7.2, 0.36, 10.6, matTriage, true);
+        place(0.8, 0.64, -1.8, 2.4, 1.28, 1.4, matCover, true);
+        place(0.8, 0.64, 2.4, 2.4, 1.28, 1.4, matCover, true);
+      };
+      addTriageShelter(-34.0, -14.0, 0.18);  // NW Tarmac Triage (breaks ATC <-> Crash Atrium longshots!)
+      addTriageShelter(-10.0, 40.0, -0.22);  // South Tarmac Triage (breaks Hangar <-> Departures longshots!)
+
+      // Full Multi-Part Apron Vehicles (Jet-A Fuel Tanker, Baggage Tug Trains, Military Quarantine Humvee,
+      // Mobile Boarding Airstairs, ATC Radar & Cab Craft, Apron Floodlights & Rooftop Mechanics!)
+      if (termProps) {
+        termProps.buildTarmacAndAtcProps(wb, art, termMats, atcX, atcZ, jMid);
+      }
+
+      // Concrete Jersey Quarantine Checkpoints & Cargo ULD Sightline Breakers
+      const tarmacCover = [
+        [4.0, 27.5, 5.4, 1.35, 2.0, 0.4, matCover],
+        [33.5, 13.5, 4.2, 1.35, 2.8, -0.2, matCover],
+        [-10.0, -24.0, 4.6, 1.35, 2.4, 0.15, matCover],
+        [-48.0, -26.0, 4.8, 1.25, 1.8, 0.0, matQuarantine]
+      ];
+      for (const [cx, cz, sx, sy, sz, yaw, m] of tarmacCover) {
+        wb.addRotBox(cx, sy * 0.5, cz, sx, sy, sz, yaw, m, true);
       }
 
       // -----------------------------------------------------------------------
-      // EAST LANE: 2nd-Floor Mezzanine Galleria Overlook + Customs Flank Hallway!
+      // 10. POST-APOCALYPTIC OVERGROWN FOLIAGE, NEON SIGNS, HIGH-VISIBILITY
+      //     NIGHT LIGHTING POOLS, FALLING RAINSTORM & FLICKERING BALLAST UPDATER
       // -----------------------------------------------------------------------
-      // Elevated Mezzanine Deck (x = +68, y = 5.6m, spanning z = -54..+54!)
-      wb.addThinDeck(68, 5.6, 0, 32, 108, terrazzo, 0.7);
-      // West-facing glass-and-steel overlook headglitch parapet overlooking the main concourse!
-      wb.addBox(52.4, 5.6 + 0.63, -32, 0.4, 1.24, 34, tealAccent, true);
-      wb.addBox(52.4, 5.6 + 0.63, 32, 0.4, 1.24, 34, tealAccent, true);
-      wb.addBox(52.4, 5.6 + 0.63, 0, 0.4, 1.24, 16, slateSteel, true);
-      // Support columns strictly beneath mezzanine underside (4.88 < 4.90!) & lounge seating cover
-      for (const gz of [-42, -18, 18, 42]) {
-        wb.addBox(54, 2.44, gz, 1.8, 4.88, 1.8, slateSteel, true);
-        wb.addBox(74, 5.6 + 0.65, gz, 5.2, 1.26, 2.4, woodTrim, true);
+      let nightDetails = null;
+      if (termProps && typeof termProps.buildOvergrownAndNightDetails === 'function') {
+        nightDetails = termProps.buildOvergrownAndNightDetails(wb, art, termMats);
       }
-      // Grand Wide Escalator/Staircases at North & South ends of the Galleria
-      wb.addStaircase(68, 0.0, 72, 68, 5.6, 54.1, 6.2, slateSteel);
-      wb.addStaircase(68, 0.0, -72, 68, 5.6, -54.1, 6.2, slateSteel);
-      // Mid-Concourse Stair up to Galleria
-      wb.addStaircase(38, 0.0, 0, 51.9, 5.6, 0, 5.2, slateSteel);
-      // Wallrun architectural concourse wall strictly inside East exterior wall
-      art.addWallrunShearWall(wb, 102.3, 0, 0, 44, 5.4, 0, 0xd8e0e8, 0xd64f3b);
+
+      // Strictly room-contained downward SpotLights (quadratic decay + tight cones => ZERO light/reflection bleed through walls or ceilings!)
+      const flickerLights = [];
+      if (T && wb.group && !wb.isPreview && typeof T.SpotLight === 'function') {
+        const spotRig = [
+          // [x, y, z, targetY, hex, intensity, distance, angleRad, flickerPhase]
+          [32.0, 8.6, -27.0, 0.0, 0xff9a44, 42.0, 17.0, Math.PI * 0.32, 0],     // Crash Atrium breach warm amber pool
+          [-34.0, 8.4, -45.0, 0.0, 0xa8dcff, 34.0, 15.5, Math.PI * 0.31, 1.2],  // Baggage Claim ceiling fluorescent (subtle flicker)
+          [60.0, 8.4, -3.0, 0.0, 0xb4e4ff, 34.0, 15.5, Math.PI * 0.30, 3.7],    // Security Checkpoint fluorescent (subtle flicker)
+          [60.0, 8.4, 38.0, 0.0, 0xffcc80, 36.0, 16.0, Math.PI * 0.31, 0],      // South Departures & Cafe warm amber pool
+          [18.0, -0.55, -45.0, -4.2, 0x9ad8ff, 18.0, 8.5, Math.PI * 0.38, 0],   // Underground North Chute (aimed strictly down, zero bleed above y=0)
+          [16.0, -0.55, -12.0, -4.2, 0xffba66, 18.0, 8.5, Math.PI * 0.38, 0],   // Underground Mid Cross-Cut (aimed strictly down)
+          [-52.0, 10.8, 36.0, 0.0, 0xffd088, 52.0, 18.5, Math.PI * 0.32, 0],    // Hangar 04 overhead industrial bay (strictly inside hangar walls)
+          [-58.0, 15.2, -12.0, 11.6, 0x5ce8d4, 14.0, 6.8, Math.PI * 0.32, 0],   // ATC Cab interior radar glow (strictly inside cab)
+          [-6.0, 15.0, 8.0, 0.0, 0xffd292, 76.0, 25.0, Math.PI * 0.30, 0]       // Open Tarmac apron floodlight (stays cleanly outside all building walls)
+        ];
+        for (const [lx, ly, lz, ty, col, inten, dist, ang, fPhase] of spotRig) {
+          const sl = new T.SpotLight(col, inten, dist, ang, 0.82, 2.0);
+          sl.position.set(lx, ly, lz);
+          sl.target.position.set(lx, ty, lz);
+          wb.group.add(sl);
+          wb.group.add(sl.target);
+          if (fPhase > 0) flickerLights.push({ light: sl, base: inten, phase: fPhase });
+        }
+      }
+
+      // Roof-aware 1-draw-call falling diagonal nighttime rainstorm (pours outdoors, on rooftops, & through skylights/breach; never rains through solid ceilings!)
+      let rainPosAttr = null;
+      let rainDrops = null;
+      if (T && wb.group && !wb.isPreview) {
+        const dropCount = 460;
+        const positions = new Float32Array(dropCount * 2 * 3);
+        rainDrops = [];
+        let rSeed = 73915;
+        const rnd = () => {
+          rSeed = (rSeed * 1664525 + 1013904223) >>> 0;
+          return rSeed / 4294967296;
+        };
+        const getRainFloorY = (x, z) => {
+          // Open skylights & airliner crash breach let storm rain pour straight into the concourse!
+          if ((x > -58 && x < -42 && z > -48 && z < -42) ||
+              (x > -28 && x < -12 && z > -48 && z < -42) ||
+              (x > 54 && x < 64 && z > 8 && z < 22) ||
+              (x > 18 && x < 46 && z > -36 && z < -24)) {
+            return 0.0;
+          }
+          // Solid roof footprints stop rain cleanly at rooftop level
+          if ((x > -76.5 && x < 80.5 && z > -59.5 && z < -30.5) ||
+              (x > 40.5 && x < 80.5 && z > -31.5 && z < 59.5)) {
+            return 9.65;
+          }
+          if (x > -74.5 && x < -29.5 && z > 19.5 && z < 52.5) {
+            return 11.65;
+          }
+          if (x > -64.5 && x < -51.5 && z > -18.5 && z < -5.5) {
+            return 16.15;
+          }
+          return 0.0;
+        };
+        for (let i = 0; i < dropCount; i++) {
+          const rx = -84 + rnd() * 168;
+          const rz = -64 + rnd() * 128;
+          const minY = getRainFloorY(rx, rz);
+          const spanY = minY > 0.5 ? 16.0 : 24.0;
+          rainDrops.push({
+            x: rx,
+            z: rz,
+            minY,
+            spanY,
+            phase: rnd(),
+            speed: 1.05 + rnd() * 0.42, // ~25–35 m/s realistic storm rainfall
+            len: 0.95 + rnd() * 0.70
+          });
+        }
+        const rainGeo = new T.BufferGeometry();
+        rainPosAttr = new T.BufferAttribute(positions, 3);
+        if (typeof rainPosAttr.setUsage === 'function' && T.DynamicDrawUsage !== undefined) {
+          rainPosAttr.setUsage(T.DynamicDrawUsage);
+        }
+        rainGeo.setAttribute('position', rainPosAttr);
+        const rainMat = new T.LineBasicMaterial({
+          color: 0xb2d6f8,
+          transparent: true,
+          opacity: 0.30,
+          depthWrite: false
+        });
+        const rainMesh = new T.LineSegments(rainGeo, rainMat);
+        rainMesh.frustumCulled = false;
+        wb.group.add(rainMesh);
+      }
+
+      // Zero-allocation ambient storm rain, flickering fluorescent ballasts & pulsing red aviation beacons
+      const flickerSigns = (nightDetails && nightDetails.flickerSigns) ? nightDetails.flickerSigns : [];
+      const registerUpdater = typeof wb.addDynamicUpdater === 'function'
+        ? wb.addDynamicUpdater
+        : (typeof wb.addUpdater === 'function' ? wb.addUpdater : null);
+      if (registerUpdater && !wb.isPreview) {
+        const updateTerminalAtmosphere = (tSec) => {
+          if (rainPosAttr && rainDrops) {
+            const arr = rainPosAttr.array;
+            const windX = 0.14;
+            const windZ = 0.05;
+            let ptr = 0;
+            for (let i = 0; i < rainDrops.length; i++) {
+              const d = rainDrops[i];
+              const u = ((tSec * d.speed + d.phase) % 1 + 1) % 1;
+              const dropDist = u * d.spanY;
+              const yTop = d.minY + d.spanY - dropDist;
+              const yBot = yTop - d.len < d.minY ? d.minY : yTop - d.len;
+              const curLen = yTop - yBot;
+              const xTop = d.x + dropDist * windX;
+              const zTop = d.z + dropDist * windZ;
+              arr[ptr++] = xTop;
+              arr[ptr++] = yTop;
+              arr[ptr++] = zTop;
+              arr[ptr++] = xTop + curLen * windX;
+              arr[ptr++] = yBot;
+              arr[ptr++] = zTop + curLen * windZ;
+            }
+            rainPosAttr.needsUpdate = true;
+          }
+          // Authentic dying-ballast fluorescent stutter (calm steady periods with brief atmospheric dips)
+          const cycle = (tSec * 1.15) % 6.0;
+          let tubeLevel = 1.0;
+          if (cycle > 4.65 && cycle < 5.35) {
+            const pulse = Math.sin(tSec * 47.0) * Math.sin(tSec * 19.0);
+            tubeLevel = pulse > 0.15 ? 0.28 : 0.92;
+          }
+          if (matFlickerLight && matFlickerLight.emissiveIntensity !== undefined) {
+            matFlickerLight.emissiveIntensity = 1.85 * tubeLevel;
+          }
+          for (let i = 0; i < flickerLights.length; i++) {
+            const fl = flickerLights[i];
+            const c2 = ((tSec * 0.95 + fl.phase) % 7.5);
+            let mult = 1.0;
+            if (c2 > 6.4 && c2 < 7.0) {
+              mult = Math.sin(tSec * 38.0 + fl.phase) > 0.25 ? 0.58 : 0.96;
+            }
+            fl.light.intensity = fl.base * mult;
+          }
+          for (let i = 0; i < flickerSigns.length; i++) {
+            const fs = flickerSigns[i];
+            const c3 = ((tSec * 0.72 + fs.phase) % 9.0);
+            let sMult = 1.0;
+            if (c3 > 8.15 && c3 < 8.65) {
+              sMult = Math.sin(tSec * 42.0 + fs.phase) > 0.2 ? 0.48 : 1.0;
+            }
+            if (fs.mat && fs.mat.emissiveIntensity !== undefined) {
+              fs.mat.emissiveIntensity = fs.base * sMult;
+            }
+          }
+          // Smooth aviation red obstruction beacon pulse (ATC spire, airliner tail & wingtip)
+          if (matBeaconRed && matBeaconRed.emissiveIntensity !== undefined) {
+            const bPulse = 0.5 + 0.5 * Math.sin(tSec * 3.4);
+            matBeaconRed.emissiveIntensity = 0.85 + bPulse * bPulse * 2.35;
+          }
+        };
+        updateTerminalAtmosphere(0);
+        registerUpdater(updateTerminalAtmosphere);
+      }
     }
 
+    // Team Alpha (South-East Departures Hall & South Tarmac) vs Team Bravo (North-West Baggage Claim & ATC Plaza)
+    // Primary opposing spawns [0]: (+62, +52) vs (-62, -50) => 160.6m apart (>= 90m scale requirement!)
     const teamASpawns = [
-      { x: 12, y: 0.1, z: 72, yaw: Math.PI }, { x: 28, y: 0.1, z: 72, yaw: Math.PI },
-      { x: -10, y: 0.1, z: 72, yaw: Math.PI }, { x: 46, y: 0.1, z: 72, yaw: Math.PI },
-      { x: 84, y: 0.1, z: 70, yaw: Math.PI }, { x: -46, y: 0.1, z: 72, yaw: Math.PI },
-      { x: -78, y: 0.1, z: 70, yaw: Math.PI }, { x: 0, y: 0.1, z: 76, yaw: Math.PI },
-      { x: 36, y: 0.1, z: 76, yaw: Math.PI }, { x: 68, y: 0.1, z: 76, yaw: Math.PI },
-      { x: -20, y: 0.1, z: 74, yaw: Math.PI }, { x: 20, y: 0.1, z: 68, yaw: Math.PI }
+      { x: 62, y: 0.1, z: 52, yaw: Math.PI },
+      { x: 52, y: 0.1, z: 52, yaw: Math.PI },
+      { x: 69, y: 0.1, z: 50, yaw: Math.PI },
+      { x: 50, y: 0.1, z: 46, yaw: Math.PI * 0.75 },
+      { x: 66, y: 0.1, z: 44, yaw: Math.PI },
+      { x: 58, y: 5.1, z: 52, yaw: Math.PI },
+      { x: 30, y: 0.1, z: 52, yaw: Math.PI * 0.85 },
+      { x: 14, y: 0.1, z: 53, yaw: Math.PI },
+      { x: -2, y: 0.1, z: 53, yaw: Math.PI },
+      { x: -18, y: 0.1, z: 52, yaw: Math.PI },
+      { x: 36, y: 0.1, z: 42, yaw: Math.PI * 0.75 },
+      { x: 47, y: 5.1, z: 46, yaw: Math.PI * 0.75 }
     ];
     const teamBSpawns = [
-      { x: 12, y: 0.1, z: -72, yaw: 0 }, { x: 28, y: 0.1, z: -72, yaw: 0 },
-      { x: -10, y: 0.1, z: -72, yaw: 0 }, { x: 46, y: 0.1, z: -72, yaw: 0 },
-      { x: 84, y: 0.1, z: -70, yaw: 0 }, { x: -46, y: 0.1, z: -72, yaw: 0 },
-      { x: -78, y: 0.1, z: -70, yaw: 0 }, { x: 0, y: 0.1, z: -76, yaw: 0 },
-      { x: 36, y: 0.1, z: -76, yaw: 0 }, { x: 68, y: 0.1, z: -76, yaw: 0 },
-      { x: -20, y: 0.1, z: -74, yaw: 0 }, { x: 20, y: 0.1, z: -68, yaw: 0 }
+      { x: -62, y: 0.1, z: -50, yaw: 0 },
+      { x: -46, y: 0.1, z: -54, yaw: 0 },
+      { x: -72, y: 0.1, z: -54, yaw: -Math.PI * 0.25 },
+      { x: -38, y: 0.1, z: -53, yaw: 0 },
+      { x: -24, y: 0.1, z: -54, yaw: 0 },
+      { x: -56, y: 5.1, z: -54, yaw: 0 },
+      { x: -72, y: 0.1, z: -26, yaw: -Math.PI * 0.35 },
+      { x: -68, y: 0.1, z: -12, yaw: -Math.PI * 0.5 },
+      { x: -46, y: 0.1, z: -20, yaw: -Math.PI * 0.25 },
+      { x: -72, y: 0.1, z: 4, yaw: -Math.PI * 0.5 },
+      { x: -62, y: 0.1, z: -36, yaw: 0 },
+      { x: -34, y: 5.1, z: -54, yaw: 0 }
     ];
     const ffaSpawns = [
       teamASpawns[0], teamBSpawns[0],
-      { x: -68, y: 3.4, z: -4, yaw: 0 },
-      { x: 68, y: 5.7, z: 0, yaw: Math.PI * 0.5 },
-      { x: 14, y: 0.2, z: 34, yaw: Math.PI },
-      { x: -4, y: 0.2, z: -38, yaw: 0 },
-      { x: -46, y: 0.1, z: 16, yaw: -Math.PI * 0.5 },
-      { x: 84, y: 0.1, z: 0, yaw: Math.PI * 0.5 },
-      teamASpawns[5], teamBSpawns[5],
-      { x: 68, y: 5.7, z: -36, yaw: 0.5 },
-      { x: 68, y: 5.7, z: 36, yaw: Math.PI - 0.5 }
+      { x: -50, y: 0.1, z: 36, yaw: -Math.PI * 0.5 },    // Hangar interior
+      { x: -58, y: 11.1, z: -16, yaw: -Math.PI * 0.25 },// ATC Observation Cab
+      { x: 20, y: 1.8, z: -11, yaw: Math.PI * 0.75 },   // Crashed Airliner Mid-Cabin
+      { x: 58, y: 0.1, z: -16, yaw: Math.PI },          // Crash Atrium / Security North
+      { x: 58, y: 5.1, z: 4, yaw: Math.PI * 0.5 },      // East Mezzanine Overlook
+      { x: -16, y: -4.4, z: -20, yaw: 0 },              // Underground Baggage Sorting Tunnel
+      { x: -4, y: 0.1, z: -36, yaw: 0 },                // Baggage Claim East
+      { x: 0, y: 10.1, z: -46, yaw: 0 },                // Terminal Walkable Roof North
+      { x: 56, y: 10.1, z: 18, yaw: Math.PI * 0.5 },    // Terminal Walkable Roof East
+      { x: -18, y: 0.1, z: 40, yaw: Math.PI }           // South Tarmac Triage
     ];
+
+    // Multi-tier connected Bot Navigation Graph spanning Tier -1 Tunnel, Tier 0 Concourse/Tarmac/Hangar/Cabin,
+    // Tier +1 Mezzanine & Jetway, Tier +2 Walkable Roof & Playable ATC Tower!
     const botNodes = [
-      { x: 12, y: 0.1, z: 68 }, { x: -56, y: 0.1, z: 58 }, { x: -68, y: 3.4, z: -4 },
-      { x: -56, y: 0.1, z: -58 }, { x: 14, y: 0.2, z: 34 }, { x: 8, y: 0.1, z: 0 },
-      { x: -4, y: 0.2, z: -38 }, { x: 68, y: 5.7, z: 32 }, { x: 68, y: 5.7, z: 0 },
-      { x: 68, y: 5.7, z: -32 }, { x: 84, y: 0.1, z: 0 }, { x: 12, y: 0.1, z: -68 }
+      // Tier -1 Underground Baggage Sorting Tunnel
+      { x: -16, y: -4.4, z: -45 }, { x: 20, y: -4.4, z: -45 }, { x: 57, y: -4.4, z: -45 },
+      { x: -16, y: -4.4, z: -12 }, { x: 20, y: -4.4, z: -12 }, { x: 57, y: -4.4, z: -12 },
+      { x: -16, y: -4.4, z: 21 },  { x: 57, y: -4.4, z: 4 },
+      // Tier 0 Baggage Claim, Crash Atrium, Security Checkpoint & Departures
+      { x: -54, y: 0.1, z: -38 }, { x: -16, y: 0.1, z: -38 }, { x: 28, y: 0.1, z: -42 },
+      { x: 58, y: 0.1, z: -26 },  { x: 52, y: 0.1, z: -3 },   { x: 64, y: 0.1, z: -3 },
+      { x: 58, y: 0.1, z: 28 },   { x: 58, y: 0.1, z: 48 },
+      // Tier 0 Outdoor Tarmac, Crashed Airliner Cabin & Maintenance Hangar
+      { x: -58, y: 0.1, z: -24 }, { x: -34, y: 0.1, z: -4 },  { x: -52, y: 0.1, z: 26 },
+      { x: -52, y: 0.1, z: 44 },  { x: -22, y: 0.1, z: 36 },  { x: 8, y: 0.1, z: 34 },
+      { x: 20, y: 1.8, z: -11 },  { x: 34, y: 1.8, z: -25 },
+      // Tier +1 Upper Mezzanine & ATC Observation Cab
+      { x: -46, y: 5.1, z: -54 }, { x: 47, y: 5.1, z: 12 },   { x: 72, y: 5.1, z: -12 },
+      { x: -58, y: 11.1, z: -12 },
+      // Tier +2 Walkable Terminal Rooftop
+      { x: -24, y: 10.1, z: -44 }, { x: 56, y: 10.1, z: 16 }
     ];
 
     const radarZones = [
-      { x: -68, z: -4, w: 16, d: 52, color: 'rgba(226, 232, 240, 0.42)' }, // Parked Commercial Jet
-      { x: -46, z: 8, w: 36, d: 6, color: 'rgba(46, 125, 168, 0.36)' }, // Boarding Jetway
-      { x: 8, z: 0, w: 34, d: 8, color: 'rgba(46, 125, 168, 0.28)' }, // Security Checkpoint
-      { x: 14, z: 34, w: 24, d: 20, color: 'rgba(148, 163, 184, 0.34)' }, // Bookstore
-      { x: -4, z: -38, w: 24, d: 20, color: 'rgba(214, 79, 59, 0.34)' }, // Burger Town
-      { x: 68, z: 0, w: 32, d: 108, color: 'rgba(56, 189, 248, 0.24)' } // East Mezzanine Galleria
+      { x: -19, z: -46, w: 122, d: 28, color: 'rgba(196, 204, 212, 0.36)' }, // North Wing: Baggage Claim
+      { x: 61, z: 0, w: 38, d: 120, color: 'rgba(196, 204, 212, 0.36)' },    // East Wing: Security & Departures
+      { x: 20, z: -11, w: 46, d: 16, color: 'rgba(226, 232, 240, 0.56)' },   // Crashed Airliner Centerpiece
+      { x: -53, z: 36, w: 46, d: 40, color: 'rgba(47, 111, 128, 0.44)' },    // Maintenance Hangar
+      { x: -58, z: -12, w: 16, d: 16, color: 'rgba(196, 145, 56, 0.52)' },   // Playable ATC Tower
+      { x: 20, z: -12, w: 78, d: 10, color: 'rgba(229, 169, 40, 0.28)' }     // Underground Sorting Tunnel
     ];
 
     return {
       id: 'arena_terminal', theme: 'terminal', isArena: true, course: null,
-      bound: 112, killY: -14, voidHazard: false,
+      bound: 86, killY: -14, voidHazard: false,
       spawn: makeV3(teamASpawns[0].x, teamASpawns[0].y, teamASpawns[0].z),
       yaw: teamASpawns[0].yaw,
       spawns: ffaSpawns, arenaSpawns: ffaSpawns, teamASpawns, teamBSpawns,
       tdmSpawns: { alpha: teamASpawns, bravo: teamBSpawns },
       radarZones, botNodes,
-      minimapBounds: { minX: -104, maxX: 104, minZ: -83, maxZ: 83 },
-      previewWaypoints: [[-88, 36, 68], [88, 32, 68], [88, 36, -68], [-88, 30, -68]]
+      minimapBounds: { minX: -80, maxX: 80, minZ: -60, maxZ: 60 },
+      previewWaypoints: [[-66, 28, 48], [66, 28, 48], [66, 28, -48], [-66, 26, -48]]
     };
   }
 
@@ -1009,175 +2331,783 @@
   }
 
   // =========================================================================
-  // MAP 8: CARGO PORT (arena_cargo) — 200m x 168m Container Port & Warehouse
+  // MAP 8: CARGO PORT (arena_cargo) — 128m x 96m Shipment Yard + Playable Freighter + Live Gantry Crane (Graybox)
   // =========================================================================
   function buildArenaCargo(opts) {
     const wb = getBuilder(opts, 'cargo_port');
     const art = getArt();
 
-    if (wb && art) {
-      art.addSkyDome(wb.group, {
-        top: '#326694', mid: '#86b0cf', horizon: '#d6e1ea', ground: '#6d8294', sun: '#fff4da'
-      });
+    // Deterministic 26.0s smoothstep crane cycle shared by renderer, physics & tests (auto-synced across clients!)
+    const CRANE_CYCLE_SEC = 26.0;
+    const DOCK_PAD_X = -11.5;
+    const SHIP_PAD_X = 19.0;
+    const DOCK_Y = 0.0;
+    const SHIP_Y = 1.0;
+    const TRANSIT_Y = 7.4;
 
-      const pierConc = art.getMat('concrete', 0x9aa4ad, { roughness: 0.88, tileSize: 8 });
-      const asphaltYard = art.getMat('asphalt', 0x545f69, { roughness: 0.90, tileSize: 8 });
-      const warehouseWall = art.getMat('corrugated', 0x627382, { roughness: 0.78, metalness: 0.22, tileSize: 6 });
-      const warehouseFloor = art.getMat('concrete', 0x859099, { roughness: 0.86, tileSize: 6 });
-      const darkSteel = art.getMat('grate', 0x36424d, { roughness: 0.64, metalness: 0.45, tileSize: 4 });
-      const safetyOchre = art.getMat('solid', 0xd89336, { roughness: 0.62, metalness: 0.16 });
-      const portTeal = art.getMat('solid', 0x2e6e7e, { roughness: 0.68, metalness: 0.16 });
-      const crateWood = art.getMat('wood', 0x9e7d54, { roughness: 0.86, tileSize: 4 });
-
-      art.addHarborHorizon(wb, 100);
-
-      // Main 200m x 168m Port Deck (x: -100..+100, z: -84..+84)
-      wb.addBox(0, -0.5, 0, 200, 1.0, 168, asphaltYard, true);
-      // Concrete Waterfront Pier Strip along East edge (x = +62..+100)
-      wb.addBox(81, 0.04, 0, 38, 0.12, 166, pierConc, false);
-
-      // Perimeter Port Walls (E/W trimmed cleanly so 4 corners NEVER Z-fight!)
-      wb.addBox(0, 3.6, -83.5, 200, 7.2, 1.0, warehouseWall, true);
-      wb.addBox(0, 3.6, 83.5, 200, 7.2, 1.0, warehouseWall, true);
-      wb.addBox(-99.5, 3.6, 0, 1.0, 7.2, 165.8, warehouseWall, true);
-      wb.addBox(99.5, 0.72, 0, 1.2, 1.44, 165.8, pierConc, true); // Harbor quay barrier overlooking moored freighter!
-
-      // -----------------------------------------------------------------------
-      // WEST LANE: Enterable 2-Story Logistics Warehouse & Office Mezzanine
-      // -----------------------------------------------------------------------
-      wb.addBuilding(-68, 0, 0, 38, 11.4, 92, {
-        wallMat: warehouseWall, floorMat: warehouseFloor, roofMat: darkSteel, trimMat: safetyOchre,
-        doors: [
-          { side: 'N', offset: 0, width: 8.4, height: 5.2 },
-          { side: 'S', offset: 0, width: 8.4, height: 5.2 },
-          { side: 'E', offset: -26, width: 7.4, height: 5.0 },
-          { side: 'E', offset: 0, width: 7.4, height: 5.0 },
-          { side: 'E', offset: 26, width: 7.4, height: 5.0 }
-        ],
-        windows: [
-          { side: 'E', offset: -14, width: 6.4, sillH: 6.8, headH: 9.6 },
-          { side: 'E', offset: 14, width: 6.4, sillH: 6.8, headH: 9.6 }
-        ]
-      });
-      // Warehouse 2nd-Floor Office Mezzanine (y = 5.8m, cleanly aligned with Gantry Catwalk!)
-      wb.addThinDeck(-60, 5.8, 0, 18, 54, darkSteel, 0.65);
-      wb.addBox(-68.6, 5.8 + 0.63, 0, 0.4, 1.24, 52, safetyOchre, true);
-      wb.addStaircase(-60, 0.0, 40, -60, 5.8, 27.1, 4.6, darkSteel);
-      wb.addStaircase(-60, 0.0, -40, -60, 5.8, -27.1, 4.6, darkSteel);
-      // Interior pallet racks & forklift cover inside warehouse
-      for (const pz of [-22, 0, 22]) {
-        wb.addBox(-78, 1.5, pz, 5.6, 3.0, 4.2, crateWood, true);
-      }
-      wb.addBox(-56, 0.64, -12, 4.2, 1.28, 3.6, crateWood, true);
-      wb.addBox(-56, 0.64, 12, 4.2, 1.28, 3.6, crateWood, true);
-
-      // -----------------------------------------------------------------------
-      // CENTER LANE: Valorant Color-Coded Container Yard + Overhead Gantry Bridge!
-      // -----------------------------------------------------------------------
-      // Wide clean 10-14m lanes between angled & walk-through containers
-      art.addShippingContainer(wb, -20, 0, -28, 0.14, 0x2e6e7e, true, 16, 4.8, 4.4);
-      art.addShippingContainer(wb, -20, 0, 28, -0.14, 0xc9523b, true, 16, 4.8, 4.4);
-      art.addShippingContainer(wb, 8, 0, -34, -0.18, 0xd89336, false, 16, 4.6, 4.4);
-      art.addShippingContainer(wb, 8, 0, 34, 0.18, 0x3b5875, false, 16, 4.6, 4.4);
-      art.addShippingContainer(wb, 0, 0, 0, 0.0, 0xb84938, true, 18, 5.0, 4.5); // Central walk-through container!
-      art.addShippingContainer(wb, 32, 0, -16, 0.08, 0x2e6e7e, false, 14, 4.6, 4.4);
-      art.addShippingContainer(wb, 32, 0, 16, -0.08, 0xd89336, false, 14, 4.6, 4.4);
-
-      // Overhead Walkable Steel Gantry Catwalk trimmed strictly between Warehouse Mezzanine (-50.9) and Harbor Control (+56.7)!
-      wb.addThinDeck(2.9, 5.8, 0, 107.6, 5.8, darkSteel, 0.65);
-      wb.addBox(2.9, 5.8 + 0.63, -2.7, 94, 1.24, 0.34, safetyOchre, true);
-      wb.addBox(2.9, 5.8 + 0.63, 2.7, 94, 1.24, 0.34, safetyOchre, true);
-      // Support steel H-columns strictly under Gantry underside (5.12 < 5.15!)
-      for (const gx of [-32, 20]) {
-        wb.addBox(gx, 2.56, -2.6, 0.85, 5.12, 0.85, darkSteel, true);
-        wb.addBox(gx, 2.56, 2.6, 0.85, 5.12, 0.85, darkSteel, true);
-      }
-      // Mid-yard stairs straight up to the Gantry Catwalk
-      wb.addStaircase(20, 0.0, -18, 20, 5.8, -3.0, 4.2, darkSteel);
-      wb.addStaircase(-26, 0.0, 18, -26, 5.8, 3.0, 4.2, darkSteel);
-
-      // -----------------------------------------------------------------------
-      // EAST LANE: Harbor Pier Promenade & 2-Story Customs Control Building
-      // -----------------------------------------------------------------------
-      wb.addBuilding(68, 0, 0, 22, 5.8, 34, {
-        wallMat: pierConc, floorMat: warehouseFloor, roofMat: darkSteel, trimMat: portTeal,
-        parapetH: 0,
-        doors: [
-          { side: 'N', offset: 0, width: 4.8, height: 4.0 },
-          { side: 'S', offset: 0, width: 4.8, height: 4.0 },
-          { side: 'W', offset: 0, width: 5.0, height: 4.0 },
-          { side: 'E', offset: 0, width: 4.6, height: 4.0 }
-        ],
-        windows: [{ side: 'W', offset: -10, width: 5.0, sillH: 1.24, headH: 3.6 }, { side: 'W', offset: 10, width: 5.0, sillH: 1.24, headH: 3.6 }]
-      });
-      // Control House Roof Overlook Guardrail strictly atop roof
-      wb.addBox(78.6, 5.8 + 0.63, 0, 0.4, 1.24, 34, safetyOchre, true);
-      wb.addStaircase(68, 0.0, 32, 68, 5.8, 17.3, 4.4, darkSteel);
-      wb.addStaircase(68, 0.0, -32, 68, 5.8, -17.3, 4.4, darkSteel);
-      art.addSignBoard(wb, 56.3, 8.8, 0, 12, 3.0, -Math.PI * 0.5, '#245266', '#f5efe2', 'PIER 09', 'HARBOR CONTROL');
-
-      // Pier bollard/crate cover & wallrun shear walls strictly inside perimeter walls
-      for (const bz of [-54, -36, 36, 54]) {
-        wb.addBox(86, 0.64, bz, 3.8, 1.28, 3.8, crateWood, true);
-      }
-      art.addWallrunShearWall(wb, -10, 0, -82.3, 42, 5.2, Math.PI * 0.5, 0x738290, 0xd89336);
-      art.addWallrunShearWall(wb, 10, 0, 82.3, 42, 5.2, Math.PI * 0.5, 0x738290, 0x2e6e7e);
+    function smoothstep01(u) {
+      const c = u <= 0 ? 0 : (u >= 1 ? 1 : u);
+      return c * c * (3 - 2 * c);
     }
 
+    function sampleCranePose(tSec) {
+      const raw = Number.isFinite(tSec) ? tSec : 0;
+      const t = ((raw % CRANE_CYCLE_SEC) + CRANE_CYCLE_SEC) % CRANE_CYCLE_SEC;
+      if (t < 3.5) {
+        return { x: DOCK_PAD_X, y: DOCK_Y, phase: 'dock_wait', t };
+      }
+      if (t < 6.0) {
+        const s = smoothstep01((t - 3.5) / 2.5);
+        return { x: DOCK_PAD_X, y: DOCK_Y + (TRANSIT_Y - DOCK_Y) * s, phase: 'dock_lift', t };
+      }
+      if (t < 11.0) {
+        const s = smoothstep01((t - 6.0) / 5.0);
+        return { x: DOCK_PAD_X + (SHIP_PAD_X - DOCK_PAD_X) * s, y: TRANSIT_Y, phase: 'to_ship', t };
+      }
+      if (t < 13.5) {
+        const s = smoothstep01((t - 11.0) / 2.5);
+        return { x: SHIP_PAD_X, y: TRANSIT_Y + (SHIP_Y - TRANSIT_Y) * s, phase: 'ship_lower', t };
+      }
+      if (t < 17.0) {
+        return { x: SHIP_PAD_X, y: SHIP_Y, phase: 'ship_wait', t };
+      }
+      if (t < 19.5) {
+        const s = smoothstep01((t - 17.0) / 2.5);
+        return { x: SHIP_PAD_X, y: SHIP_Y + (TRANSIT_Y - SHIP_Y) * s, phase: 'ship_lift', t };
+      }
+      if (t < 24.0) {
+        const s = smoothstep01((t - 19.5) / 4.5);
+        return { x: SHIP_PAD_X + (DOCK_PAD_X - SHIP_PAD_X) * s, y: TRANSIT_Y, phase: 'to_dock', t };
+      }
+      const s = smoothstep01((t - 24.0) / 2.0);
+      return { x: DOCK_PAD_X, y: TRANSIT_Y + (DOCK_Y - TRANSIT_Y) * s, phase: 'dock_lower', t };
+    }
+
+    if (wb && art) {
+      // Stormy North-Atlantic overcast harbor sky inspired by Wet Work
+      art.addSkyDome(wb.group, {
+        top: '#1a2836', mid: '#3a4e61', horizon: '#6b7e8f', ground: '#21303d', sun: '#b8cde0'
+      });
+
+      // Heavily weathered working shipyard PBR materials (rain-slicked concrete, rusty corrugated steel, welded deck)
+      const matDockFloor = art.getMat('wetdock', 0x626c75, { roughness: 0.46, metalness: 0.14, tileSize: 6 });
+      const matDockWall = art.getMat('concrete', 0x4c5660, { roughness: 0.72, metalness: 0.12, tileSize: 6 });
+      const matShipDeck = art.getMat('shipdeck', 0x455360, { roughness: 0.48, metalness: 0.34, tileSize: 6 });
+      const matHull = art.getMat('rusthull', 0x283440, { roughness: 0.58, metalness: 0.36, tileSize: 8 });
+      const matHullStripe = art.getMat('rusthull', 0x8a3029, { roughness: 0.62, metalness: 0.22, tileSize: 8, seed: 3 });
+      const matBridge = art.getMat('rustbridge', 0xc4cdd6, { roughness: 0.66, metalness: 0.14, tileSize: 6 });
+      const matBridgeRoof = art.getMat('shipdeck', 0x6f7d8a, { roughness: 0.58, metalness: 0.28, tileSize: 5 });
+      const matWhiteTrim = art.getMat('rustbridge', 0xdde4ec, { roughness: 0.60, metalness: 0.10, tileSize: 4, seed: 2 });
+      const matLifeboat = art.getMat('solid', 0xe6531e, { roughness: 0.48, metalness: 0.18 });
+      const matFunnelRed = art.getMat('rusthull', 0xa82e29, { roughness: 0.56, metalness: 0.26, tileSize: 4, seed: 8 });
+      const matGangway = art.getMat('grate', 0x495561, { roughness: 0.54, metalness: 0.48, tileSize: 3 });
+      const matCover = art.getMat('wood', 0x7a5f42, { roughness: 0.82, metalness: 0.06, tileSize: 3 });
+      const matWallrun = art.getMat('billboard', 0x35404b, { accentHex: 0xe68436, roughness: 0.58, metalness: 0.34, tileSize: 6 });
+
+      // Heavily rusted weathered shipping container landmark materials (distinct rust seeds per color)
+      const matContTeal = art.getMat('rustcontainer', 0x276b78, { roughness: 0.56, metalness: 0.32, tileSize: 4, seed: 1 });
+      const matContRed = art.getMat('rustcontainer', 0x993b30, { roughness: 0.58, metalness: 0.30, tileSize: 4, seed: 2 });
+      const matContOchre = art.getMat('rustcontainer', 0xb37c29, { roughness: 0.58, metalness: 0.28, tileSize: 4, seed: 3 });
+      const matContNavy = art.getMat('rustcontainer', 0x305075, { roughness: 0.56, metalness: 0.32, tileSize: 4, seed: 4 });
+      const matContGreen = art.getMat('rustcontainer', 0x336e50, { roughness: 0.58, metalness: 0.30, tileSize: 4, seed: 5 });
+
+      // Live gantry crane, rideable orange payload container, glowing grapple anchors & maritime beacons
+      const matCraneYel = art.getMat('rusthull', 0xcfa026, { roughness: 0.52, metalness: 0.34, tileSize: 4, seed: 6 });
+      const matCraneDark = art.getMat('solid', 0x222a32, { roughness: 0.52, metalness: 0.48 });
+      const matCranePayload = art.getMat('rustcontainer', 0xd6621e, { roughness: 0.52, metalness: 0.30, tileSize: 4, seed: 7 });
+      const matGrappleCyan = art.getMat('solid', 0x26d4f7, { roughness: 0.32, metalness: 0.20, emissive: 0x0f7d99, emissiveIntensity: 0.85 });
+      const matHazard = art.getMat('hazard', 0xd9a826, { accentHex: 0x232930, roughness: 0.62, metalness: 0.18, tileSize: 3 });
+      const matWater = art.getMat('stormwater', 0x15354a, { roughness: 0.18, metalness: 0.38, tileSize: 22 });
+      const matFloodWarm = art.getMat('solid', 0xffd98a, { roughness: 0.20, emissive: 0xffb84d, emissiveIntensity: 2.0 });
+      const matBeaconRed = art.getMat('solid', 0xff4638, { roughness: 0.20, emissive: 0xff2619, emissiveIntensity: 2.2 });
+      const matBeaconGreen = art.getMat('solid', 0x3be882, { roughness: 0.20, emissive: 0x1cd468, emissiveIntensity: 2.0 });
+
+      // Reusable weathered container builder (zero Z-fighting, exact walk-through interior or solid closed block)
+      function addShippingContainerBox(cx, baseY, cz, yaw, mat, openEnds, len = 11.4, wid = 4.4, h = 4.2, withFloor = false) {
+        const place = (lx, ly, lz, sx, sy, sz, m, col = true) => {
+          if (Math.abs(yaw) < 1e-4) {
+            return wb.addBox(cx + lx, baseY + ly, cz + lz, sx, sy, sz, m, col);
+          }
+          const c = Math.cos(yaw), s = Math.sin(yaw);
+          const wx = cx + lx * c + lz * s;
+          const wz = cz - lx * s + lz * c;
+          return wb.addRotBox(wx, baseY + ly, wz, sx, sy, sz, yaw, m, col);
+        };
+        if (!openEnds) {
+          place(0, h * 0.5, 0, wid, h, len, mat, true);
+          return;
+        }
+        const wt = 0.28;
+        const rt = 0.28;
+        const ft = withFloor ? 0.22 : 0.0;
+        if (withFloor) {
+          place(0, ft * 0.5, 0, wid, ft, len, mat, true);
+        }
+        const wallH = h - rt - ft;
+        const wallY = ft + wallH * 0.5;
+        place(-(wid * 0.5 - wt * 0.5), wallY, 0, wt, wallH, len, mat, true);
+        place(wid * 0.5 - wt * 0.5, wallY, 0, wt, wallH, len, mat, true);
+        place(0, h - rt * 0.5, 0, wid, rt, len, mat, true);
+      }
+
+      // -----------------------------------------------------------------------
+      // 1. FATAL STORMY HARBOR WATER & FULL WORKING PORT HORIZON
+      // -----------------------------------------------------------------------
+      wb.addBox(0, -2.75, 0, 960, 0.3, 960, matWater, false);
+      if (typeof art.addWorkingPortHorizon === 'function') {
+        art.addWorkingPortHorizon(wb);
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. WEST HALF: SHIPMENT-INSPIRED CONTAINER YARD ON CONCRETE DOCK (x: -64..-6)
+      // -----------------------------------------------------------------------
+      // Grounded concrete quay slab extending down below water plane (-4.4..0.0)
+      wb.addBox(-35.0, -2.2, 0, 58.0, 4.4, 96.0, matDockFloor, true);
+
+      // Yellow quay safety curb along East edge (split cleanly around North & South gangways at z = ±28)
+      wb.addBox(-6.32, 0.03, -39.2, 0.62, 0.06, 16.6, matHazard, false);
+      wb.addBox(-6.32, 0.03, 0.0, 0.62, 0.06, 50.4, matHazard, false);
+      wb.addBox(-6.32, 0.03, 39.2, 0.62, 0.06, 16.6, matHazard, false);
+
+      // Dock perimeter walls (N/S trimmed strictly inside West wall so corners never Z-fight)
+      wb.addBox(-63.5, 3.2, 0, 1.0, 6.4, 96.0, matDockWall, true);
+      wb.addBox(-34.5, 3.2, -47.5, 57.0, 6.4, 1.0, matDockWall, true);
+      wb.addBox(-34.5, 3.2, 47.5, 57.0, 6.4, 1.0, matDockWall, true);
+
+      // Twin safety-orange wallrun panels proud of the West perimeter wall
+      wb.addBox(-62.88, 2.9, -18.0, 0.24, 4.2, 20.0, matWallrun, true);
+      wb.addBox(-62.88, 2.9, 18.0, 0.24, 4.2, 20.0, matWallrun, true);
+
+      // --- Classic Shipment Central Cross-Hub (x = -44.2 & -31.8, 8.0m center alley) ---
+      addShippingContainerBox(-44.2, 0.0, 0.0, 0, matContRed, true, 12.0, 4.4, 4.2, false);
+      addShippingContainerBox(-31.8, 0.0, 0.0, 0, matContTeal, true, 12.0, 4.4, 4.2, false);
+      // Tier-2 elevated open E-W bridge container resting across both mid containers (y = 4.2..8.4)
+      addShippingContainerBox(-38.0, 4.2, 0.0, Math.PI * 0.5, matContOchre, true, 16.4, 4.4, 4.2, true);
+      // Clean grapple highlight strips on the Tier-2 Shipment bridge roof
+      wb.addBox(-38.0, 8.46, -2.15, 16.2, 0.14, 0.18, matGrappleCyan, false);
+      wb.addBox(-38.0, 8.46, 2.15, 16.2, 0.14, 0.18, matGrappleCyan, false);
+      // Symmetrical steel stairs up onto Mid-West & Mid-East container roofs (y = 4.2)
+      wb.addStaircase(-44.2, 0.0, 14.0, -44.2, 4.2, 6.0, 3.4, matGangway);
+      wb.addStaircase(-31.8, 0.0, -14.0, -31.8, 4.2, -6.0, 3.4, matGangway);
+
+      // --- Flanking Shipment Container Grid (z = ±21..22.5) ---
+      addShippingContainerBox(-51.5, 0.0, -22.0, 0.28, matContNavy, true, 11.4, 4.4, 4.2, false);
+      addShippingContainerBox(-51.5, 0.0, 22.0, -0.28, matContGreen, true, 11.4, 4.4, 4.2, false);
+      addShippingContainerBox(-38.0, 0.0, -22.5, Math.PI * 0.5, matContOchre, false, 11.6, 4.4, 4.2, false);
+      addShippingContainerBox(-38.0, 0.0, 22.5, Math.PI * 0.5, matContRed, false, 11.6, 4.4, 4.2, false);
+      // Crate step-ups onto North & South Center container roofs
+      wb.addBox(-44.9, 0.65, -22.5, 2.0, 1.3, 2.4, matCover, true);
+      wb.addBox(-46.3, 1.30, -22.5, 1.8, 2.6, 2.4, matCover, true);
+      wb.addBox(-44.9, 0.65, 22.5, 2.0, 1.3, 2.4, matCover, true);
+      wb.addBox(-46.3, 1.30, 22.5, 1.8, 2.6, 2.4, matCover, true);
+      // Quay-guiding angled open containers funneling toward Gangways & Crane Pad
+      addShippingContainerBox(-22.5, 0.0, -20.5, -0.22, matContTeal, true, 11.4, 4.4, 4.2, false);
+      addShippingContainerBox(-22.5, 0.0, 20.5, 0.22, matContNavy, true, 11.4, 4.4, 4.2, false);
+
+      // --- Outer North & South Spawn-Corner Containers (z = ±36.5..37.5) ---
+      addShippingContainerBox(-50.0, 0.0, -36.5, Math.PI * 0.5, matContRed, false, 10.6, 4.2, 4.2, false);
+      addShippingContainerBox(-50.0, 0.0, 36.5, Math.PI * 0.5, matContTeal, false, 10.6, 4.2, 4.2, false);
+      addShippingContainerBox(-21.0, 0.0, -37.5, 0, matContGreen, false, 10.4, 4.2, 4.2, false);
+      addShippingContainerBox(-21.0, 4.2, -37.5, 0, matContOchre, false, 10.4, 4.2, 4.2, false);
+      addShippingContainerBox(-21.0, 0.0, 37.5, 0, matContOchre, false, 10.4, 4.2, 4.2, false);
+      addShippingContainerBox(-21.0, 4.2, 37.5, 0, matContRed, false, 10.4, 4.2, 4.2, false);
+
+      // Tactical waist-high crate cover in Shipment lanes & spawn pockets
+      const dockCrates = [
+        [-55.5, 0.0, 3.2, 3.2],
+        [-38.0, -11.5, 3.4, 2.2],
+        [-38.0, 11.5, 3.4, 2.2],
+        [-38.0, -33.5, 3.8, 2.4],
+        [-38.0, 33.5, 3.8, 2.4],
+        [-24.0, -10.0, 2.8, 2.6],
+        [-24.0, 10.0, 2.8, 2.6]
+      ];
+      for (const [cx, cz, sx, sz] of dockCrates) {
+        wb.addBox(cx, 0.63, cz, sx, 1.26, sz, matCover, true);
+      }
+
+      // Dock Crane Drop Pad hazard outline (clear zone around x = -11.5, z = 0)
+      wb.addBox(DOCK_PAD_X, 0.02, -6.2, 5.8, 0.04, 0.36, matHazard, false);
+      wb.addBox(DOCK_PAD_X, 0.02, 6.2, 5.8, 0.04, 0.36, matHazard, false);
+      wb.addBox(DOCK_PAD_X - 2.75, 0.02, 0, 0.36, 0.04, 12.0, matHazard, false);
+      wb.addBox(DOCK_PAD_X + 2.75, 0.02, 0, 0.36, 0.04, 12.0, matHazard, false);
+
+      // Dock-side elevated Roof Boarding Deck (x = -17.6, y = 4.2) for non-grapple roof boarding onto moving crane!
+      wb.addThinDeck(-17.8, 4.2, 0.0, 3.8, 5.2, matGangway, 0.44);
+      wb.addBox(-19.5, 1.88, -2.2, 0.42, 3.76, 0.42, matCraneDark, true);
+      wb.addBox(-19.5, 1.88, 2.2, 0.42, 3.76, 0.42, matCraneDark, true);
+      wb.addBox(-16.1, 1.88, -2.2, 0.42, 3.76, 0.42, matCraneDark, true);
+      wb.addBox(-16.1, 1.88, 2.2, 0.42, 3.76, 0.42, matCraneDark, true);
+      wb.addStaircase(-17.8, 0.0, -9.8, -17.8, 4.2, -2.6, 3.2, matGangway);
+
+      // Towering Dock Sodium Floodlight Masts along West Perimeter (warm amber storm contrast)
+      for (const fz of [-40.0, -14.0, 14.0, 40.0]) {
+        wb.addBox(-62.55, 10.5, fz, 0.52, 21.0, 0.52, matCraneDark, false);
+        wb.addBox(-61.85, 20.6, fz, 1.8, 0.42, 4.4, matCraneDark, false);
+        wb.addBox(-60.88, 20.4, fz, 0.24, 0.95, 3.8, matFloodWarm, false);
+      }
+      // Terminal Berth Signage on West Perimeter Wall
+      art.addSignBoard(wb, -62.78, 5.1, 0.0, 9.2, 2.5, Math.PI * 0.5, '#1d2d3b', '#e8eef5', 'BERTH 07', 'NORTH CONTAINER TERMINAL');
+
+      // Parked Shipyard Forklift along North Apron (x = -28.5, z = -45.1, strictly clear of spawns & lanes)
+      wb.addBox(-28.8, 0.72, -45.1, 2.6, 1.12, 1.55, matCraneYel, true);
+      wb.addBox(-29.2, 1.85, -45.1, 1.4, 1.18, 1.45, matCraneDark, false);
+      wb.addBox(-27.2, 1.65, -45.1, 0.28, 3.1, 1.18, matCraneDark, false);
+      wb.addBox(-26.2, 0.16, -45.45, 1.8, 0.14, 0.22, matCraneDark, false);
+      wb.addBox(-26.2, 0.16, -44.75, 1.8, 0.14, 0.22, matCraneDark, false);
+      // Symmetrical South Apron Timber Cargo Pallet Stack (x = -28.5, z = +45.1)
+      wb.addBox(-28.5, 0.65, 45.1, 3.2, 1.3, 1.8, matCover, true);
+
+      // -----------------------------------------------------------------------
+      // 3. TWO WIDE BOARDING GANGWAYS & OVERHEAD GRAPPLE BARS (x: -6..+8, z = ±28)
+      // -----------------------------------------------------------------------
+      for (const gz of [-28.0, 28.0]) {
+        wb.addRamp([-6.0, 0.0, gz], [8.0, 1.0, gz], 5.0, matGangway, 0.55);
+        // Staggered waist cover ribs on outer gangway rails (open middle gap for grapple bailouts)
+        wb.addBox(-2.2, 0.85, gz - 2.35, 4.4, 1.05, 0.28, matHazard, true);
+        wb.addBox(4.2, 1.32, gz + 2.35, 4.4, 1.05, 0.28, matHazard, true);
+        // Grounded overhead cyan grapple crossbar spanning the harbor channel
+        wb.addBox(-6.6, 4.6, gz, 0.55, 9.2, 0.55, matCraneDark, true);
+        wb.addBox(8.6, 5.1, gz, 0.55, 8.2, 0.55, matCraneDark, true);
+        wb.addBox(1.0, 9.45, gz, 16.0, 0.52, 0.56, matGrappleCyan, true);
+        // Warm gangway deck lamps mounted on both portal posts
+        wb.addBox(-6.6, 8.6, gz, 0.78, 0.42, 0.78, matFloodWarm, false);
+        wb.addBox(8.6, 8.6, gz, 0.78, 0.42, 0.78, matFloodWarm, false);
+      }
+
+      // -----------------------------------------------------------------------
+      // 4. EAST HALF: AUTHENTIC MOORED CONTAINER FREIGHTER "MV IRONCLAD" (x: +8..+54, z: -47.5..+45.5)
+      //    Inspired by real Panamax container vessels & CoD Wet Work / Manifest deck anatomy:
+      //    - V-tapered flared bow + bulbous prow + raised Forecastle deck (y = +3.2m)
+      //    - Port & Starboard outer walkways + rubber dock fenders + taut mooring lines
+      //    - 3 cargo hatch bays + twin steel Lashing Bridges flush with moving crane roof (y = +5.2m)
+      //    - Starboard pedestal deck crane + davit rescue lifeboats
+      //    - Towering 4-tier Accommodation Superstructure, cantilevered Bridge Wings,
+      //      enterable panoramic Wheelhouse & swept crimson-and-black smokestack funnel!
+      // -----------------------------------------------------------------------
+
+      // --- 4A. Parallel Mid-Ship Hull & Deck (z: -31..+38, top y = +1.0m) ---
+      wb.addBox(31.0, -1.6, 3.5, 46.0, 5.2, 69.0, matShipDeck, true);
+      // Two-tone maritime hull skin (dark steel freeboard + oxide-red lower waterline + white sheer rub-rail)
+      for (const hx of [7.82, 54.18]) {
+        wb.addBox(hx, -0.18, 3.5, 0.32, 2.36, 69.0, matHull, false);
+        wb.addBox(hx, -2.22, 3.5, 0.34, 1.72, 69.0, matHullStripe, false);
+      }
+      wb.addBox(7.64, 0.94, 3.5, 0.08, 0.22, 69.0, matWhiteTrim, false);
+      wb.addBox(54.36, 0.94, 3.5, 0.08, 0.22, 69.0, matWhiteTrim, false);
+      // Black rubber berth fenders cushioning port hull against the concrete dock
+      for (const fz of [-22.0, -13.0, -4.0, 4.0, 13.0, 22.0]) {
+        wb.addBox(7.34, -0.35, fz, 0.62, 1.6, 1.9, matCraneDark, false);
+      }
+      // Yellow mooring bollards on West Dock + taut mooring hawsers tying ship bow & stern to quay
+      for (const bz of [-40.0, -34.0, 35.0, 42.0]) {
+        wb.addBox(-6.9, 0.45, bz, 0.85, 0.9, 0.85, matHazard, true);
+      }
+      wb.addRamp([-6.9, 0.58, -40.0], [13.5, 3.45, -35.5], 0.14, matCraneDark, 0.14);
+      wb.addRamp([-6.9, 0.58, -34.0], [8.2, 1.55, -24.5], 0.14, matCraneDark, 0.14);
+      wb.addRamp([-6.9, 0.58, 42.0], [10.4, 1.65, 41.5], 0.14, matCraneDark, 0.14);
+      wb.addRamp([-6.9, 0.58, 35.0], [8.2, 1.55, 32.5], 0.14, matCraneDark, 0.14);
+
+      // --- 4B. Sculpted V-Tapered Bow, Bulbous Prow & Raised Forecastle Deck (z: -47.5..-31, y = +3.2m) ---
+      // Stepped walkable Forecastle deck plates cleanly inscribed inside the angled V-bow hull plates
+      const bowTiers = [
+        { z: -32.75, sz: 3.5, w: 41.2 },
+        { z: -36.25, sz: 3.5, w: 31.4 },
+        { z: -39.75, sz: 3.5, w: 21.6 },
+        { z: -43.25, sz: 3.5, w: 12.0 },
+        { z: -46.00, sz: 2.0, w: 4.8 }
+      ];
+      for (const bt of bowTiers) {
+        wb.addBox(31.0, -0.5, bt.z, bt.w, 7.4, bt.sz, matShipDeck, true);
+      }
+      // Angled Port & Starboard V-prow hull flare walls + raised wave-breaking bow bulwarks (y = -3.1..+4.55)
+      const bowLen = Math.hypot(22.6, 16.5);
+      const bowYawPort = Math.atan2(22.6, -16.5);
+      const bowYawStbd = Math.atan2(-22.6, -16.5);
+      // Port V-bow hull + waterline + white trim + raised bulwark
+      wb.addRotBox(19.5, 0.85, -39.25, 0.72, 4.6, bowLen, bowYawPort, matHull, true);
+      wb.addRotBox(19.5, -2.22, -39.25, 0.76, 1.72, bowLen, bowYawPort, matHullStripe, false);
+      wb.addRotBox(19.5, 3.85, -39.25, 0.68, 1.35, bowLen, bowYawPort, matHull, true);
+      wb.addRotBox(19.35, 3.22, -39.25, 0.12, 0.24, bowLen, bowYawPort, matWhiteTrim, false);
+      // Starboard V-bow hull + waterline + white trim + raised bulwark
+      wb.addRotBox(42.5, 0.85, -39.25, 0.72, 4.6, bowLen, bowYawStbd, matHull, true);
+      wb.addRotBox(42.5, -2.22, -39.25, 0.76, 1.72, bowLen, bowYawStbd, matHullStripe, false);
+      wb.addRotBox(42.5, 3.85, -39.25, 0.68, 1.35, bowLen, bowYawStbd, matHull, true);
+      wb.addRotBox(42.65, 3.22, -39.25, 0.12, 0.24, bowLen, bowYawStbd, matWhiteTrim, false);
+      // Stem nose cap & signature oxide-red Bulbous Bow jutting out at waterline
+      wb.addBox(31.0, 1.0, -47.2, 2.4, 7.2, 1.6, matHull, true);
+      wb.addBox(31.0, -2.2, -48.6, 3.4, 1.65, 4.2, matHullStripe, false);
+
+      // Forecastle hardware: wave-breaker shield, twin anchor windlass winches, bollards & raked forward mast
+      wb.addBox(31.0, 3.92, -32.6, 11.6, 1.44, 0.55, matHull, true);
+      wb.addBox(24.5, 3.88, -37.2, 2.8, 1.36, 2.2, matCraneDark, true);
+      wb.addBox(37.5, 3.88, -37.2, 2.8, 1.36, 2.2, matCraneDark, true);
+      wb.addBox(31.0, 3.82, -41.5, 2.6, 1.24, 2.0, matCover, true);
+      // Forward Bow Mast + Crow's-nest + Cyan Grapple Crossarm (y = 14.6m)
+      wb.addBox(31.0, 9.8, -44.2, 0.95, 13.2, 0.95, matBridge, true);
+      wb.addBox(31.0, 14.6, -44.2, 14.0, 0.52, 0.52, matGrappleCyan, true);
+      wb.addBox(31.0, 16.4, -44.2, 3.2, 0.45, 2.0, matWhiteTrim, false);
+      // Twin clean steel staircases from Main Deck (y = 1.0) up to Raised Forecastle (y = 3.2)
+      wb.addStaircase(16.5, 1.0, -25.2, 16.5, 3.2, -31.0, 3.4, matGangway);
+      wb.addStaircase(45.5, 1.0, -25.2, 45.5, 3.2, -31.0, 3.4, matGangway);
+
+      // --- 4C. Tapered Stern Transom & Aft Mooring Poop Deck (z: +38..+45.5, y = +1.0m) ---
+      wb.addBox(31.0, -1.6, 40.25, 42.4, 5.2, 4.5, matShipDeck, true);
+      wb.addBox(31.0, -1.6, 44.0, 35.6, 5.2, 3.0, matShipDeck, true);
+      // Angled stern quarter hull plates + flat maritime transom
+      const sternLen = Math.hypot(5.2, 7.6);
+      wb.addRotBox(10.6, -0.3, 41.8, 0.65, 3.8, sternLen, Math.atan2(5.2, 7.6), matHull, true);
+      wb.addRotBox(51.4, -0.3, 41.8, 0.65, 3.8, sternLen, Math.atan2(-5.2, 7.6), matHull, true);
+      wb.addBox(31.0, -0.1, 45.65, 35.6, 3.6, 0.55, matHull, true);
+      wb.addBox(31.0, -2.22, 45.68, 35.6, 1.72, 0.58, matHullStripe, false);
+      wb.addBox(31.0, 1.68, 45.35, 35.2, 1.36, 0.45, matHull, true);
+      // Aft mooring winches on stern poop deck
+      wb.addBox(23.0, 1.62, 43.2, 2.8, 1.24, 1.8, matCraneDark, true);
+      wb.addBox(39.0, 1.62, 43.2, 2.8, 1.24, 1.8, matCraneDark, true);
+
+      // --- 4D. Port & Starboard Outer Gunwales (Wet Work Flank Walkways!) ---
+      // Continuous Starboard safety bulwark (x = 53.65, z = -30.8..+37.8)
+      wb.addBox(53.65, 1.68, 3.5, 0.62, 1.36, 68.6, matHull, true);
+      wb.addBox(53.65, 2.40, 3.5, 0.38, 0.14, 68.6, matWhiteTrim, false);
+      // Port dock-facing bulwark cleanly split for North Gangway (z=-28), Mid Crane Lip (z=-7.5..+7.5), South Gangway (z=+28)
+      wb.addBox(8.35, 1.58, -16.4, 0.60, 1.16, 17.8, matHull, true);
+      wb.addBox(8.35, 1.58, 16.4, 0.60, 1.16, 17.8, matHull, true);
+      wb.addBox(8.35, 1.58, 34.3, 0.60, 1.16, 7.4, matHull, true);
+      // Mid dock-facing open grapple lip at z ∈ [-7.5, +7.5]
+      wb.addBox(8.18, 1.04, 0.0, 0.34, 0.08, 14.8, matGrappleCyan, false);
+
+      // --- 4E. Cargo Hold Hatch Bays, Multi-Stack Containers & Twin Steel Lashing Bridges ---
+      // BAY 01 (North Hold, z: -24.5..-12.5): 3 longitudinal rows with clean 6m Wet Work combat alleys!
+      // Raised hatch coaming curb trim framing Bay 01
+      wb.addBox(31.2, 1.12, -24.75, 31.6, 0.24, 0.35, matCraneDark, false);
+      addShippingContainerBox(19.5, 1.0, -18.5, 0, matContRed, true, 12.0, 4.4, 4.2, false);
+      addShippingContainerBox(30.0, 1.0, -18.5, 0, matContTeal, true, 12.0, 4.4, 4.2, false);
+      // Starboard stair-stepped 2-tier container stack (Tier-1 Closed + Tier-2 Open Walk-Through + Wallrun Panel)
+      addShippingContainerBox(41.5, 1.0, -18.5, 0, matContNavy, false, 12.0, 4.4, 4.2, false);
+      addShippingContainerBox(41.5, 5.2, -18.5, 0, matContOchre, true, 12.0, 4.4, 4.2, true);
+      wb.addBox(39.18, 7.3, -18.5, 0.24, 3.8, 11.4, matWallrun, true);
+      // High outer starboard 3-tier landmark stack on Bay 01/03 edge (iconic freighter silhouette + grapple anchor)
+      addShippingContainerBox(46.3, 1.0, -18.5, 0, matContGreen, false, 12.0, 4.2, 4.2, false);
+      addShippingContainerBox(46.3, 5.2, -18.5, 0, matContRed, false, 12.0, 4.2, 4.2, false);
+      addShippingContainerBox(46.3, 9.4, -18.5, 0, matContTeal, false, 12.0, 4.2, 4.2, false);
+      wb.addBox(44.15, 13.66, -18.5, 0.20, 0.18, 11.8, matGrappleCyan, false);
+
+      // BAY 03 (South Hold, z: +12.5..+24.5): symmetrical container rows with fresh landmark colors!
+      wb.addBox(31.2, 1.12, 24.75, 31.6, 0.24, 0.35, matCraneDark, false);
+      addShippingContainerBox(19.5, 1.0, 18.5, 0, matContNavy, true, 12.0, 4.4, 4.2, false);
+      addShippingContainerBox(30.0, 1.0, 18.5, 0, matContOchre, true, 12.0, 4.4, 4.2, false);
+      addShippingContainerBox(41.5, 1.0, 18.5, 0, matContGreen, false, 12.0, 4.4, 4.2, false);
+      addShippingContainerBox(41.5, 5.2, 18.5, 0, matContTeal, true, 12.0, 4.4, 4.2, true);
+      wb.addBox(39.18, 7.3, 18.5, 0.24, 3.8, 11.4, matWallrun, true);
+      addShippingContainerBox(46.3, 1.0, 18.5, 0, matContOchre, false, 12.0, 4.2, 4.2, false);
+      addShippingContainerBox(46.3, 5.2, 18.5, 0, matContNavy, false, 12.0, 4.2, 4.2, false);
+      addShippingContainerBox(46.3, 9.4, 18.5, 0, matContRed, false, 12.0, 4.2, 4.2, false);
+      wb.addBox(44.15, 13.66, 18.5, 0.20, 0.18, 11.8, matGrappleCyan, false);
+
+      // TWIN STEEL LASHING BRIDGES (z = -10.5 & z = +10.5, y = +5.2m — flush with landed Crane Container Roof!)
+      for (const lz of [-10.5, 10.5]) {
+        const innerSign = lz < 0 ? 1 : -1;
+        wb.addThinDeck(29.8, 5.2, lz, 35.2, 3.2, matGangway, 0.44);
+        // Steel H-trestle columns supporting Lashing Bridge cleanly between container alleys
+        for (const tx of [14.8, 25.0, 35.5, 45.8]) {
+          wb.addBox(tx, 2.88, lz, 0.55, 3.76, 0.55, matCraneDark, true);
+        }
+        // Yellow industrial handrails overlooking Mid Bay (with 5m jump gap at x ∈ [16.5, 21.5] onto Crane Roof!)
+        wb.addBox(14.3, 5.78, lz + innerSign * 1.48, 4.2, 1.12, 0.24, matHazard, true);
+        wb.addBox(34.4, 5.78, lz + innerSign * 1.48, 25.8, 1.12, 0.24, matHazard, true);
+        // Clean steel staircase from Port-side deck (x = 13.6, leaving x = 8.6..12.3 Port Walkway clear!)
+        wb.addStaircase(13.6, 1.0, lz - innerSign * 9.0, 13.6, 5.2, lz - innerSign * 1.6, 2.6, matGangway);
+      }
+
+      // BAY 02 (Mid-Ship Crane Drop Bay, z: -8.5..+8.5):
+      // Port Half: Clear Crane Drop Hatch Pad (x = +19.0, z = 0, y = +1.0) with corner cell-guide posts!
+      wb.addBox(SHIP_PAD_X, 1.02, -6.2, 5.8, 0.04, 0.36, matHazard, false);
+      wb.addBox(SHIP_PAD_X, 1.02, 6.2, 5.8, 0.04, 0.36, matHazard, false);
+      wb.addBox(SHIP_PAD_X - 2.75, 1.02, 0, 0.36, 0.04, 12.0, matHazard, false);
+      wb.addBox(SHIP_PAD_X + 2.75, 1.02, 0, 0.36, 0.04, 12.0, matHazard, false);
+      for (const gx of [SHIP_PAD_X - 2.75, SHIP_PAD_X + 2.75]) {
+        for (const gz of [-6.2, 6.2]) {
+          wb.addBox(gx, 1.9, gz, 0.42, 1.8, 0.42, matHazard, true);
+        }
+      }
+      // Mid-Ship angled open container + tactical cargo hatch crates + elevated Starboard Link Catwalk (y = +5.2m)
+      addShippingContainerBox(33.2, 1.0, 0.0, 0.18, matContGreen, true, 10.6, 4.4, 4.2, false);
+      wb.addBox(25.2, 1.64, -5.2, 3.0, 1.28, 2.2, matCover, true);
+      wb.addBox(25.2, 1.64, 5.2, 3.0, 1.28, 2.2, matCover, true);
+      wb.addThinDeck(41.5, 5.2, 0.0, 4.4, 17.8, matGangway, 0.44);
+      wb.addBox(39.4, 5.78, 0.0, 0.24, 1.12, 16.6, matHazard, true);
+
+      // Shipboard Pedestal Deck Crane on Starboard Mid-Coaming (x = 50.2, z = 0) — iconic silhouette + East grapple anchor!
+      wb.addBox(50.2, 7.6, 0.0, 2.6, 13.2, 2.6, matCraneYel, true);
+      wb.addBox(50.2, 13.2, -1.6, 2.8, 2.2, 1.6, matCraneDark, false);
+      wb.addRamp([50.2, 14.0, 0.0], [34.0, 21.8, -5.5], 0.95, matCraneYel, 0.95);
+      wb.addBox(34.6, 20.9, -5.3, 1.6, 0.8, 1.6, matGrappleCyan, true);
+
+      // Tactical deck crates on Port & Starboard outer walkways (Wet Work flank cover)
+      for (const wz of [-21.0, -5.0, 5.0, 21.0]) {
+        wb.addBox(10.6, 1.58, wz, 1.8, 1.16, 2.4, matCover, true);
+        wb.addBox(50.6, 1.58, wz, 2.2, 1.16, 2.6, matCover, true);
+      }
+
+      // --- 4F. Towering 4-Tier Stern Accommodation Superstructure, Bridge Wings & Swept Red Funnel ---
+      // TIER 1 (Main Deck Under-Bridge Cargo Passage & Machinery Casing, y = 1.0..5.4)
+      wb.addBox(31.0, 3.2, 37.8, 25.0, 4.4, 5.6, matBridge, true);
+      for (const cx of [14.0, 20.2, 31.0, 41.8, 48.0]) {
+        wb.addBox(cx, 2.92, 30.2, 0.72, 3.84, 0.72, matBridge, true);
+      }
+      wb.addBox(14.0, 2.92, 43.8, 0.72, 3.84, 0.72, matBridge, true);
+      wb.addBox(48.0, 2.92, 43.8, 0.72, 3.84, 0.72, matBridge, true);
+      // Twin clear steel staircases rising from Bay 03 alleys (z=22) up to Tier 2 Boat Deck (z=29.5, y=5.4)
+      wb.addStaircase(24.8, 1.0, 22.0, 24.8, 5.4, 29.5, 3.4, matGangway);
+      wb.addStaircase(36.0, 1.0, 22.0, 36.0, 5.4, 29.5, 3.4, matGangway);
+
+      // TIER 2 (Officer Boat Deck, Enterable Deckhouse & Outboard Orange Davit Lifeboats, y = 5.4..9.8)
+      wb.addThinDeck(31.0, 5.4, 37.0, 36.0, 15.0, matBridge, 0.55);
+      // Waist-high North Boat Deck overlook coamings (open center sightline)
+      wb.addBox(19.6, 5.96, 29.68, 12.8, 1.12, 0.34, matWhiteTrim, true);
+      wb.addBox(42.4, 5.96, 29.68, 12.8, 1.12, 0.34, matWhiteTrim, true);
+      // Enterable Tier-2 Deckhouse with wrap-around doors & forward panoramic overlook windows
+      wb.addBuilding(31.0, 5.4, 36.2, 24.0, 4.4, 7.6, {
+        wallMat: matBridge, roofMat: matBridgeRoof, trimMat: matCraneDark,
+        floor: false, roof: true, parapetH: 0,
+        doors: [
+          { side: 'N', offset: 0, width: 4.8, height: 3.4 },
+          { side: 'W', offset: 0, width: 3.8, height: 3.4 },
+          { side: 'E', offset: 0, width: 3.8, height: 3.4 }
+        ],
+        windows: [
+          { side: 'N', offset: -7.5, width: 5.2, sillH: 1.0, headH: 3.1 },
+          { side: 'N', offset: 7.5, width: 5.2, sillH: 1.0, headH: 3.1 }
+        ]
+      });
+      // Outboard bright-orange rescue lifeboats slung in steel davits on Port & Starboard Boat Deck
+      for (const side of [-1, 1]) {
+        const lbx = 31.0 + side * 21.8;
+        wb.addBox(lbx, 6.2, 35.6, 2.2, 1.8, 7.6, matLifeboat, false);
+        wb.addBox(lbx, 7.15, 35.6, 1.6, 0.55, 5.2, matWhiteTrim, false);
+        wb.addBox(31.0 + side * 19.6, 6.4, 32.8, 2.6, 0.42, 0.42, matCraneDark, false);
+        wb.addBox(31.0 + side * 19.6, 6.4, 38.4, 2.6, 0.42, 0.42, matCraneDark, false);
+      }
+      // Twin exterior companionway stairs rising from Aft Boat Deck (z=44, y=5.4) up to Tier 3 Bridge Wings (z=37.1, y=9.8)
+      wb.addStaircase(16.0, 5.4, 44.0, 16.0, 9.8, 37.1, 3.0, matGangway);
+      wb.addStaircase(46.0, 5.4, 44.0, 46.0, 9.8, 37.1, 3.0, matGangway);
+
+      // TIER 3 (Iconic Full-Beam Cantilevered Bridge Wings & Enterable Panoramic Wheelhouse, y = 9.8..13.8)
+      // Port & Starboard Cantilevered Bridge Wings jutting all the way out over the ship sides (x: 7.2..54.8!)
+      wb.addThinDeck(13.0, 9.8, 34.3, 11.6, 5.6, matBridge, 0.52);
+      wb.addThinDeck(49.0, 9.8, 34.3, 11.6, 5.6, matBridge, 0.52);
+      wb.addThinDeck(31.0, 9.8, 31.0, 24.4, 2.4, matBridge, 0.52); // Forward bridge apron walkway
+      // Angled under-wing structural support struts tying Bridge Wings back to Tier-2 Superstructure
+      wb.addRamp([18.6, 6.2, 34.3], [8.2, 9.3, 34.3], 0.65, matBridge, 0.65);
+      wb.addRamp([43.4, 6.2, 34.3], [53.8, 9.3, 34.3], 0.65, matBridge, 0.65);
+      // Crisp white bridge-wing tip windbreaks & low grapple lips
+      wb.addBox(7.45, 10.42, 34.3, 0.45, 1.24, 5.4, matWhiteTrim, true);
+      wb.addBox(54.55, 10.42, 34.3, 0.45, 1.24, 5.4, matWhiteTrim, true);
+      wb.addBox(13.0, 10.38, 31.65, 10.8, 1.14, 0.34, matWhiteTrim, true);
+      wb.addBox(49.0, 10.38, 31.65, 10.8, 1.14, 0.34, matWhiteTrim, true);
+      wb.addBox(7.24, 9.84, 34.3, 0.14, 0.24, 5.4, matGrappleCyan, false);
+      // Enterable Navigation Wheelhouse with giant forward grapple-through panoramic windows!
+      wb.addBuilding(31.0, 9.8, 35.1, 22.0, 4.0, 5.8, {
+        wallMat: matBridge, roofMat: matBridgeRoof, trimMat: matCraneDark,
+        floor: false, roof: true, parapetH: 0.78,
+        doors: [
+          { side: 'W', offset: 0, width: 3.4, height: 3.0 },
+          { side: 'E', offset: 0, width: 3.4, height: 3.0 }
+        ],
+        windows: [
+          { side: 'N', offset: -5.2, width: 7.2, sillH: 1.0, headH: 3.0 },
+          { side: 'N', offset: 5.2, width: 7.2, sillH: 1.0, headH: 3.0 },
+          { side: 'S', offset: 0, width: 6.8, sillH: 1.1, headH: 2.9 }
+        ]
+      });
+      // Interior Helm / Radar Console tactical cover inside Wheelhouse
+      wb.addBox(31.0, 10.36, 33.1, 5.6, 1.12, 1.2, matCraneDark, true);
+
+      // TIER 4 (Compass Roof Deck, Swept Crimson/Black Diesel Funnel & Tall Radar Mast, y = 13.8..24.4)
+      // Grounded Engine Exhaust Casing & Swept-Back Maritime Funnel (x = 31, z = 40.8, y = 5.4..22.2)
+      wb.addBox(31.0, 7.6, 41.2, 6.2, 4.4, 3.8, matBridge, true);
+      wb.addBox(31.0, 12.2, 41.0, 5.8, 4.8, 4.4, matFunnelRed, true);
+      wb.addBox(31.0, 16.8, 41.4, 5.2, 4.4, 4.0, matFunnelRed, true);
+      wb.addBox(31.0, 18.6, 41.4, 5.32, 0.55, 4.12, matWhiteTrim, false); // Shipping line stripe
+      wb.addBox(31.0, 20.4, 41.7, 4.8, 2.8, 3.6, matCraneDark, true); // Black exhaust cowl
+      wb.addBox(29.8, 22.3, 41.8, 0.85, 1.2, 0.85, matCraneDark, false); // Twin exhaust pipes
+      wb.addBox(32.2, 22.3, 41.8, 0.85, 1.2, 0.85, matCraneDark, false);
+      // Tall Radar & Communications Mast atop Compass Roof (y = 13.8..24.4) + Cyan Grapple Crossbar
+      wb.addBox(31.0, 19.0, 34.8, 1.15, 10.4, 1.15, matWhiteTrim, true);
+      wb.addBox(31.0, 18.2, 34.4, 16.0, 0.52, 0.52, matGrappleCyan, true);
+      wb.addBox(31.0, 21.4, 34.8, 7.6, 0.36, 0.36, matWhiteTrim, false);
+      wb.addBox(31.0, 23.6, 34.8, 4.8, 0.28, 0.65, matCraneDark, false); // Top radar scanner bar
+      wb.addBox(31.0, 24.45, 34.8, 0.72, 0.72, 0.72, matBeaconRed, false); // Masthead aviation beacon
+      wb.addBox(31.0, 16.95, -44.2, 0.65, 0.65, 0.65, matBeaconRed, false); // Forward bow mast beacon
+      wb.addBox(34.6, 21.65, -5.3, 0.62, 0.62, 0.62, matBeaconRed, false); // Starboard deck crane tip beacon
+      wb.addBox(25.2, 15.0, 35.0, 1.8, 1.8, 1.8, matWhiteTrim, false); // Port satcom radome
+      wb.addBox(36.8, 15.0, 35.0, 1.8, 1.8, 1.8, matWhiteTrim, false); // Stbd satcom radome
+      // Authentic Maritime Navigation Running Lights on Bridge Wings (Port = Red, Starboard = Green)
+      wb.addBox(7.45, 11.35, 31.7, 0.55, 0.58, 0.55, matBeaconRed, false);
+      wb.addBox(54.55, 11.35, 31.7, 0.55, 0.58, 0.55, matBeaconGreen, false);
+      // Warm Deck Floodlights & Interior Bridge Ceiling Illumination (dramatic Wet Work storm glow)
+      wb.addBox(24.0, 13.55, 31.92, 2.2, 0.42, 0.22, matFloodWarm, false);
+      wb.addBox(38.0, 13.55, 31.92, 2.2, 0.42, 0.22, matFloodWarm, false);
+      wb.addBox(31.0, 13.48, 35.1, 14.0, 0.16, 1.2, matFloodWarm, false); // Wheelhouse interior glow
+      wb.addBox(31.0, 9.48, 36.2, 16.0, 0.16, 1.2, matFloodWarm, false); // Deckhouse interior glow
+      // Vessel Nameplate atop Wheelhouse brow facing North down the cargo bays
+      art.addSignBoard(wb, 31.0, 14.55, 31.95, 11.4, 1.85, Math.PI, '#1b2836', '#eef4fa', 'MV IRONCLAD', 'PORT OF ROTTERDAM');
+      // Orange rescue life-rings mounted along Port & Starboard gunwales
+      for (const rz of [-16.0, 16.0]) {
+        wb.addBox(8.72, 1.65, rz, 0.16, 0.78, 0.78, matLifeboat, false);
+        wb.addBox(53.28, 1.65, rz, 0.16, 0.78, 0.78, matLifeboat, false);
+      }
+
+      // -----------------------------------------------------------------------
+      // 5. LIVE OVERHEAD PORT GANTRY CRANE (z = 0, spans Dock -> Ship)
+      // -----------------------------------------------------------------------
+      // Four grounded portal legs planted on West Dock (z = ±10.2, completely clear of moving container z ∈ [-5.6, +5.6])
+      for (const lx of [-15.8, -7.2]) {
+        for (const lz of [-10.2, 10.2]) {
+          wb.addBox(lx, 0.4, lz, 2.0, 0.8, 2.0, matCraneDark, true);
+          wb.addBox(lx, 8.3, lz, 1.15, 15.0, 1.15, matCraneYel, true);
+        }
+        // High portal cross-header sitting strictly beneath boom girders (y = 15.35..16.15)
+        wb.addBox(lx, 15.75, 0.0, 1.25, 0.8, 21.6, matCraneYel, true);
+      }
+      // Outer portal side tie-beams along z = ±10.2 (clear of container sweep)
+      for (const lz of [-10.2, 10.2]) {
+        wb.addBox(-11.5, 6.8, lz, 7.45, 0.9, 0.9, matCraneYel, true);
+        wb.addBox(-11.5, 14.6, lz, 7.45, 0.9, 0.9, matCraneYel, true);
+      }
+      // Twin cantilevered horizontal boom girders (x: -24..+30, y = 16.75, z = ±3.2) + cyan grapple undersides
+      for (const bz of [-3.2, 3.2]) {
+        wb.addBox(3.0, 16.75, bz, 54.0, 1.2, 1.0, matCraneYel, true);
+        wb.addBox(3.0, 16.05, bz, 53.6, 0.22, 0.66, matGrappleCyan, true);
+      }
+      // Boom end tie-bars
+      wb.addBox(-23.6, 16.75, 0.0, 0.9, 1.1, 5.4, matCraneYel, true);
+      wb.addBox(29.6, 16.75, 0.0, 0.9, 1.1, 5.4, matCraneYel, true);
+      // Crane A-Frame Apex Masts & Diagonal Tension Stays
+      for (const bz of [-3.2, 3.2]) {
+        wb.addBox(-11.5, 20.85, bz, 1.1, 7.0, 1.0, matCraneYel, true);
+        wb.addRamp([-11.5, 24.2, bz], [29.2, 17.35, bz], 0.34, matCraneDark, 0.34);
+        wb.addRamp([-11.5, 24.2, bz], [-23.4, 17.35, bz], 0.34, matCraneDark, 0.34);
+      }
+      wb.addBox(-11.5, 24.1, 0.0, 1.1, 0.9, 5.4, matCraneYel, true);
+      // Red aviation warning beacons atop Gantry Crane A-frame apex
+      wb.addBox(-11.5, 24.85, -3.2, 0.68, 0.68, 0.68, matBeaconRed, false);
+      wb.addBox(-11.5, 24.85, 3.2, 0.68, 0.68, 0.68, matBeaconRed, false);
+      // Gantry Portal Warning Signs facing North & South
+      art.addSignBoard(wb, -11.5, 14.6, -10.95, 6.4, 1.5, Math.PI, '#232b34', '#f2c12e', 'GANTRY 04', 'LIVE LOAD ZONE');
+      art.addSignBoard(wb, -11.5, 14.6, 10.95, 6.4, 1.5, 0, '#232b34', '#f2c12e', 'GANTRY 04', 'LIVE LOAD ZONE');
+      // Operator cab mounted on South portal leg (clear of moving container) + warm cab window glow
+      wb.addBox(-7.2, 13.6, 11.4, 3.2, 2.6, 2.4, matCraneYel, true);
+      wb.addBox(-5.56, 13.7, 11.4, 0.14, 1.3, 1.8, matFloodWarm, false);
+
+      // --- Dynamic Kinematic Crane Rig (Trolley + 4 Cables + Spreader + Rideable Walk-Through Container) ---
+      const initPose = sampleCranePose(0);
+      const cx0 = initPose.x;
+      const cy0 = initPose.y;
+      const TROLLEY_Y = 15.65;
+
+      const trolleyMesh = wb.addBox(cx0, TROLLEY_Y, 0.0, 4.8, 0.65, 7.2, matCraneDark, false);
+      const trolleyLight = wb.addBox(cx0, TROLLEY_Y - 0.36, 0.0, 1.8, 0.14, 2.6, matFloodWarm, false);
+      const spreaderMesh = wb.addBox(cx0, cy0 + 4.42, 0.0, 4.9, 0.44, 11.4, matCraneYel, false);
+      // 4 dynamically scaled steel hoist cables connecting trolley bottom (y=15.32) to spreader top (y=cy+4.64)
+      const cableOffsets = [[-2.0, -4.8], [2.0, -4.8], [-2.0, 4.8], [2.0, 4.8]];
+      const cableMeshes = cableOffsets.map(([ox, oz]) =>
+        wb.addBox(cx0 + ox, 10.0, oz, 0.12, 1.0, 0.12, matCraneDark, false)
+      );
+
+      // 4-part rideable, walk-through, grappleable weathered orange container collider assembly
+      const cFloor = wb.addBox(cx0, cy0 + 0.09, 0.0, 4.6, 0.18, 11.2, matCranePayload, true);
+      const cRoof = wb.addBox(cx0, cy0 + 4.06, 0.0, 4.6, 0.28, 11.2, matCranePayload, true);
+      const cWallW = wb.addBox(cx0 - 2.16, cy0 + 2.05, 0.0, 0.28, 3.74, 11.2, matCranePayload, true);
+      const cWallE = wb.addBox(cx0 + 2.16, cy0 + 2.05, 0.0, 0.28, 3.74, 11.2, matCranePayload, true);
+      const cLipW = wb.addBox(cx0 - 2.34, cy0 + 4.08, 0.0, 0.12, 0.22, 11.2, matGrappleCyan, false);
+      const cLipE = wb.addBox(cx0 + 2.34, cy0 + 4.08, 0.0, 0.12, 0.22, 11.2, matGrappleCyan, false);
+
+      // Lightweight 1-draw-call Wet Work slanted storm rain curtain (two tiled 14m bands for seamless wrap)
+      let rainMesh = null;
+      if (typeof THREE !== 'undefined' && THREE && wb.group && !wb.isPreview) {
+        const dropCount = 320;
+        const positions = new Float32Array(dropCount * 2 * 2 * 3);
+        let seed = 48291;
+        const rnd = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        let ptr = 0;
+        for (let i = 0; i < dropCount; i++) {
+          const rx = -68 + rnd() * 130;
+          const ry = rnd() * 14;
+          const rz = -52 + rnd() * 104;
+          const len = 0.85 + rnd() * 0.65;
+          const slantX = 0.16;
+          for (let band = 0; band < 2; band++) {
+            const by = ry + band * 14;
+            positions[ptr++] = rx;
+            positions[ptr++] = by;
+            positions[ptr++] = rz;
+            positions[ptr++] = rx + slantX;
+            positions[ptr++] = by - len;
+            positions[ptr++] = rz;
+          }
+        }
+        const rainGeo = new THREE.BufferGeometry();
+        rainGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const rainMat = new THREE.LineBasicMaterial({
+          color: 0xc8deee,
+          transparent: true,
+          opacity: 0.22,
+          depthWrite: false
+        });
+        rainMesh = new THREE.LineSegments(rainGeo, rainMat);
+        rainMesh.frustumCulled = false;
+        wb.group.add(rainMesh);
+      }
+
+      const moveSolid = typeof wb.updateMovingSolid === 'function' ? wb.updateMovingSolid : null;
+
+      function applyCranePose(tSec, resetDelta) {
+        const pose = sampleCranePose(tSec);
+        const cx = pose.x;
+        const cy = pose.y;
+        const cableTop = TROLLEY_Y - 0.32;
+        const cableBot = cy + 4.62;
+        const cableLen = Math.max(0.2, cableTop - cableBot);
+        const cableMidY = (cableTop + cableBot) * 0.5;
+
+        if (moveSolid) {
+          moveSolid(cFloor, cx, cy + 0.09, 0.0, resetDelta);
+          moveSolid(cRoof, cx, cy + 4.06, 0.0, resetDelta);
+          moveSolid(cWallW, cx - 2.16, cy + 2.05, 0.0, resetDelta);
+          moveSolid(cWallE, cx + 2.16, cy + 2.05, 0.0, resetDelta);
+          moveSolid(trolleyMesh, cx, TROLLEY_Y, 0.0, true);
+          moveSolid(trolleyLight, cx, TROLLEY_Y - 0.36, 0.0, true);
+          moveSolid(spreaderMesh, cx, cy + 4.42, 0.0, true);
+          moveSolid(cLipW, cx - 2.34, cy + 4.08, 0.0, true);
+          moveSolid(cLipE, cx + 2.34, cy + 4.08, 0.0, true);
+        }
+
+        for (let i = 0; i < cableMeshes.length; i++) {
+          const cm = cableMeshes[i];
+          if (!cm || !cm.position) continue;
+          const off = cableOffsets[i];
+          if (typeof cm.position.set === 'function') cm.position.set(cx + off[0], cableMidY, off[1]);
+          else { cm.position.x = cx + off[0]; cm.position.y = cableMidY; cm.position.z = off[1]; }
+          if (cm.scale && typeof cm.scale.set === 'function') cm.scale.set(1, cableLen, 1);
+          if (typeof cm.updateMatrix === 'function') cm.updateMatrix();
+          if (typeof cm.updateMatrixWorld === 'function') cm.updateMatrixWorld(true);
+        }
+
+        // Gentle ocean swell drift & seamless storm rain fall (zero per-frame allocations)
+        if (matWater && matWater.map && matWater.map.offset) {
+          matWater.map.offset.set((tSec * 0.016) % 1, (tSec * 0.009) % 1);
+        }
+        if (rainMesh) {
+          rainMesh.position.y = -((tSec * 22) % 14);
+        }
+
+        // Anti-crush safeguard: if container descends onto a standing player on either pad, pop them cleanly inside or aside
+        if (!resetDelta && typeof player !== 'undefined' && player && player.pos) {
+          const px = player.pos.x;
+          const py = player.pos.y;
+          const pz = player.pos.z;
+          if (Math.abs(px - cx) < 2.55 && Math.abs(pz) < 5.75 && py < cy - 0.06 && py + 1.82 > cy) {
+            const padFloorY = cx < 0 ? DOCK_Y : SHIP_Y;
+            if (cy <= padFloorY + 0.45) {
+              player.pos.y = cy + 0.22;
+            } else {
+              player.pos.x = cx + (px >= cx ? 2.68 : -2.68);
+            }
+          }
+        }
+      }
+
+      // Position initial pose cleanly (mid-cycle in preview so the suspended container is immediately readable!)
+      const initialPreviewTime = wb.isPreview ? 8.5 : (Date.now() * 0.001);
+      applyCranePose(initialPreviewTime, true);
+      if (typeof wb.addDynamicUpdater === 'function') {
+        wb.addDynamicUpdater(applyCranePose);
+      }
+    }
+
+    // Team Alpha (South: Dock + Ship Stern/Bridge) vs Team Bravo (North: Ship Forecastle + Dock North)
+    // Opposing primary spawns [0]: (-34, 43) vs (+28, -36) => 100.4m apart (>= 90m scale requirement)
     const teamASpawns = [
-      { x: 0, y: 0.1, z: 72, yaw: Math.PI }, { x: -20, y: 0.1, z: 72, yaw: Math.PI },
-      { x: 20, y: 0.1, z: 72, yaw: Math.PI }, { x: -46, y: 0.1, z: 70, yaw: Math.PI },
-      { x: 46, y: 0.1, z: 70, yaw: Math.PI }, { x: -70, y: 0.1, z: 70, yaw: Math.PI },
-      { x: 74, y: 0.1, z: 70, yaw: Math.PI }, { x: -10, y: 0.1, z: 76, yaw: Math.PI },
-      { x: 10, y: 0.1, z: 76, yaw: Math.PI }, { x: -32, y: 0.1, z: 74, yaw: Math.PI },
-      { x: 32, y: 0.1, z: 74, yaw: Math.PI }, { x: 0, y: 0.1, z: 62, yaw: Math.PI }
+      { x: -34, y: 0.1, z: 43, yaw: Math.PI },
+      { x: -42, y: 0.1, z: 43, yaw: Math.PI },
+      { x: -57, y: 0.1, z: 41, yaw: Math.PI },
+      { x: -29, y: 0.1, z: 42, yaw: Math.PI },
+      { x: -13, y: 0.1, z: 42, yaw: Math.PI },
+      { x: -58, y: 0.1, z: 32, yaw: -Math.PI * 0.5 },
+      { x: 25, y: 1.1, z: 32, yaw: Math.PI },
+      { x: 37, y: 1.1, z: 32, yaw: Math.PI },
+      { x: 14, y: 1.1, z: 35, yaw: Math.PI },
+      { x: 48, y: 1.1, z: 35, yaw: Math.PI },
+      { x: 31, y: 5.5, z: 31, yaw: Math.PI },
+      { x: 31, y: 9.9, z: 35, yaw: Math.PI }
     ];
     const teamBSpawns = [
-      { x: 0, y: 0.1, z: -72, yaw: 0 }, { x: -20, y: 0.1, z: -72, yaw: 0 },
-      { x: 20, y: 0.1, z: -72, yaw: 0 }, { x: -46, y: 0.1, z: -70, yaw: 0 },
-      { x: 46, y: 0.1, z: -70, yaw: 0 }, { x: -70, y: 0.1, z: -70, yaw: 0 },
-      { x: 74, y: 0.1, z: -70, yaw: 0 }, { x: -10, y: 0.1, z: -76, yaw: 0 },
-      { x: 10, y: 0.1, z: -76, yaw: 0 }, { x: -32, y: 0.1, z: -74, yaw: 0 },
-      { x: 32, y: 0.1, z: -74, yaw: 0 }, { x: 0, y: 0.1, z: -62, yaw: 0 }
+      { x: 28, y: 3.3, z: -36, yaw: 0 },
+      { x: 34, y: 3.3, z: -36, yaw: 0 },
+      { x: 21, y: 3.3, z: -34, yaw: 0 },
+      { x: 41, y: 3.3, z: -34, yaw: 0 },
+      { x: 25, y: 1.1, z: -27, yaw: 0 },
+      { x: 36, y: 1.1, z: -27, yaw: 0 },
+      { x: -34, y: 0.1, z: -43, yaw: 0 },
+      { x: -42, y: 0.1, z: -43, yaw: 0 },
+      { x: -57, y: 0.1, z: -41, yaw: 0 },
+      { x: -29, y: 0.1, z: -42, yaw: 0 },
+      { x: -13, y: 0.1, z: -42, yaw: 0 },
+      { x: -58, y: 0.1, z: -32, yaw: -Math.PI * 0.5 }
     ];
     const ffaSpawns = [
       teamASpawns[0], teamBSpawns[0],
-      { x: -66, y: 0.2, z: 0, yaw: -Math.PI * 0.5 },
-      { x: -60, y: 5.9, z: 0, yaw: -Math.PI * 0.5 },
-      { x: 6, y: 5.9, z: 0, yaw: 0 },
-      { x: 68, y: 5.9, z: 0, yaw: Math.PI * 0.5 },
-      { x: 0, y: 0.2, z: 0, yaw: 0 },
-      { x: 86, y: 0.1, z: 0, yaw: Math.PI * 0.5 },
-      teamASpawns[4], teamBSpawns[4],
-      { x: -20, y: 0.2, z: -28, yaw: 0.3 },
-      { x: -20, y: 0.2, z: 28, yaw: Math.PI - 0.3 }
+      teamASpawns[6], teamBSpawns[6],
+      { x: -58, y: 0.1, z: 0, yaw: -Math.PI * 0.5 },
+      { x: -38, y: 0.1, z: -15, yaw: 0 },
+      { x: -38, y: 0.1, z: 15, yaw: Math.PI },
+      { x: -38, y: 4.5, z: 0, yaw: -Math.PI * 0.5 },
+      { x: 25, y: 1.1, z: 0, yaw: Math.PI * 0.5 },
+      { x: 30, y: 5.3, z: -10.5, yaw: 0 },
+      { x: 13, y: 9.9, z: 34, yaw: Math.PI * 0.5 },
+      { x: 31, y: 5.5, z: 31, yaw: Math.PI }
     ];
+
+    // Multi-tier bot navigation network across Shipment dock, both gangways, Forecastle, Wet Work walkways, Lashing Bridges & Bridge Deck
     const botNodes = [
-      { x: 0, y: 0.1, z: 68 }, { x: -66, y: 0.2, z: 34 }, { x: -66, y: 0.2, z: 0 },
-      { x: -66, y: 0.2, z: -34 }, { x: -60, y: 5.9, z: 0 }, { x: 6, y: 5.9, z: 0 },
-      { x: 68, y: 5.9, z: 0 }, { x: 0, y: 0.2, z: 0 }, { x: -20, y: 0.2, z: -28 },
-      { x: -20, y: 0.2, z: 28 }, { x: 84, y: 0.1, z: 0 }, { x: 0, y: 0.1, z: -68 }
+      { x: -38, y: 0.1, z: 42 }, { x: -57, y: 0.1, z: 10 }, { x: -57, y: 0.1, z: -10 },
+      { x: -38, y: 0.1, z: -42 }, { x: -38, y: 0.1, z: 0 }, { x: -38, y: 4.5, z: 0 },
+      { x: -26, y: 0.1, z: -28 }, { x: -26, y: 0.1, z: 28 },
+      { x: 1, y: 0.6, z: -28 }, { x: 1, y: 0.6, z: 28 },
+      { x: 11, y: 1.1, z: -28 }, { x: 11, y: 1.1, z: 0 }, { x: 11, y: 1.1, z: 28 },
+      { x: 31, y: 3.3, z: -36 }, { x: 25, y: 1.1, z: -26 }, { x: 25, y: 1.1, z: 0 }, { x: 25, y: 1.1, z: 26 },
+      { x: 50, y: 1.1, z: -18 }, { x: 50, y: 1.1, z: 18 },
+      { x: 28, y: 5.3, z: -10.5 }, { x: 41.5, y: 5.3, z: 0 }, { x: 28, y: 5.3, z: 10.5 },
+      { x: 31, y: 5.5, z: 31 }, { x: 31, y: 9.9, z: 35 }
     ];
 
     const radarZones = [
-      { x: -68, z: 0, w: 38, d: 92, color: 'rgba(98, 115, 130, 0.38)' }, // West Logistics Warehouse
-      { x: 6, z: 0, w: 114, d: 6, color: 'rgba(216, 147, 54, 0.36)' }, // Overhead Gantry Catwalk
-      { x: 68, z: 0, w: 22, d: 34, color: 'rgba(46, 110, 126, 0.38)' }, // Harbor Control House
-      { x: -20, z: -28, w: 16, d: 6, color: 'rgba(46, 110, 126, 0.34)' }, // NW Container
-      { x: -20, z: 28, w: 16, d: 6, color: 'rgba(201, 82, 59, 0.34)' }, // SW Container
-      { x: 0, z: 0, w: 18, d: 6, color: 'rgba(184, 73, 56, 0.38)' } // Mid Container
+      { x: -35, z: 0, w: 58, d: 96, color: 'rgba(155, 168, 180, 0.34)' }, // West Shipment Dock
+      { x: -38, z: 0, w: 17, d: 12, color: 'rgba(212, 150, 50, 0.44)' }, // Shipment Mid Cross-Hub
+      { x: 1, z: -28, w: 14, d: 5, color: 'rgba(122, 137, 150, 0.50)' }, // North Boarding Gangway
+      { x: 1, z: 28, w: 14, d: 5, color: 'rgba(122, 137, 150, 0.50)' }, // South Boarding Gangway
+      { x: 4, z: 0, w: 36, d: 7, color: 'rgba(240, 184, 40, 0.44)' }, // Live Overhead Gantry Crane Span
+      { x: 31, z: 2, w: 46, d: 84, color: 'rgba(82, 108, 134, 0.38)' }, // Moored Cargo Freighter Deck
+      { x: 31, z: -37, w: 30, d: 14, color: 'rgba(62, 86, 112, 0.48)' }, // Raised Bow Forecastle
+      { x: 31, z: 35, w: 44, d: 10, color: 'rgba(226, 232, 240, 0.50)' } // 4-Tier Accommodation & Bridge Wings
     ];
 
     return {
       id: 'arena_cargo', theme: 'cargo_port', isArena: true, course: null,
-      bound: 110, killY: -14, voidHazard: false,
+      bound: 70, killY: -3.8, voidHazard: true,
       spawn: makeV3(teamASpawns[0].x, teamASpawns[0].y, teamASpawns[0].z),
       yaw: teamASpawns[0].yaw,
       spawns: ffaSpawns, arenaSpawns: ffaSpawns, teamASpawns, teamBSpawns,
       tdmSpawns: { alpha: teamASpawns, bravo: teamBSpawns },
       radarZones, botNodes,
-      minimapBounds: { minX: -100, maxX: 100, minZ: -84, maxZ: 84 },
-      previewWaypoints: [[-84, 34, 70], [84, 30, 70], [84, 34, -70], [-84, 30, -70]]
+      sampleCranePose,
+      craneCycleSec: CRANE_CYCLE_SEC,
+      minimapBounds: { minX: -64, maxX: 64, minZ: -48, maxZ: 48 },
+      previewWaypoints: [[-56, 24, 40], [44, 24, 38], [46, 22, -40], [-56, 22, -40]]
     };
   }
 
@@ -1214,27 +3144,27 @@
       id: 'arena_highrise',
       name: 'Highrise',
       shortName: 'HIGHRISE',
-      archetype: 'Skyscraper Rooftop · Vertical 3-Lane',
-      pacing: 'Large / Rooftop Tactical',
+      archetype: '6-Tower Skyline · Rooftop Grapple',
+      pacing: 'Medium / Vertical Grapple',
       pacingKey: 'open',
       theme: 'highrise',
-      tagline: 'Twin 2-story corporate office towers, central Helipad, walkable yellow Tower Crane & catwalks.',
-      description: 'Battle high above a stylized metropolitan skyline. Hold executive glass overlooks in Apex and Vertex towers, contest the central Helipad, or flank across the towering yellow crane boom.',
-      features: ['2-Story Office Towers', 'Walkable Tower Crane', 'Central Helipad', 'Skyline Horizon'],
-      voidHazard: false,
+      tagline: 'Six staggered skyscraper towers, grounded tower crane, rooftop grapple gantries & urban wallrun billboards.',
+      description: 'High-altitude metropolitan rooftop grapple arena suspended over a skyscraper abyss. Swing off the central tower crane and suspended cargo deck, thread through wide office windows, chain wallrun billboards between towers, or recover on lower steel catch decks.',
+      features: ['6 Skyscraper Towers', 'Tower Crane & Cargo Deck', 'Wallrun Billboards', 'Lower Catch Decks'],
+      voidHazard: true,
       build: buildArenaHighrise
     },
     {
       id: 'arena_terminal',
       name: 'Terminal',
       shortName: 'TERMINAL',
-      archetype: 'Airport Concourse & Parked Airliner',
-      pacing: 'Large / Multi-Zone 3-Lane',
-      pacingKey: 'mid',
+      archetype: 'Quarantined Airport · Night Rainstorm',
+      pacing: 'Fast CQB / Multi-Tier Airport',
+      pacingKey: 'cqb',
       theme: 'terminal',
-      tagline: 'Enterable commercial airliner & boarding jetway, Security Checkpoint, Burger Town & 2nd-floor Galleria.',
-      description: 'Fight across an open runway tarmac and sunlit airport concourse. Breach the parked airliner cabin via the jetway, hold the Security Checkpoint and Bookstore, or command mid from the upper Galleria.',
-      features: ['Enterable Airliner', 'Security Checkpoint', '2nd-Floor Galleria', 'Bookstore & Bistro'],
+      tagline: 'Overgrown rain-drenched airport at night with a crashed airliner, neon signage, speed-boost baggage tunnels & playable ATC tower.',
+      description: 'Post-apocalyptic quarantined emergency airport under a moonlit nighttime rainstorm. Fight across rain-slicked tarmac puddles, overgrown skylights, and neon-lit concourses, breach the crashed airliner wedged into Terminal A, ride high-speed baggage conveyors, or hold the ATC tower and Hangar 04.',
+      features: ['Night Rainstorm & Neon', 'Crashed Airliner Breach', 'Overgrown 4-Tier Terminal', 'Speed-Boost Conveyors'],
       voidHazard: false,
       build: buildArenaTerminal
     },
@@ -1256,14 +3186,14 @@
       id: 'arena_cargo',
       name: 'Cargo Port',
       shortName: 'CARGO PORT',
-      archetype: 'Harbor Container Yard & Warehouse',
-      pacing: 'Large / Mixed CQB & Mid',
+      archetype: 'Stormy Working Shipyard · Freighter & Container Yard',
+      pacing: 'Fast CQB Yard + Mid-Range Ship',
       pacingKey: 'cqb',
       theme: 'cargo_port',
-      tagline: 'Huge 2-story Logistics Warehouse, color-coded Container Yard, overhead Gantry Catwalk & Harbor Pier.',
-      description: 'Sprawling waterfront container depot overlooking a moored freighter. Sweep the 2-story warehouse mezzanine, cross the overhead steel gantry bridge, or weave through angled walk-through containers.',
-      features: ['2-Story Warehouse', 'Overhead Gantry', 'Walk-Through Containers', 'Waterfront Pier'],
-      voidHazard: false,
+      tagline: 'Rain-slicked Shipment container terminal, moored MV Ironclad freighter, live rideable gantry crane & stormy harbor.',
+      description: 'Weathered working port under stormy Wet Work skies pairing a tight rusted Shipment container yard with the moored MV Ironclad container freighter. Cross the fatal harbor channel via twin gangways, overhead grapples, or ride the live moving gantry crane.',
+      features: ['Shipment Container Yard', 'MV Ironclad Freighter', 'Live Moving Crane', 'Stormy Working Harbor'],
+      voidHazard: true,
       build: buildArenaCargo
     }
   ]);

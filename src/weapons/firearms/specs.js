@@ -617,22 +617,22 @@
       name: 'Ronin Katana',
       shortName: 'Katana',
       hudTag: 'BLD',
-      description: 'Forged samurai blade in the Primary slot: 3-hit slash combo, mid-surf kill-resetting slash-dash (E), and timed RMB crosshair bullet reflect (2.0s / 5.5s recharge).',
+      description: 'Forged samurai blade in the Primary slot: 3-hit slash combo, mid-surf kill-resetting slash-dash (E), and timed RMB crosshair bullet reflect (4.0s / 3.5s recharge).',
       auto: false,
       isMeleeWeapon: true,
       altFireMode: 'deflect',
       pellets: 1,
       pelletSpread: 0,
-      damageBody: 75,
-      damageHead: 135,
-      falloffStart: 5,
+      damageBody: 100,
+      damageHead: 200,
+      falloffStart: 6.5,
       falloffEnd: 8,
       minFalloffMul: 1.0,
       armorPen: 1.25,
       rpm: 155,
       magSize: 1,
       reloadTime: 0.5,
-      range: 4.8,
+      range: 6.5,
       spreadHip: 0,
       spreadAds: 0,
       spreadMove: 0,
@@ -2916,15 +2916,52 @@
     return WEAPON_IDS.reduce((s, id) => s + (state.weaponXp[id] || 0), 0);
   }
 
+  function hasHigherProgress(candidate, baseline) {
+    if (!candidate || !baseline) return false;
+    for (const wid of WEAPON_IDS) {
+      if ((candidate.weaponXp[wid] || 0) > (baseline.weaponXp[wid] || 0)) return true;
+      const cEntry = candidate.camoProgress && candidate.camoProgress[wid];
+      const bEntry = baseline.camoProgress && baseline.camoProgress[wid];
+      if (cEntry) {
+        for (const cid of CAMO_CHALLENGE_IDS) {
+          if ((cEntry[cid] || 0) > ((bEntry && bEntry[cid]) || 0)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function mergeHigherProgressInto(target, source) {
+    const out = sanitizeLoadoutState(target);
+    if (!source) return out;
+    for (const wid of WEAPON_IDS) {
+      out.weaponXp[wid] = Math.max(out.weaponXp[wid] || 0, source.weaponXp[wid] || 0);
+      for (const cid of CAMO_CHALLENGE_IDS) {
+        out.camoProgress[wid][cid] = Math.max(
+          (out.camoProgress[wid] && out.camoProgress[wid][cid]) || 0,
+          (source.camoProgress && source.camoProgress[wid] && source.camoProgress[wid][cid]) || 0
+        );
+      }
+    }
+    return out;
+  }
+
   function loadLocal(storage) {
     const store = resolveStorage(storage);
     if (!store) return createDefaultLoadoutState();
     const primary = tryReadKey(store, STORAGE_KEY);
     const backup = tryReadKey(store, BACKUP_STORAGE_KEY);
     if (primary) {
-      if (backup && totalXpOf(primary) === 0 && totalXpOf(backup) > 0) {
-        try { store.setItem(STORAGE_KEY, JSON.stringify(backup)); } catch (_) {}
-        return backup;
+      if (backup) {
+        if (totalXpOf(primary) === 0 && totalXpOf(backup) > 0) {
+          try { store.setItem(STORAGE_KEY, JSON.stringify(backup)); } catch (_) {}
+          return backup;
+        }
+        if (hasHigherProgress(backup, primary)) {
+          const healed = mergeHigherProgressInto(primary, backup);
+          try { store.setItem(STORAGE_KEY, JSON.stringify(healed)); } catch (_) {}
+          return healed;
+        }
       }
       return primary;
     }
@@ -2965,8 +3002,13 @@
       try { store.setItem(STORAGE_KEY, serialized); } catch (_) {}
       try {
         const existingBackup = tryReadKey(store, BACKUP_STORAGE_KEY);
-        if (!existingBackup || totalXpOf(clean) >= totalXpOf(existingBackup)) {
+        if (!existingBackup || options.forceBackupOverwrite === true) {
           store.setItem(BACKUP_STORAGE_KEY, serialized);
+        } else {
+          const nextBackup = hasHigherProgress(existingBackup, clean)
+            ? mergeHigherProgressInto(clean, existingBackup)
+            : clean;
+          store.setItem(BACKUP_STORAGE_KEY, JSON.stringify(nextBackup));
         }
       } catch (_) {}
       if (options.markDirty === true) {

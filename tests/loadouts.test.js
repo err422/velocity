@@ -324,3 +324,37 @@ test('all base challenge camos and mastery camos map to real WEAPON_SKINS and eq
   assert.ok(!gunsmithUiSrc.includes('equippedCamoId===bc.id'), 'gunsmithUi.js must not compare equippedCamoId against challenge key bc.id');
 });
 
+test('Weapon XP local persistence self-heals partial regressions from backup and marks cloud sync dirty', () => {
+  const store = createMockStorage();
+
+  let state = LoadoutsSystem.createDefaultLoadoutState();
+  state.weaponXp.rifle = 950;
+  state.weaponXp.katana = 420;
+  state.camoProgress.rifle.kills = 12;
+  LoadoutsSystem.saveLocal(state, store, { markDirty: true });
+  assert.equal(LoadoutsSystem.isLocalDirty(store), true, 'saveLocal(..., { markDirty: true }) must flag local dirty');
+
+  // Simulate partial regression written to primary storage (e.g., stale tab overwrote rifle/katana XP)
+  const regressed = LoadoutsSystem.createDefaultLoadoutState();
+  regressed.weaponXp.rifle = 100;
+  regressed.weaponXp.smg = 250;
+  regressed.weaponXp.katana = 0;
+  regressed.camoProgress.rifle.kills = 3;
+  store.setItem(LoadoutsSystem.STORAGE_KEY, JSON.stringify(regressed));
+
+  // loadLocal must self-heal per-weapon max XP and per-challenge max camo progress from backup
+  const healed = LoadoutsSystem.loadLocal(store);
+  assert.equal(healed.weaponXp.rifle, 950, 'rifle XP should recover from backup');
+  assert.equal(healed.weaponXp.katana, 420, 'katana XP should recover from backup');
+  assert.equal(healed.weaponXp.smg, 250, 'smg XP from primary should be preserved');
+  assert.equal(healed.camoProgress.rifle.kills, 12, 'camo progress should recover max from backup');
+
+  // Static guards for weapon XP save pipeline
+  const gunsmithUiSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'ui', 'gunsmithUi.js'), 'utf8');
+  assert.match(gunsmithUiSrc, /markDirty:\s*true/, 'gunsmithUi.js must pass markDirty: true when saving weapon XP');
+
+  const combatSrc = fs.readFileSync(path.join(__dirname, '..', 'src', 'systems', 'combat', 'combatSystem.js'), 'utf8');
+  assert.ok(combatSrc.includes("onWeaponXpCb({ weaponId: 'katana'"), 'combatSystem.js must emit weapon XP callbacks for katana combat kills');
+});
+
+

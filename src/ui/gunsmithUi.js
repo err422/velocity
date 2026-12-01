@@ -30,7 +30,7 @@ function showCamoUnlockBanner(weaponName,camoName,tierLabel){
 function grantWeaponXp(weaponId,xpAmount){
   if(!weaponId||!LoadoutsSystem.WEAPON_SPECS[weaponId]||!(xpAmount>0))return;
   const res=LoadoutsSystem.awardWeaponXp(window.activeLoadouts,weaponId,xpAmount);
-  window.activeLoadouts=LoadoutsSystem.saveLocal(res.state);
+  window.activeLoadouts=LoadoutsSystem.saveLocal(res.state,undefined,{markDirty:true});
   scheduleCloudLoadoutsSave();
   if(res.leveledUp){
     const spec=LoadoutsSystem.getWeaponSpec(weaponId);
@@ -80,7 +80,7 @@ function getMeleeKnifeForLoadout(ld){
 
 function commitLoadoutsState(nextState,opts){
   const options=opts||{};
-  window.activeLoadouts=LoadoutsSystem.saveLocal(nextState);
+  window.activeLoadouts=LoadoutsSystem.saveLocal(nextState,undefined,{markDirty:true});
   scheduleCloudLoadoutsSave();
   const isOnlineArena=inLevel&&NetcodeSystem.getState().isOnline;
   if(!options.skipApply){
@@ -473,8 +473,9 @@ function renderLoadoutsOverview(){
     const uRow=document.createElement('div');
     uRow.className='cod-slot-unlocks';
     const isKat=entry.weaponId==='katana';
+    const katXpTxt=lvlInfo.isMax?'MAX XP':`${lvlInfo.xpIntoLevel}/${lvlInfo.xpForNext} XP`;
     uRow.innerHTML=isKat
-      ?`<span>LV. <b>${lvlInfo.level}</b> · DASH + DEFLECT</span><span class="cod-gs-link">CAMOS →</span>`
+      ?`<span>LV. <b>${lvlInfo.level}</b> · ${katXpTxt}</span><span class="cod-gs-link">CAMOS →</span>`
       :`<span>LV. <b>${lvlInfo.level}</b> · ${unlocks.unlocked}/${unlocks.total} UNLOCKS</span><span class="cod-gs-link">GUNSMITH →</span>`;
     info.append(cls,name,uRow);
     mid.append(thumb,info);

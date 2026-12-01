@@ -53,6 +53,7 @@ let inventorySummaryChain = Promise.resolve();
 let knownParentInventoryUid = null;
 let loadoutsSaveChain = Promise.resolve();
 let knownLoadoutsUid = null;
+let knownLoadoutsData = null;
 let statsSaveChain = Promise.resolve();
 const authListeners = new Set();
 
@@ -196,6 +197,7 @@ async function initFirebase() {
       }
       if (!user || user.uid !== knownLoadoutsUid) {
         knownLoadoutsUid = null;
+        knownLoadoutsData = null;
       }
       currentUser = user || null;
       authListeners.forEach((cb) => {
@@ -1256,8 +1258,24 @@ async function loadUserLoadouts() {
   try {
     const snap = await getDoc(ref);
     isOnline = true;
-    if (!snap.exists()) return null;
+    if (!snap.exists()) {
+      knownLoadoutsUid = null;
+      knownLoadoutsData = null;
+      return null;
+    }
     const data = snap.data() || {};
+    const allowedKeys = new Set(['uid', 'activeIndex', 'loadouts', 'weaponXp', 'equippedWeaponSkins', 'camoProgress', 'equippedWeaponCamos', 'createdAt', 'updatedAt']);
+    const hasUnexpectedKey = Object.keys(data).some((k) => !allowedKeys.has(k));
+    if (data.uid === uid && Boolean(data.createdAt) && !hasUnexpectedKey) {
+      knownLoadoutsUid = uid;
+    } else {
+      knownLoadoutsUid = null;
+    }
+    knownLoadoutsData = {
+      uid,
+      weaponXp: data.weaponXp || null,
+      camoProgress: data.camoProgress || null
+    };
     return {
       activeIndex: data.activeIndex,
       loadouts: data.loadouts,
@@ -1275,8 +1293,35 @@ async function loadUserLoadouts() {
   }
 }
 
+function mergeMonotonicPayloadProgress(payload, priorData) {
+  if (!priorData || typeof priorData !== 'object') return payload;
+  if (priorData.weaponXp && typeof priorData.weaponXp === 'object' && payload.weaponXp) {
+    for (const wid of Object.keys(payload.weaponXp)) {
+      const prev = Math.floor(Number(priorData.weaponXp[wid]) || 0);
+      if (Number.isFinite(prev) && prev > payload.weaponXp[wid]) {
+        payload.weaponXp[wid] = Math.min(999999, prev);
+      }
+    }
+  }
+  if (priorData.camoProgress && typeof priorData.camoProgress === 'object' && payload.camoProgress) {
+    for (const wid of Object.keys(payload.camoProgress)) {
+      const pEntry = priorData.camoProgress[wid];
+      const curEntry = payload.camoProgress[wid];
+      if (!pEntry || !curEntry) continue;
+      for (const cid of Object.keys(curEntry)) {
+        const prev = Number(pEntry[cid]) || 0;
+        if (Number.isFinite(prev) && prev > curEntry[cid]) {
+          curEntry[cid] = prev;
+        }
+      }
+    }
+  }
+  return payload;
+}
+
 async function writeUserLoadoutsLocked(loadoutState) {
   await ready;
+  if (window.VELOCITY_TEST_MODE) return false;
   if (!db || !isCloudAuthenticated(currentUser) || !window.LoadoutsSystem) return false;
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     isOnline = false;
@@ -1285,7 +1330,35 @@ async function writeUserLoadoutsLocked(loadoutState) {
   const uid = currentUser.uid;
   const loadoutsPath = `userLoadouts/${uid}`;
   const payload = window.LoadoutsSystem.toCloudLoadoutsPayload(loadoutState, uid);
+  if (knownLoadoutsData && knownLoadoutsData.uid === uid) {
+    mergeMonotonicPayloadProgress(payload, knownLoadoutsData);
+  }
   const ref = doc(db, 'userLoadouts', uid);
+
+  // Fast 1-roundtrip update path when the canonical doc already exists (critical for pagehide/refresh flushes!)
+  if (knownLoadoutsUid === uid) {
+    try {
+      await updateDoc(ref, {
+        activeIndex: payload.activeIndex,
+        loadouts: payload.loadouts,
+        weaponXp: payload.weaponXp,
+        equippedWeaponSkins: payload.equippedWeaponSkins,
+        camoProgress: payload.camoProgress,
+        equippedWeaponCamos: payload.equippedWeaponCamos,
+        updatedAt: serverTimestamp()
+      });
+      isOnline = true;
+      knownLoadoutsData = { uid, weaponXp: { ...payload.weaponXp }, camoProgress: payload.camoProgress };
+      return true;
+    } catch (fastErr) {
+      if (isOfflineError(fastErr)) {
+        isOnline = false;
+        return false;
+      }
+      // Fall back to full getDoc -> updateDoc/setDoc reconciliation below
+      knownLoadoutsUid = null;
+    }
+  }
 
   let existing = null;
   try {
@@ -1301,6 +1374,7 @@ async function writeUserLoadoutsLocked(loadoutState) {
 
   if (existing && existing.exists()) {
     const existingData = existing.data() || {};
+    mergeMonotonicPayloadProgress(payload, existingData);
     const hasCanonicalMeta = existingData.uid === uid && Boolean(existingData.createdAt);
     const allowedKeys = new Set(['uid', 'activeIndex', 'loadouts', 'weaponXp', 'equippedWeaponSkins', 'camoProgress', 'equippedWeaponCamos', 'createdAt', 'updatedAt']);
     const hasUnexpectedKey = Object.keys(existingData).some((k) => !allowedKeys.has(k));
@@ -1316,6 +1390,7 @@ async function writeUserLoadoutsLocked(loadoutState) {
           updatedAt: serverTimestamp()
         });
         knownLoadoutsUid = uid;
+        knownLoadoutsData = { uid, weaponXp: { ...payload.weaponXp }, camoProgress: payload.camoProgress };
       } catch (error) {
         if (isOfflineError(error)) {
           isOnline = false;
@@ -1331,6 +1406,7 @@ async function writeUserLoadoutsLocked(loadoutState) {
           updatedAt: serverTimestamp()
         });
         knownLoadoutsUid = uid;
+        knownLoadoutsData = { uid, weaponXp: { ...payload.weaponXp }, camoProgress: payload.camoProgress };
       } catch (error) {
         if (isOfflineError(error)) {
           isOnline = false;
@@ -1347,6 +1423,7 @@ async function writeUserLoadoutsLocked(loadoutState) {
         updatedAt: serverTimestamp()
       });
       knownLoadoutsUid = uid;
+      knownLoadoutsData = { uid, weaponXp: { ...payload.weaponXp }, camoProgress: payload.camoProgress };
     } catch (error) {
       if (isOfflineError(error)) {
         isOnline = false;
@@ -1359,6 +1436,7 @@ async function writeUserLoadoutsLocked(loadoutState) {
 }
 
 function saveUserLoadouts(loadoutState) {
+  if (window.VELOCITY_TEST_MODE) return Promise.resolve(false);
   const run = loadoutsSaveChain.then(
     () => writeUserLoadoutsLocked(loadoutState),
     () => writeUserLoadoutsLocked(loadoutState)

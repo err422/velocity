@@ -1,7 +1,7 @@
 // Collision world + per-level state + reusable CS surf piece builders.
 // Supports both live playable world (collidable) and isolated preview scene builds (visual-only).
 let levelGroup=new THREE.Group();scene.add(levelGroup);
-let level={id:'',bound:0},course=null,pads=[],boosters=[],teleporters=[],failZones=[],bestSplits=[],PB_KEY='',SPL_KEY='',GHOST_PB_KEY='',GHOST_LAST_KEY='';
+let level={id:'',bound:0},course=null,pads=[],boosters=[],teleporters=[],failZones=[],levelUpdaters=[],bestSplits=[],PB_KEY='',SPL_KEY='',GHOST_PB_KEY='',GHOST_LAST_KEY='';
 // ---------- collision world (oriented boxes) ----------
 const solidMeshes=[], solids=[];
 const raycaster=new THREE.Raycaster();
@@ -17,12 +17,32 @@ function registerSolid(m,extra){
     box:new THREE.Box3().setFromObject(m),
     isSurf:!!(extra&&extra.isSurf),
     surfNormal:extra&&extra.surfNormal?extra.surfNormal.clone():null,
-    disabled:false
+    conveyorVel:extra&&extra.conveyorVel?{x:extra.conveyorVel.x||0,z:extra.conveyorVel.z||0}:null,
+    disabled:false,
+    mesh:m,
+    delta:V3(0,0,0)
   };
   m.userData.worldBox=entry.box;
+  m.userData.solidEntry=entry;
   solids.push(entry);
   solidMeshes.push(m);
   return entry;
+}
+
+// Updates a kinematic moving solid's world transform, collider AABB/inverse matrix, and per-tick delta without GC allocations.
+function updateMovingSolid(m,nx,ny,nz,resetDelta){
+  if(!m)return;
+  const dx=nx-m.position.x,dy=ny-m.position.y,dz=nz-m.position.z;
+  m.position.set(nx,ny,nz);
+  m.updateMatrix();
+  m.updateMatrixWorld(true);
+  const entry=m.userData&&m.userData.solidEntry;
+  if(entry){
+    if(resetDelta)entry.delta.set(0,0,0);
+    else entry.delta.set(dx,dy,dz);
+    entry.inv.copy(m.matrixWorld).invert();
+    entry.box.setFromObject(m);
+  }
 }
 
 // Scales top-face (+Y) UVs of a BoxGeometry so shared surf materials tile uniformly without stretching.
@@ -58,6 +78,33 @@ function tileBoxUVs(geom,sx,sy,sz,tileSize){
   uv.needsUpdate=true;
 }
 
+// Aligns top-face (+Y) UVs of a conveyor BoxGeometry so center chevrons (+V on conveyor texture)
+// point strictly along the belt push direction (vx, vz) and side track rails frame the belt edges (u = 0..1).
+function orientConveyorTopUVs(geom,sx,sy,sz,vx,vz,tileSize){
+  const attrs=geom&&geom.attributes;
+  const pos=attrs&&attrs.position, norm=attrs&&attrs.normal, uv=attrs&&attrs.uv;
+  if(!pos||!norm||!uv)return;
+  const spd=Math.hypot(vx||0,vz||0);
+  if(spd<1e-4)return;
+  const bx=(vx||0)/spd, bz=(vz||0)/spd;   // unit push direction in world XZ
+  const rx=-bz, rz=bx;                    // unit right-hand across-belt axis in world XZ
+  const len=Math.max(0.25,Math.abs(bx)*sx+Math.abs(bz)*sz);
+  const wid=Math.max(0.25,Math.abs(rx)*sx+Math.abs(rz)*sz);
+  const step=(tileSize&&tileSize>0)?tileSize:3;
+  const vRepeat=Math.max(0.5,len/step);
+  for(let i=0;i<pos.count;i++){
+    if(norm.getY(i)>0.5){
+      const px=pos.getX(i), pz=pos.getZ(i);
+      const along=px*bx+pz*bz;
+      const across=px*rx+pz*rz;
+      const u=across/wid+0.5;
+      const v=(along/len+0.5)*vRepeat;
+      uv.setXY(i,u,v);
+    }
+  }
+  uv.needsUpdate=true;
+}
+
 /**
  * Creates a self-contained world builder bound either to the live playable levelGroup
  * (collide=true) or to an isolated preview THREE.Group (collide=false, no mutation of game globals).
@@ -87,6 +134,24 @@ function createWorldBuilder(opts){
     }
     group.add(m);
     if(allowCollide&&collide)registerSolid(m);
+    return m;
+  }
+
+  function addConveyor(x,y,z,sx,sy,sz,vx,vz,mat=tm.dark){
+    const geom=new THREE.BoxGeometry(sx,sy,sz);
+    const tileSz=(mat&&mat.userData&&mat.userData.tileSize)?mat.userData.tileSize:3;
+    if(mat&&mat.userData&&mat.userData.tileSize)tileBoxUVs(geom,sx,sy,sz,tileSz);
+    orientConveyorTopUVs(geom,sx,sy,sz,vx,vz,tileSz);
+    const m=new THREE.Mesh(geom,mat);
+    m.position.set(x,y,z);
+    m.matrixAutoUpdate=false;
+    m.updateMatrix();
+    if(!isPreview){
+      m.castShadow=false;
+      m.receiveShadow=true;
+    }
+    group.add(m);
+    if(allowCollide)registerSolid(m,{conveyorVel:{x:vx||0,z:vz||0}});
     return m;
   }
 
@@ -1177,6 +1242,11 @@ function createWorldBuilder(opts){
     return gates;
   }
 
+  function addDynamicUpdater(fn){
+    if(allowCollide&&!isPreview&&typeof fn==='function')levelUpdaters.push(fn);
+    return fn;
+  }
+
   return {
     group,
     theme,
@@ -1185,7 +1255,10 @@ function createWorldBuilder(opts){
     getColorMat,
     getArchMat,
     addBox,
+    addConveyor,
     addRotBox,
+    updateMovingSolid,
+    addDynamicUpdater,
     slab,
     addDeck,
     addThinDeck,

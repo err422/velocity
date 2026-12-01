@@ -186,22 +186,53 @@
       ctx.fillStyle = s.dark; ctx.fillRect(86, 48, 20, 14); ctx.fillRect(118, 48, 20, 14); // Twin sniper windows
       ctx.fillStyle = '#b59163'; ctx.fillRect(96, 76, 32, 18); // Shanty arch
     } else if (meta.id === 'arena_highrise') {
-      // Twin corporate towers, Helipad & iconic Yellow Tower Crane boom
-      ctx.fillStyle = '#6f87a1'; ctx.fillRect(0, 96, 224, 30);
-      ctx.fillStyle = '#d6dde3'; ctx.fillRect(10, 44, 48, 58); ctx.fillRect(166, 44, 48, 58);
-      ctx.fillStyle = s.lip; ctx.fillRect(10, 40, 48, 5);
-      ctx.fillStyle = '#c9523b'; ctx.fillRect(166, 40, 48, 5);
-      ctx.fillStyle = s.dark; ctx.fillRect(76, 84, 72, 14); // Helipad
-      ctx.fillStyle = s.acc; ctx.fillRect(46, 32, 132, 6); ctx.fillRect(64, 32, 8, 64); // Tower Crane!
+      // 6 staggered graybox towers, overhead cyan/yellow grapple crane trusses & lower catch deck
+      ctx.fillStyle = '#3b444f'; ctx.fillRect(54, 102, 116, 8); // Lower forgiving catch deck
+      ctx.fillStyle = '#f0b429'; ctx.fillRect(54, 102, 116, 2); // Catch deck hazard trim
+      // Back flank towers (Amber Loft, Jade Terrace, Ochre Works, Violet Relay)
+      ctx.fillStyle = '#c5cdd6';
+      ctx.fillRect(52, 34, 28, 74); ctx.fillRect(144, 38, 28, 70);
+      ctx.fillStyle = '#d99b26'; ctx.fillRect(52, 34, 28, 4);
+      ctx.fillStyle = '#289e82'; ctx.fillRect(144, 38, 28, 4);
+      // Spawn towers (Cobalt Spire & Crimson Block) with open swing windows
+      ctx.fillStyle = '#d6dde4'; ctx.fillRect(10, 44, 36, 82); ctx.fillRect(178, 44, 36, 82);
+      ctx.fillStyle = '#2f74c0'; ctx.fillRect(10, 44, 36, 5);
+      ctx.fillStyle = '#cf4a3c'; ctx.fillRect(178, 44, 36, 5);
+      ctx.fillStyle = '#263442';
+      ctx.fillRect(16, 56, 24, 12); ctx.fillRect(184, 56, 24, 12); // Open F2 swing windows
+      ctx.fillRect(58, 46, 16, 10); ctx.fillRect(150, 50, 16, 10);
+      // Central Helipad & Mid Skybridges
+      ctx.fillStyle = '#7b8896'; ctx.fillRect(46, 82, 132, 6);
+      ctx.fillStyle = '#49535e'; ctx.fillRect(92, 78, 40, 10);
+      // Overhead Grapple Crane Boom & Cyan Swing Truss
+      ctx.fillStyle = '#26d4f7'; ctx.fillRect(36, 24, 152, 4);
+      ctx.fillStyle = '#f2b71d'; ctx.fillRect(62, 18, 104, 5); ctx.fillRect(82, 18, 5, 84);
     } else if (meta.id === 'arena_terminal') {
-      // Runway tarmac, Commercial Airliner silhouette & glass Airport Terminal
-      ctx.fillStyle = '#525c66'; ctx.fillRect(0, 90, 224, 36);
-      ctx.fillStyle = s.main; ctx.fillRect(120, 36, 94, 58); // Concourse building
-      ctx.fillStyle = s.acc; ctx.fillRect(120, 50, 94, 16); // Glass fascia
-      ctx.fillStyle = '#ebeef2'; ctx.fillRect(18, 68, 86, 16); // Airliner fuselage
-      ctx.fillStyle = s.lip;
-      ctx.beginPath(); ctx.moveTo(22, 68); ctx.lineTo(14, 42); ctx.lineTo(36, 68); ctx.closePath(); ctx.fill(); // Tail fin!
-      ctx.fillStyle = s.dark; ctx.fillRect(48, 82, 26, 6);
+      // Quarantined Terminal Graybox: Mountain Ring, L-Terminal, Diagonal Crashed Airliner, ATC Tower & Maintenance Hangar
+      ctx.fillStyle = '#566574';
+      ctx.beginPath(); ctx.moveTo(0, 90); ctx.lineTo(36, 40); ctx.lineTo(76, 90); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(64, 90); ctx.lineTo(116, 32); ctx.lineTo(168, 90); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(148, 90); ctx.lineTo(192, 42); ctx.lineTo(224, 90); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4c5660'; ctx.fillRect(0, 90, 224, 36); // Outdoor tarmac
+      // West Playable ATC Tower & Maintenance Hangar
+      ctx.fillStyle = '#c49138'; ctx.fillRect(14, 44, 18, 48); // ATC shaft
+      ctx.fillStyle = '#2d3742'; ctx.fillRect(10, 36, 26, 10); // ATC 360 cab
+      ctx.fillStyle = '#2f6f80'; ctx.fillRect(36, 66, 36, 26); // Open-bay hangar
+      // L-Shaped 4-Tier Terminal Building + Roof HVAC
+      ctx.fillStyle = '#d8dfe6'; ctx.fillRect(132, 46, 86, 46);
+      ctx.fillStyle = '#7a8d9e'; ctx.fillRect(132, 60, 86, 8); // Mezzanine open-frame glass
+      ctx.fillStyle = '#63707d'; ctx.fillRect(130, 42, 90, 5); // Walkable roof
+      ctx.fillStyle = '#8f9aa6'; ctx.fillRect(148, 35, 16, 7); ctx.fillRect(178, 36, 14, 6); // HVAC
+      // Diagonal Crashed Wide-Body Airliner piercing the Terminal Glass!
+      ctx.save();
+      ctx.translate(106, 72);
+      ctx.rotate(-0.22);
+      ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-38, -9, 76, 16);
+      ctx.fillStyle = '#c44b3d'; ctx.fillRect(-38, -2, 74, 3.5);
+      ctx.beginPath(); ctx.moveTo(-36, -9); ctx.lineTo(-46, -28); ctx.lineTo(-24, -9); ctx.closePath(); ctx.fill(); // Tail fin!
+      ctx.restore();
+      // Amber conveyor speed-boost accent line
+      ctx.fillStyle = '#e5a928'; ctx.fillRect(142, 86, 60, 3);
     } else if (meta.id === 'arena_summit') {
       // Snow alpine peaks, Signal Command Hub & Radar Dome
       ctx.fillStyle = '#e2ecf4'; ctx.fillRect(0, 90, 224, 36);
@@ -212,14 +243,52 @@
       ctx.fillStyle = s.acc; ctx.fillRect(70, 48, 84, 5);
       ctx.fillStyle = '#eef4f9'; ctx.beginPath(); ctx.arc(178, 66, 14, 0, Math.PI * 2); ctx.fill(); // Radar dome!
     } else {
-      // Cargo Port: Warehouse, Color-Coded Containers, Overhead Gantry & Harbor Crane
-      ctx.fillStyle = '#545f69'; ctx.fillRect(0, 92, 224, 34);
-      ctx.fillStyle = '#627382'; ctx.fillRect(8, 42, 54, 54); // Warehouse
-      ctx.fillStyle = s.dark; ctx.fillRect(58, 56, 114, 7); // Overhead Gantry
-      ctx.fillStyle = s.acc; ctx.fillRect(58, 54, 114, 2.5);
-      ctx.fillStyle = '#2e6e7e'; ctx.fillRect(72, 74, 34, 20);
-      ctx.fillStyle = '#c9523b'; ctx.fillRect(112, 74, 36, 20);
-      ctx.fillStyle = '#2e648c'; ctx.fillRect(184, 24, 6, 72); ctx.fillRect(168, 28, 44, 5); // Port crane
+      // Stormy Working Cargo Port: Overcast sky, distant STS cranes, amber dock floodlights, rusty containers & MV Ironclad
+      const stormSky = ctx.createLinearGradient(0, 0, 0, 96);
+      stormSky.addColorStop(0, '#1a2836');
+      stormSky.addColorStop(0.55, '#3b4e61');
+      stormSky.addColorStop(1, '#687d8f');
+      ctx.fillStyle = stormSky; ctx.fillRect(0, 0, 224, 96);
+      // Distant port STS gantry crane silhouettes in marine fog
+      ctx.fillStyle = '#2d4559';
+      ctx.fillRect(108, 34, 3, 62); ctx.fillRect(98, 30, 32, 3);
+      ctx.fillRect(142, 38, 3, 58); ctx.fillRect(132, 34, 28, 3);
+      ctx.fillStyle = '#ff4638'; ctx.fillRect(108.5, 28, 2, 2); ctx.fillRect(142.5, 32, 2, 2);
+      // Choppy dark stormy harbor water + channel buoy
+      ctx.fillStyle = '#15354a'; ctx.fillRect(0, 96, 224, 30);
+      ctx.fillStyle = '#2a5670'; ctx.fillRect(96, 104, 18, 2); ctx.fillRect(114, 112, 24, 2);
+      // West rain-slicked concrete Shipment dock + warm sodium floodlight mast
+      ctx.fillStyle = '#5c6670'; ctx.fillRect(0, 88, 92, 38);
+      ctx.fillStyle = '#d9a826'; ctx.fillRect(88, 88, 4, 38); // Hazard quay curb
+      ctx.fillStyle = '#222a32'; ctx.fillRect(6, 24, 2.5, 64); // Floodlight mast
+      ctx.fillStyle = '#ffd98a'; ctx.fillRect(4, 22, 7, 3); // Amber sodium lamps
+      // Weathered rusted Shipment stacked containers on West dock
+      ctx.fillStyle = '#993b30'; ctx.fillRect(10, 68, 28, 20);
+      ctx.fillStyle = '#276b78'; ctx.fillRect(42, 68, 28, 20);
+      ctx.fillStyle = '#b37c29'; ctx.fillRect(22, 50, 34, 18); // Tier-2 mid bridge container
+      // Moored MV Ironclad Cargo Freighter: rusted dark hull, 3-tier stacks, lit Bridge Wings & crimson funnel
+      ctx.fillStyle = '#283440'; ctx.fillRect(120, 82, 100, 26); // Ship hull
+      ctx.fillStyle = '#8a3029'; ctx.fillRect(118, 96, 102, 4); // Oxide waterline stripe
+      ctx.fillStyle = '#455360'; ctx.fillRect(120, 78, 100, 5); // Welded steel deck
+      ctx.fillStyle = '#276b78'; ctx.fillRect(138, 60, 24, 18);
+      ctx.fillStyle = '#993b30'; ctx.fillRect(142, 44, 20, 16);
+      ctx.fillStyle = '#b37c29'; ctx.fillRect(146, 32, 16, 12); // 3-tier starboard container stack
+      // Towering 4-tier weathered Accommodation Superstructure + lit Wheelhouse + Swept Crimson Funnel
+      ctx.fillStyle = '#a82e29'; ctx.fillRect(198, 22, 12, 26); // Crimson smokestack funnel
+      ctx.fillStyle = '#222a32'; ctx.fillRect(198, 20, 12, 5); // Exhaust cowl
+      ctx.fillStyle = '#c4cdd6'; ctx.fillRect(178, 36, 36, 42); // Accommodation tower
+      ctx.fillStyle = '#dde4ec'; ctx.fillRect(168, 40, 48, 5); // Cantilevered Bridge Wings
+      ctx.fillStyle = '#ffd98a'; ctx.fillRect(181, 43, 18, 4.5); // Warm glowing Wheelhouse interior!
+      ctx.fillStyle = '#ff4638'; ctx.fillRect(168, 38, 2.5, 2.5); // Port red nav light
+      ctx.fillStyle = '#3be882'; ctx.fillRect(214, 38, 2.5, 2.5); // Starboard green nav light
+      ctx.fillStyle = '#e6531e'; ctx.fillRect(174, 58, 8, 5); // Orange davit lifeboat
+      // Overhead Weathered Yellow Gantry Crane & Live Suspended Orange Container
+      ctx.fillStyle = '#cfa026';
+      ctx.fillRect(74, 24, 6, 64); // Portal leg
+      ctx.fillRect(58, 20, 114, 6); // Cantilever boom
+      ctx.fillStyle = '#26d4f7'; ctx.fillRect(60, 26, 110, 2.5); // Cyan grapple rail
+      ctx.fillStyle = '#222a32'; ctx.fillRect(102, 26, 2, 24); ctx.fillRect(124, 26, 2, 24); // Hoist cables
+      ctx.fillStyle = '#d6621e'; ctx.fillRect(96, 50, 34, 18); // Rideable moving container
     }
     ctx.restore();
 

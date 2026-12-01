@@ -119,6 +119,7 @@ test('all 8 remastered FPS map builders execute cleanly with full geometry, spaw
         getArchMat: () => ({}),
         getColorMat: () => ({}),
         addBox: () => { boxes++; return noopMesh(); },
+        addConveyor: () => { boxes++; return noopMesh(); },
         addRotBox: () => { boxes++; return noopMesh(); },
         addRamp: () => { boxes++; return noopMesh(); },
         addDeck: () => { boxes++; return noopMesh(); },
@@ -143,14 +144,17 @@ test('all 8 remastered FPS map builders execute cleanly with full geometry, spaw
         addPylon: () => {},
         addRing: noopMesh,
         addCanyonMesa: () => {},
-        addBackdropPeak: () => {}
+        addBackdropPeak: () => {},
+        updateMovingSolid: () => {},
+        addDynamicUpdater: () => {}
       });
 
       const built = meta.build({ collide: false, isPreview: true });
       assert.equal(built.id, meta.id);
       assert.equal(built.isArena, true, `${meta.id} must set isArena: true`);
       assert.equal(built.course, null, `${meta.id} must set course: null`);
-      assert.equal(built.voidHazard, false, `${meta.id} must not use void hazard gimmicks`);
+      const expectedVoid = meta.id === 'arena_highrise' || meta.id === 'arena_cargo';
+      assert.equal(built.voidHazard, expectedVoid, `${meta.id} voidHazard should be ${expectedVoid}`);
       assert.equal(launchPads, 0, `${meta.id} must not contain gimmicky launch pads`);
       assert.ok(Number.isFinite(built.yaw), `${meta.id} must expose finite numeric yaw`);
       assert.ok(built.spawn && Number.isFinite(built.spawn.x) && Number.isFinite(built.spawn.y) && Number.isFinite(built.spawn.z), `${meta.id} must expose finite spawn`);
@@ -247,6 +251,327 @@ test('Nuketown graybox rework enforces tightened 118m x 78m footprint, widened 7
     // Verify overhead mid grapple gantry exists at y >= 11m
     assert.ok(addedBoxes.some((b) => b.y >= 11.0 && b.sx >= 30), 'expected overhead mid grapple gantry crossbeam');
   } finally {
+    if (prevCreate === undefined) delete globalThis.createWorldBuilder;
+    else globalThis.createWorldBuilder = prevCreate;
+  }
+});
+
+test('Highrise 6-tower graybox overhaul enforces 136m x 98m footprint, 12 windowed tower floors, overhead grapple trusses, wallrun billboards, and forgiving catch decks over fatal abyss', () => {
+  const prevCreate = globalThis.createWorldBuilder;
+  try {
+    const addedBoxes = [];
+    const rotBoxes = [];
+    const buildings = [];
+    const staircases = [];
+    const ramps = [];
+    const noopMesh = () => ({ rotation: { x: 0, y: 0, z: 0 }, position: { x: 0, y: 0, z: 0 } });
+    globalThis.createWorldBuilder = () => ({
+      group: { add: () => {} },
+      isPreview: true,
+      mats: { deck: {}, dark: {}, under: {}, accent: {}, lip: {}, wall: {} },
+      getArchMat: () => ({}),
+      getColorMat: () => ({}),
+      addBox: (x, y, z, sx, sy, sz, _mat, collide) => {
+        if (collide !== false) addedBoxes.push({ x, y, z, sx, sy, sz });
+        return noopMesh();
+      },
+      addRotBox: (x, y, z, sx, sy, sz, yaw, _mat, collide) => {
+        if (collide !== false) rotBoxes.push({ x, y, z, sx, sy, sz, yaw });
+        return noopMesh();
+      },
+      addRamp: (a, b, width) => {
+        ramps.push({ a, b, width });
+        return noopMesh();
+      },
+      addDeck: () => noopMesh(),
+      addThinDeck: () => noopMesh(),
+      addBuilding: (x, baseY, z, w, h, d, opts) => {
+        buildings.push({ x, baseY, z, w, h, d, opts });
+      },
+      addStaircase: (x0, y0, z0, x1, y1, z1, width) => {
+        staircases.push({ x0, y0, z0, x1, y1, z1, width });
+      }
+    });
+
+    const highriseMeta = ArenaCatalog.getArenaMeta('arena_highrise');
+    const built = highriseMeta.build({ collide: true, isPreview: true });
+
+    // Tightened 136m x 100m skyline bounds + fatal abyss enabled
+    assert.deepEqual(built.minimapBounds, { minX: -68, maxX: 68, minZ: -50, maxZ: 50 });
+    assert.equal(built.bound, 74);
+    assert.equal(built.killY, -18);
+    assert.equal(built.voidHazard, true);
+    assert.equal(highriseMeta.voidHazard, true);
+
+    // 6 distinct towers x 2 enterable floors = 12 addBuilding calls with wide low-sill swing-through windows
+    assert.equal(buildings.length, 12, `expected 12 windowed tower floors (6 towers x 2 floors), got ${buildings.length}`);
+    const swingWindows = buildings.flatMap((b) => (b.opts && b.opts.windows) || []).filter((w) => w.width >= 5.5 && w.sillH <= 0.8);
+    assert.ok(swingWindows.length >= 24, `expected >= 24 wide low-sill swing-through windows, got ${swingWindows.length}`);
+
+    // 18 smooth staircases (12 integrated tower F1->F2 / F2->Roof + 6 lower catch-deck return stairs) + 2 upper flank skybridges
+    assert.equal(staircases.length, 18, `expected 18 staircases across 6 towers & catch decks, got ${staircases.length}`);
+    assert.equal(ramps.length, 2, `expected 2 lean upper flank skybridges, got ${ramps.length}`);
+
+    // Cohesive grounded construction tower crane (48m jib + 14.8m counter-jib + suspended cargo deck) & anchored rooftop gantries
+    assert.ok(rotBoxes.some((b) => b.y >= 21.5 && b.sx >= 45), 'expected attached tower crane main jib chord at y >= 21.5m');
+    assert.ok(rotBoxes.some((b) => b.y >= 21.5 && b.sx >= 14 && b.sx < 20), 'expected attached crane counter-jib');
+    assert.ok(rotBoxes.some((b) => b.y >= 11.0 && b.y <= 12.2 && b.sx >= 9.0 && b.sz >= 3.0), 'expected suspended walkable crane cargo deck over Helipad');
+    assert.ok(addedBoxes.some((b) => b.y >= 14.5 && b.sz >= 14.0), 'expected grounded T1/T2 rooftop cantilever grapple gantry');
+    assert.ok(addedBoxes.some((b) => b.y >= 14.5 && b.sx >= 16.0), 'expected grounded North/South skybridge overhead grapple span');
+
+    // Exterior wallrun billboards + grounded diagonal flank corner davits
+    const billboards = rotBoxes.filter((b) => b.sy >= 4.0 && b.sx >= 11.0);
+    assert.ok(billboards.length >= 6, `expected >= 6 wallrun billboards, got ${billboards.length}`);
+
+    // Forgiving suspended lower catch decks at y = -5.5m
+    const catchDecks = addedBoxes.filter((b) => b.y <= -5.4 && b.y >= -6.2 && b.sx >= 10);
+    assert.ok(catchDecks.length >= 5, `expected >= 5 lower forgiving catch deck slabs at y=-5.5m, got ${catchDecks.length}`);
+
+    // Multi-tier botNodes spanning lower catch decks, ground/mid, upper floors, and roofs
+    assert.ok(built.botNodes.some((n) => n.y < -4.5), 'Highrise botNodes must cover forgiving lower catch decks');
+    assert.ok(built.botNodes.some((n) => Math.abs(n.y) < 1.0), 'Highrise botNodes must cover ground/mid skybridges');
+    assert.ok(built.botNodes.some((n) => n.y > 4.0 && n.y < 9.0), 'Highrise botNodes must cover Floor 2 interiors');
+    assert.ok(built.botNodes.some((n) => n.y >= 10.0), 'Highrise botNodes must cover tower rooftops');
+  } finally {
+    if (prevCreate === undefined) delete globalThis.createWorldBuilder;
+    else globalThis.createWorldBuilder = prevCreate;
+  }
+});
+
+test('Cargo Port stormy working port enforces weathered shipyard materials, full port horizon, Shipment yard, MV Ironclad freighter, 2 gangways, fatal water, and live gantry crane cycle', () => {
+  const prevCreate = globalThis.createWorldBuilder;
+  const origGetMat = ValorantArt.getMat;
+  const usedPatterns = new Set();
+  try {
+    ValorantArt.getMat = (pattern, ...rest) => {
+      usedPatterns.add(pattern);
+      return origGetMat(pattern, ...rest);
+    };
+    const addedBoxes = [];
+    const allVisualBoxes = [];
+    const buildings = [];
+    const ramps = [];
+    const staircases = [];
+    const updaters = [];
+    const movedCalls = [];
+    const noopMesh = () => ({
+      rotation: { x: 0, y: 0, z: 0 },
+      position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+      scale: { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+      updateMatrix: () => {},
+      updateMatrixWorld: () => {}
+    });
+    globalThis.createWorldBuilder = () => ({
+      group: { add: () => {} },
+      isPreview: false,
+      mats: { deck: {}, dark: {}, under: {}, accent: {}, lip: {}, wall: {} },
+      getArchMat: () => ({}),
+      getColorMat: () => ({}),
+      addBox: (x, y, z, sx, sy, sz, _mat, collide) => {
+        allVisualBoxes.push({ x, y, z, sx, sy, sz });
+        if (collide !== false) addedBoxes.push({ x, y, z, sx, sy, sz });
+        return noopMesh();
+      },
+      addRotBox: (x, y, z, sx, sy, sz, _yaw, _mat, collide) => {
+        allVisualBoxes.push({ x, y, z, sx, sy, sz });
+        if (collide !== false) addedBoxes.push({ x, y, z, sx, sy, sz });
+        return noopMesh();
+      },
+      addRamp: (a, b, width) => {
+        ramps.push({ a, b, width });
+        return noopMesh();
+      },
+      addDeck: () => noopMesh(),
+      addThinDeck: (x, top, z, w, d) => {
+        addedBoxes.push({ x, y: top - 0.25, z, sx: w, sy: 0.5, sz: d });
+        return noopMesh();
+      },
+      addBuilding: (x, baseY, z, w, h, d, opts) => {
+        buildings.push({ x, baseY, z, w, h, d, opts });
+      },
+      addStaircase: (x0, y0, z0, x1, y1, z1, width) => {
+        staircases.push({ x0, y0, z0, x1, y1, z1, width });
+      },
+      updateMovingSolid: (m, nx, ny, nz) => {
+        movedCalls.push({ m, nx, ny, nz });
+      },
+      addDynamicUpdater: (fn) => {
+        updaters.push(fn);
+        return fn;
+      }
+    });
+
+    const cargoMeta = ArenaCatalog.getArenaMeta('arena_cargo');
+    const built = cargoMeta.build({ collide: true, isPreview: false });
+
+    assert.deepEqual(built.minimapBounds, { minX: -64, maxX: 64, minZ: -48, maxZ: 48 });
+    assert.equal(built.bound, 70);
+    assert.equal(built.killY, -3.8);
+    assert.equal(built.voidHazard, true);
+    assert.equal(cargoMeta.voidHazard, true);
+    assert.ok(!cargoMeta.archetype.includes('Graybox'), 'Cargo Port archetype should no longer be labeled Graybox');
+
+    // Verify zero graybox placeholder textures remain and weathered shipyard textures are active
+    assert.equal(usedPatterns.has('devgrid'), false, 'Cargo Port must not use devgrid graybox textures');
+    assert.equal(usedPatterns.has('devwallrun'), false, 'Cargo Port must not use devwallrun graybox textures');
+    for (const pat of ['wetdock', 'shipdeck', 'rusthull', 'rustbridge', 'rustcontainer', 'stormwater']) {
+      assert.ok(usedPatterns.has(pat), `Cargo Port should use weathered shipyard texture "${pat}"`);
+    }
+    // Verify full working port horizon geometry extends past distant sister ships & cranes (|x| > 100 or |z| > 100)
+    assert.ok(allVisualBoxes.some((b) => Math.abs(b.x) > 120), 'expected distant sister ships / warehouses in working port horizon');
+    assert.ok(allVisualBoxes.some((b) => Math.abs(b.z) > 105 && b.sy >= 20), 'expected towering distant STS gantry cranes in working port horizon');
+
+    // 2 wide boarding gangways bridging Dock (x=-6, y=0) to Ship (x=+8, y=+1.0)
+    const gangways = ramps.filter((r) => r.width >= 4.8 && r.a[0] <= -5.5 && r.b[0] >= 7.5);
+    assert.equal(gangways.length, 2, `expected 2 wide boarding gangways, got ${gangways.length}`);
+
+    // 2 enterable stern accommodation levels (Tier-2 Deckhouse & Tier-3 panoramic Wheelhouse)
+    assert.equal(buildings.length, 2, `expected 2 enterable ship bridge buildings, got ${buildings.length}`);
+    assert.ok(staircases.length >= 10, `expected >= 10 smooth staircases across dock, forecastle, lashing bridges & 4-tier bridge, got ${staircases.length}`);
+
+    // Twin steel Lashing Bridges at y = 5.2m spanning across ship container bays + cantilevered Bridge Wings at y = 9.8m
+    const lashingBridges = addedBoxes.filter((b) => Math.abs(b.y - 4.95) < 0.2 && b.sx >= 30 && Math.abs(Math.abs(b.z) - 10.5) < 0.5);
+    assert.equal(lashingBridges.length, 2, `expected 2 steel lashing bridges at z=±10.5, got ${lashingBridges.length}`);
+    assert.ok(addedBoxes.some((b) => b.y >= 9.4 && b.y <= 9.8 && b.x <= 14.0), 'expected Port cantilevered Bridge Wing at y=9.8m');
+    assert.ok(addedBoxes.some((b) => b.y >= 16.0 && b.sx >= 50), 'expected cantilevered gantry crane boom girders');
+
+    // Deterministic 26s crane cycle moves smoothly Dock -> Transit -> Ship -> Transit -> Dock
+    assert.equal(typeof built.sampleCranePose, 'function');
+    assert.equal(updaters.length, 1, 'expected 1 live crane dynamic updater registered');
+    const pDock = built.sampleCranePose(1.0);
+    const pLift = built.sampleCranePose(4.75);
+    const pMidEast = built.sampleCranePose(8.5);
+    const pShip = built.sampleCranePose(15.0);
+    const pMidWest = built.sampleCranePose(21.75);
+    assert.equal(pDock.phase, 'dock_wait');
+    assert.equal(pDock.x, -11.5);
+    assert.equal(pDock.y, 0.0);
+    assert.ok(pLift.y > 2.5 && pLift.y < 5.5, `expected smooth dock lift height, got ${pLift.y}`);
+    assert.equal(pMidEast.phase, 'to_ship');
+    assert.ok(pMidEast.x > 0 && pMidEast.x < 10 && Math.abs(pMidEast.y - 7.4) < 0.01);
+    assert.equal(pShip.phase, 'ship_wait');
+    assert.equal(pShip.x, 19.0);
+    assert.equal(pShip.y, 1.0);
+    assert.equal(pMidWest.phase, 'to_dock');
+    assert.ok(pMidWest.x > 0 && pMidWest.x < 10);
+
+    // Invoking updater cleanly updates kinematic moving container solids
+    const beforeMoves = movedCalls.length;
+    updaters[0](8.5, false);
+    assert.ok(movedCalls.length >= beforeMoves + 4, 'crane updater should reposition all 4 kinematic container walls/floor/roof');
+
+    // Multi-tier botNodes spanning Shipment dock, gangways, Forecastle, Lashing Bridges & Navigation Bridge
+    assert.ok(built.botNodes.some((n) => n.x < -20 && n.y < 0.5), 'botNodes should cover Shipment dock ground');
+    assert.ok(built.botNodes.some((n) => Math.abs(n.x - 1) < 2 && Math.abs(Math.abs(n.z) - 28) < 2), 'botNodes should cross boarding gangways');
+    assert.ok(built.botNodes.some((n) => n.x > 20 && n.y >= 3.0 && n.z < -30), 'botNodes should cover raised Bow Forecastle');
+    assert.ok(built.botNodes.some((n) => n.x > 25 && n.y >= 9.0), 'botNodes should cover Tier-3 Navigation Bridge');
+  } finally {
+    ValorantArt.getMat = origGetMat;
+    if (prevCreate === undefined) delete globalThis.createWorldBuilder;
+    else globalThis.createWorldBuilder = prevCreate;
+  }
+});
+
+test('Terminal Quarantined Overgrown Airport (Night Rainstorm) enforces 160m x 120m L-terminal, post-apocalyptic PBR textures, non-overlapping underground cutouts, speed-boost conveyors, 4-tier verticality + ATC tower, and zero artificial wallrun billboards', () => {
+  const prevCreate = globalThis.createWorldBuilder;
+  const origGetMat = ValorantArt.getMat;
+  const usedPatterns = new Set();
+  try {
+    ValorantArt.getMat = (pattern, ...rest) => {
+      usedPatterns.add(pattern);
+      return origGetMat(pattern, ...rest);
+    };
+    const addedBoxes = [];
+    const conveyors = [];
+    const buildings = [];
+    const staircases = [];
+    const ramps = [];
+    const noopMesh = () => ({ rotation: { x: 0, y: 0, z: 0 }, position: { x: 0, y: 0, z: 0 } });
+    globalThis.createWorldBuilder = () => ({
+      group: { add: () => {} },
+      isPreview: true,
+      mats: { deck: {}, dark: {}, under: {}, accent: {}, lip: {}, wall: {} },
+      getArchMat: () => ({}),
+      getColorMat: () => ({}),
+      addBox: (x, y, z, sx, sy, sz, _mat, collide) => {
+        if (collide !== false) addedBoxes.push({ x, y, z, sx, sy, sz });
+        return noopMesh();
+      },
+      addConveyor: (x, y, z, sx, sy, sz, vx, vz) => {
+        conveyors.push({ x, y, z, sx, sy, sz, vx, vz });
+        addedBoxes.push({ x, y, z, sx, sy, sz });
+        return noopMesh();
+      },
+      addRotBox: (x, y, z, sx, sy, sz, _yaw, _mat, collide) => {
+        if (collide !== false) addedBoxes.push({ x, y, z, sx, sy, sz });
+        return noopMesh();
+      },
+      addRamp: (a, b, width) => {
+        ramps.push({ a, b, width });
+        return noopMesh();
+      },
+      addDeck: () => noopMesh(),
+      addThinDeck: (x, top, z, w, d) => {
+        addedBoxes.push({ x, y: top - 0.25, z, sx: w, sy: 0.5, sz: d });
+        return noopMesh();
+      },
+      addBuilding: (x, baseY, z, w, h, d, opts) => {
+        buildings.push({ x, baseY, z, w, h, d, opts });
+      },
+      addStaircase: (x0, y0, z0, x1, y1, z1, width) => {
+        staircases.push({ x0, y0, z0, x1, y1, z1, width });
+      }
+    });
+
+    const termMeta = ArenaCatalog.getArenaMeta('arena_terminal');
+    const built = termMeta.build({ collide: true, isPreview: true });
+
+    // Exact 160m x 120m footprint & solid-ground tactical bounds
+    assert.deepEqual(built.minimapBounds, { minX: -80, maxX: 80, minZ: -60, maxZ: 60 });
+    assert.equal(built.bound, 86);
+    assert.equal(built.voidHazard, false);
+
+    // Zero graybox devgrid or artificial devwallrun billboards; bespoke post-apocalyptic nighttime PBR textures active
+    assert.equal(usedPatterns.has('devgrid'), false, 'Textured Terminal must not leave graybox devgrid textures behind');
+    assert.equal(usedPatterns.has('devwallrun'), false, 'Terminal must not use artificial devwallrun billboards');
+    assert.ok(usedPatterns.has('wettarmac') && usedPatterns.has('terrazzo_ruin') && usedPatterns.has('airliner_hull') && usedPatterns.has('moss_foliage'), 'Terminal should use nighttime rainstorm and overgrown airport PBR textures');
+    assert.ok(usedPatterns.has('conveyor'), 'Terminal should use conveyor belt texture for speed-boost belts');
+
+    // Speed-boost conveyor lanes in Baggage Claim (4), Security X-Ray (3), and Underground Sorting Tunnel (3) = 10 total
+    assert.ok(conveyors.length >= 10, `expected >= 10 speed-boost conveyor lanes, got ${conveyors.length}`);
+    assert.ok(conveyors.some((c) => c.y < -3.5 && Math.hypot(c.vx, c.vz) >= 8.0), 'expected high-speed underground sorting conveyor');
+    assert.ok(conveyors.some((c) => c.y >= -0.2 && c.y <= 0.5 && Math.hypot(c.vx, c.vz) >= 7.0), 'expected Tier 0 baggage/security conveyor');
+
+    // Verify ZERO Tier 0 ground slabs overlap or block the 3 subterranean access cutouts
+    const cutouts = [
+      { name: 'Baggage Claim drop ramp', x: -24, z: -45 },
+      { name: 'Security Basement stairwell', x: 57, z: 12 },
+      { name: 'Tarmac Cargo service ramp', x: -24, z: 21 }
+    ];
+    for (const c of cutouts) {
+      const blocker = addedBoxes.find((b) => {
+        const yTop = b.y + b.sy * 0.5;
+        const yBot = b.y - b.sy * 0.5;
+        const hitsGroundSlab = yTop >= -0.05 && yTop <= 0.05 && yBot <= -0.45 && b.sy <= 0.8;
+        if (!hitsGroundSlab) return false;
+        return Math.abs(c.x - b.x) < b.sx * 0.5 - 0.02 && Math.abs(c.z - b.z) < b.sz * 0.5 - 0.02;
+      });
+      assert.equal(blocker, undefined, `ground slab must not block ${c.name} at (${c.x}, ${c.z})`);
+    }
+
+    // Playable 3-level ATC Tower (Base, Mid, 360° Cab) + >= 10 smooth staircases across all tiers
+    assert.equal(buildings.length, 3, `expected 3 stacked ATC tower tiers, got ${buildings.length}`);
+    assert.ok(staircases.length >= 10, `expected >= 10 staircases across underground, mezzanine, roof, ATC & hangar, got ${staircases.length}`);
+    assert.ok(ramps.length >= 6, `expected >= 6 ramps (underground chutes, crashed airliner cockpit/tail/wing ramps & shattered jetway), got ${ramps.length}`);
+
+    // Multi-tier botNodes spanning Tier -1 Tunnel, Tier 0 Concourse/Tarmac, Tier +1 Mezzanine, Tier +2 Roof & ATC Cab
+    assert.ok(built.botNodes.some((n) => n.y < -4.0), 'botNodes must cover Tier -1 Underground Baggage Sorting Tunnel');
+    assert.ok(built.botNodes.some((n) => Math.abs(n.y) < 0.5), 'botNodes must cover Tier 0 Concourse & Tarmac');
+    assert.ok(built.botNodes.some((n) => n.y >= 4.5 && n.y < 8.0), 'botNodes must cover Tier +1 Upper Mezzanine');
+    assert.ok(built.botNodes.some((n) => n.y >= 9.5 && n.y < 10.8), 'botNodes must cover Tier +2 Walkable Terminal Roof');
+    assert.ok(built.botNodes.some((n) => n.y >= 10.9), 'botNodes must cover Playable ATC Observation Cab');
+  } finally {
+    ValorantArt.getMat = origGetMat;
     if (prevCreate === undefined) delete globalThis.createWorldBuilder;
     else globalThis.createWorldBuilder = prevCreate;
   }

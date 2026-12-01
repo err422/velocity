@@ -320,18 +320,18 @@ const SURF_THEME_SPECS = {
     accentHex: 0xe5a928, accentEmissive: 0x6e4e0c, lipHex: 0x2d7da8, lipEmissive: 0x10384f
   },
   terminal: {
-    name: 'Clean Airport Daylight',
-    bgHex: 0x9bc4e6,
-    fogDensity: 0.00095,
-    hemiSky: 0xeaf5ff,
-    hemiGround: 0x8f9aa6,
-    hemiInt: 1.45,
-    sunColor: 0xfffaf0,
-    sunInt: 2.2,
-    rampTex: { bg0:'#8f9ba6', bg1:'#a2aeb8', bg2:'#808c96', grain:'rgba(255,255,255,0.05)', grid:'rgba(45,60,75,0.14)', chevron:'rgba(46,125,168,0.42)', rail:'rgba(214,79,59,0.42)' },
-    rampColor: 0xe4e9ee, rampRough: 0.78, rampMetal: 0.12, rampOpacity: 1,
-    deckColor: 0xcbd3db, darkColor: 0x3e4b59, underColor: 0x2d3845,
-    accentHex: 0x2e7da8, accentEmissive: 0x103952, lipHex: 0xd64f3b, lipEmissive: 0x631e14
+    name: 'Nighttime Rainstorm Terminal',
+    bgHex: 0x162232,
+    fogDensity: 0.00215,
+    hemiSky: 0x7aa4d1,
+    hemiGround: 0x344454,
+    hemiInt: 1.24,
+    sunColor: 0xb4d6f8,
+    sunInt: 1.26,
+    rampTex: { bg0:'#3b4652', bg1:'#4a5765', bg2:'#313b45', grain:'rgba(255,255,255,0.05)', grid:'rgba(18,26,34,0.28)', chevron:'rgba(242,193,46,0.58)', rail:'rgba(72,216,240,0.50)' },
+    rampColor: 0xb6c4d2, rampRough: 0.56, rampMetal: 0.22, rampOpacity: 1,
+    deckColor: 0x5c6875, darkColor: 0x222c36, underColor: 0x161d24,
+    accentHex: 0x3ad6f0, accentEmissive: 0x0e5c6e, lipHex: 0xf2b538, lipEmissive: 0x6b470c
   },
   summit: {
     name: 'Glacial Alpine Morning',
@@ -348,18 +348,18 @@ const SURF_THEME_SPECS = {
     accentHex: 0xd65836, accentEmissive: 0x632211, lipHex: 0x2e7a96, lipEmissive: 0x113847
   },
   cargo_port: {
-    name: 'Coastal Harbor Daylight',
-    bgHex: 0x9abed8,
-    fogDensity: 0.00105,
-    hemiSky: 0xe0f0fc,
-    hemiGround: 0x7b8996,
-    hemiInt: 1.4,
-    sunColor: 0xfff2db,
-    sunInt: 2.25,
-    rampTex: { bg0:'#6f7d8a', bg1:'#81909e', bg2:'#606e7a', grain:'rgba(255,255,255,0.05)', grid:'rgba(35,45,55,0.15)', chevron:'rgba(216,147,54,0.46)', rail:'rgba(46,110,126,0.45)' },
-    rampColor: 0xcbd2d9, rampRough: 0.84, rampMetal: 0.14, rampOpacity: 1,
-    deckColor: 0x8f9ba6, darkColor: 0x394552, underColor: 0x29333d,
-    accentHex: 0xd89336, accentEmissive: 0x664110, lipHex: 0x2e6e7e, lipEmissive: 0x113640
+    name: 'Stormy Harbor Overcast',
+    bgHex: 0x3b4d5e,
+    fogDensity: 0.00205,
+    hemiSky: 0x95b0c8,
+    hemiGround: 0x3a434d,
+    hemiInt: 1.24,
+    sunColor: 0xcbe0f2,
+    sunInt: 1.52,
+    rampTex: { bg0:'#566370', bg1:'#667482', bg2:'#485460', grain:'rgba(255,255,255,0.05)', grid:'rgba(25,35,45,0.22)', chevron:'rgba(216,132,48,0.50)', rail:'rgba(38,212,247,0.48)' },
+    rampColor: 0xbac4ce, rampRough: 0.68, rampMetal: 0.24, rampOpacity: 1,
+    deckColor: 0x677380, darkColor: 0x2c3640, underColor: 0x1e262e,
+    accentHex: 0xeb8c2c, accentEmissive: 0x733c0a, lipHex: 0x26d4f7, lipEmissive: 0x0b4c5e
   }
 };
 

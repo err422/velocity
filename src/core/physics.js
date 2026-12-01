@@ -651,13 +651,13 @@ function pushSphere(cy){
       const into=v.dot(_n);if(into<0)v.addScaledVector(_n,-into);
     }
     const kind=SurfEngine.classifySurfaceNormal(_n.y,CFG,s.isSurf);
-    if(kind==='ground'){contact.ground=true;contact.gn.copy(_n);}
+    if(kind==='ground'){contact.ground=true;contact.gn.copy(_n);contact.groundSolid=s;}
     else if(kind==='surf'){contact.surf=true;contact.sn.copy(_n);}
     else if(kind==='wall'){contact.wall=true;contact.wn.set(_n.x,0,_n.z).normalize();}
   }
 }
 function collide(){
-  contact.ground=false;contact.wall=false;contact.surf=false;
+  contact.ground=false;contact.groundSolid=null;contact.wall=false;contact.surf=false;
   const hs=player.low?H_LOW:H_STAND;
   for(let i=0;i<3;i++)for(const h of hs)pushSphere(h);
 }

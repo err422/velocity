@@ -464,7 +464,7 @@ if(typeof CombatSystem.setOnCombatKill==='function'){
     const camoKillEv=killEv.isBot?{...killEv,isBot:false}:killEv;
     const res=LoadoutsSystem.recordCombatKillForCamos(window.activeLoadouts,camoKillEv);
     if(res&&res.changed){
-      window.activeLoadouts=LoadoutsSystem.saveLocal(res.state);
+      window.activeLoadouts=LoadoutsSystem.saveLocal(res.state,undefined,{markDirty:true});
       scheduleCloudLoadoutsSave();
       if(Array.isArray(res.newlyUnlocked)&&res.newlyUnlocked.length>0){
         const first=res.newlyUnlocked[0];

@@ -352,6 +352,642 @@
       ctx.fillStyle = 'rgba(28,32,38,0.45)';
       ctx.fillRect(0, 0, size, 14 * s);
       ctx.fillRect(0, size - 14 * s, size, 14 * s);
+    } else if (pattern === 'curtainwall') {
+      // High-altitude modern skyscraper glass curtain wall + aluminum mullions & spandrel slabs
+      const bayW = 64 * s;
+      const floorH = 128 * s;
+      const spandrelH = 34 * s;
+      // Glass reflection gradient per floor band
+      for (let row = 0; row < 4; row++) {
+        const y0 = row * floorH;
+        const g = ctx.createLinearGradient(0, y0, 0, y0 + floorH - spandrelH);
+        g.addColorStop(0, rgbStr(base.r + 18, base.g + 28, base.b + 38));
+        g.addColorStop(0.55, rgbStr(base.r - 4, base.g + 4, base.b + 12));
+        g.addColorStop(1, rgbStr(base.r - 22, base.g - 16, base.b - 10));
+        ctx.fillStyle = g;
+        ctx.fillRect(0, y0, size, floorH - spandrelH);
+
+        // Subtle interior ceiling glow/blinds variation per window pane
+        for (let col = 0; col < 8; col++) {
+          const lit = rng();
+          if (lit > 0.62) {
+            ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.16);
+            ctx.fillRect(col * bayW + 4 * s, y0 + 6 * s, bayW - 8 * s, (floorH - spandrelH) * 0.45);
+          } else if (lit < 0.24) {
+            ctx.fillStyle = 'rgba(14,22,32,0.22)';
+            ctx.fillRect(col * bayW + 4 * s, y0 + 4 * s, bayW - 8 * s, floorH - spandrelH - 8 * s);
+          }
+        }
+        // Crisp diagonal sky reflection streak across glass
+        ctx.fillStyle = 'rgba(230,245,255,0.11)';
+        ctx.beginPath();
+        ctx.moveTo(row * 96 * s, y0);
+        ctx.lineTo(row * 96 * s + 70 * s, y0);
+        ctx.lineTo(row * 96 * s + 22 * s, y0 + floorH - spandrelH);
+        ctx.lineTo(row * 96 * s - 48 * s, y0 + floorH - spandrelH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Horizontal concrete/anodized floor spandrel beam
+        ctx.fillStyle = rgbStr(base.r - 30, base.g - 26, base.b - 22);
+        ctx.fillRect(0, y0 + floorH - spandrelH, size, spandrelH);
+        ctx.fillStyle = rgbStr(base.r + 24, base.g + 26, base.b + 28, 0.45);
+        ctx.fillRect(0, y0 + floorH - spandrelH, size, 3 * s);
+        ctx.fillStyle = 'rgba(12,18,24,0.45)';
+        ctx.fillRect(0, y0 + floorH - 3 * s, size, 3 * s);
+      }
+      // Vertical brushed aluminum mullions
+      for (let x = 0; x <= size; x += bayW) {
+        ctx.fillStyle = rgbStr(base.r - 36, base.g - 32, base.b - 28, 0.92);
+        ctx.fillRect(x - 3 * s, 0, 6 * s, size);
+        ctx.fillStyle = rgbStr(base.r + 30, base.g + 34, base.b + 38, 0.40);
+        ctx.fillRect(x - 1 * s, 0, 2 * s, size);
+      }
+    } else if (pattern === 'officepanel') {
+      // Crisp Valorant-style corporate skyscraper architectural stone/aluminum cladding panels
+      const pw = 128 * s;
+      const ph = 85.33 * s;
+      for (let row = 0; row < 6; row++) {
+        const y = row * ph;
+        for (let col = 0; col < 4; col++) {
+          const x = col * pw;
+          const shift = (rng() - 0.5) * 10;
+          ctx.fillStyle = rgbStr(base.r + shift, base.g + shift, base.b + shift);
+          ctx.fillRect(x + 2 * s, y + 2 * s, pw - 4 * s, ph - 4 * s);
+          // Soft top specular bevel on each architectural panel
+          ctx.fillStyle = rgbStr(base.r + 20, base.g + 20, base.b + 20, 0.30);
+          ctx.fillRect(x + 2 * s, y + 2 * s, pw - 4 * s, 3 * s);
+        }
+      }
+      // Crisp recessed dark architectural reveal joints
+      ctx.strokeStyle = rgbStr(base.r - 36, base.g - 35, base.b - 32, 0.56);
+      ctx.lineWidth = Math.max(1.5, 3 * s);
+      for (let col = 0; col <= 4; col++) {
+        ctx.beginPath(); ctx.moveTo(col * pw, 0); ctx.lineTo(col * pw, size); ctx.stroke();
+      }
+      for (let row = 0; row <= 6; row++) {
+        ctx.beginPath(); ctx.moveTo(0, row * ph); ctx.lineTo(size, row * ph); ctx.stroke();
+      }
+      // Subtle lower architectural base plinth shadow reveal
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.22);
+      ctx.fillRect(0, size - 14 * s, size, 14 * s);
+    } else if (pattern === 'billboard') {
+      // Urban rooftop skyscraper wallrun billboard: dark slatted steel backing + bold momentum track
+      ctx.fillStyle = rgbStr(base.r, base.g, base.b);
+      ctx.fillRect(0, 0, size, size);
+      // Subtle horizontal louvered metal slats
+      const slat = 16 * s;
+      for (let y = 0; y < size; y += slat) {
+        ctx.fillStyle = (Math.floor(y / slat) % 2 === 0)
+          ? rgbStr(base.r + 7, base.g + 8, base.b + 9, 0.55)
+          : rgbStr(base.r - 10, base.g - 10, base.b - 10, 0.55);
+        ctx.fillRect(0, y, size, slat - 2 * s);
+      }
+      // Diagonal architectural graphic stripe accent in upper/lower quarters
+      ctx.fillStyle = 'rgba(255,255,255,0.06)';
+      for (let x = -size; x < size * 2; x += 96 * s) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0); ctx.lineTo(x + 36 * s, 0);
+        ctx.lineTo(x - 100 * s, size); ctx.lineTo(x - 136 * s, size);
+        ctx.closePath(); ctx.fill();
+      }
+      // High-visibility anodized steel frame rails top & bottom
+      ctx.fillStyle = rgbStr(base.r - 24, base.g - 22, base.b - 20);
+      ctx.fillRect(0, 0, size, 26 * s);
+      ctx.fillRect(0, size - 26 * s, size, 26 * s);
+      // Bold high-contrast orange/amber horizontal wallrun runner band + directional chevrons
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.94);
+      ctx.fillRect(0, size * 0.40, size, 52 * s);
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.34);
+      ctx.fillRect(0, size * 0.33, size, 12 * s);
+      ctx.fillRect(0, size * 0.54, size, 12 * s);
+      ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+      ctx.lineWidth = Math.max(4, 7 * s);
+      for (let x = 44 * s; x < size; x += 128 * s) {
+        ctx.beginPath();
+        ctx.moveTo(x - 20 * s, size * 0.40 - 10 * s);
+        ctx.lineTo(x + 14 * s, size * 0.451);
+        ctx.lineTo(x - 20 * s, size * 0.502 + 10 * s);
+        ctx.stroke();
+      }
+      // Vertical structural panel seams + rivets
+      ctx.strokeStyle = 'rgba(14,20,26,0.55)';
+      ctx.lineWidth = 3 * s;
+      for (let x = 0; x <= size; x += 128 * s) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke();
+      }
+    } else if (pattern === 'rustcontainer') {
+      // Heavily weathered rusty corrugated ocean shipping container with rain streaks, scuffs & ISO stencils
+      const rib = 24 * s;
+      for (let x = 0; x < size; x += rib) {
+        const g = ctx.createLinearGradient(x, 0, x + rib, 0);
+        g.addColorStop(0, shiftHex(baseHex, -32));
+        g.addColorStop(0.28, shiftHex(baseHex, 14));
+        g.addColorStop(0.64, shiftHex(baseHex, -8));
+        g.addColorStop(1, shiftHex(baseHex, -34));
+        ctx.fillStyle = g;
+        ctx.fillRect(x, 0, rib, size);
+      }
+      // Top & bottom ISO structural steel frame rails
+      ctx.fillStyle = rgbStr(base.r - 34, base.g - 32, base.b - 30, 0.78);
+      ctx.fillRect(0, 0, size, 24 * s);
+      ctx.fillRect(0, size - 26 * s, size, 26 * s);
+      // Heavy rust blotches & peeling paint patches concentrated near lower hull & seams
+      for (let i = 0; i < 38; i++) {
+        const rx = rng() * size;
+        const ry = rng() > 0.35 ? (size * 0.45 + rng() * size * 0.55) : (rng() * size * 0.35);
+        const rw = (18 + rng() * 64) * s;
+        const rh = (12 + rng() * 52) * s;
+        const rustTone = rng() > 0.45 ? 'rgba(122,52,24,0.52)' : 'rgba(84,36,18,0.48)';
+        ctx.fillStyle = rustTone;
+        ctx.fillRect(rx - rw * 0.5, ry - rh * 0.5, rw, rh);
+      }
+      // Vertical rain-washed rust bleed streaks dripping down from top rail
+      for (let i = 0; i < 34; i++) {
+        const sx = rng() * size;
+        const sy = rng() * size * 0.25;
+        const sh = (65 + rng() * 210) * s;
+        const sw = (2 + rng() * 5.5) * s;
+        const rg = ctx.createLinearGradient(0, sy, 0, sy + sh);
+        rg.addColorStop(0, 'rgba(116,48,22,0.58)');
+        rg.addColorStop(0.65, 'rgba(92,38,18,0.26)');
+        rg.addColorStop(1, 'rgba(92,38,18,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(sx, sy, sw, sh);
+      }
+      // Chipped paint scrapes & subtle salt-crust bottom edge
+      for (let i = 0; i < 22; i++) {
+        ctx.fillStyle = 'rgba(165,172,178,0.24)';
+        ctx.fillRect(rng() * size, rng() * size, (10 + rng() * 26) * s, (2 + rng() * 4) * s);
+      }
+      // Faded maritime stencil serial code & logo band
+      ctx.fillStyle = 'rgba(235,232,222,0.68)';
+      ctx.font = `700 ${Math.round(24 * s)}px monospace`;
+      ctx.fillText('VLCU 4829', 32 * s, 96 * s);
+      ctx.fillStyle = 'rgba(235,232,222,0.42)';
+      ctx.fillRect(32 * s, 108 * s, 128 * s, 5 * s);
+      ctx.font = `700 ${Math.round(16 * s)}px monospace`;
+      ctx.fillText('MAX GR 30.4T', 32 * s, 134 * s);
+    } else if (pattern === 'wetdock') {
+      // Rain-slicked weathered concrete quay slab with dark damp puddles, tire tracks, oil stains & joint seams
+      const step = 128 * s;
+      for (let i = 0; i < 480; i++) {
+        const d = (rng() - 0.5) * 26;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.26);
+        ctx.fillRect(rng() * size, rng() * size, (3 + rng() * 8) * s, (3 + rng() * 8) * s);
+      }
+      // Dark wet rain puddles & oil patches reflecting stormy overcast sky
+      for (let i = 0; i < 16; i++) {
+        const px = rng() * size, py = rng() * size;
+        const rx = (28 + rng() * 72) * s, ry = (18 + rng() * 48) * s;
+        ctx.fillStyle = rng() > 0.35 ? 'rgba(22,30,38,0.34)' : 'rgba(66,86,104,0.22)';
+        ctx.beginPath(); ctx.ellipse(px, py, rx, ry, rng() * Math.PI, 0, Math.PI * 2); ctx.fill();
+      }
+      // Rusty surface staining near concrete slab joints
+      for (let i = 0; i < 14; i++) {
+        ctx.fillStyle = 'rgba(104,48,24,0.20)';
+        ctx.beginPath(); ctx.arc(rng() * size, rng() * size, (14 + rng() * 34) * s, 0, Math.PI * 2); ctx.fill();
+      }
+      // Heavy precast expansion joints & weathered drainage seam
+      ctx.strokeStyle = 'rgba(18,24,30,0.62)';
+      ctx.lineWidth = Math.max(2, 3.5 * s);
+      for (let i = 0; i <= size; i += step) {
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
+      }
+      // Subtle wet bevel highlight along slab edges
+      ctx.strokeStyle = 'rgba(176,198,216,0.22)';
+      ctx.lineWidth = Math.max(1, 2 * s);
+      for (let i = 0; i < size; i += step) {
+        ctx.beginPath(); ctx.moveTo(0, i + 3 * s); ctx.lineTo(size, i + 3 * s); ctx.stroke();
+      }
+    } else if (pattern === 'shipdeck') {
+      // Heavily weathered non-skid welded steel freighter deck with rust welds, rain sheen & hatch seams
+      const pw = 128 * s, ph = 64 * s;
+      for (let row = 0; row < 8; row++) {
+        for (let col = 0; col < 4; col++) {
+          const shift = (rng() - 0.5) * 14;
+          ctx.fillStyle = rgbStr(base.r + shift, base.g + shift, base.b + shift);
+          ctx.fillRect(col * pw + 2 * s, row * ph + 2 * s, pw - 4 * s, ph - 4 * s);
+        }
+      }
+      // Fine non-skid steel diamond grit & wet rain streaks
+      for (let i = 0; i < 360; i++) {
+        const d = (rng() - 0.5) * 24;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.25);
+        ctx.fillRect(rng() * size, rng() * size, 4 * s, 4 * s);
+      }
+      // Oxidized rust patches & salt-worn paint scuffs along deck welds
+      for (let i = 0; i < 32; i++) {
+        const rx = rng() * size, ry = rng() * size;
+        ctx.fillStyle = rng() > 0.4 ? 'rgba(116,49,24,0.42)' : 'rgba(78,34,18,0.36)';
+        ctx.beginPath(); ctx.ellipse(rx, ry, (14 + rng() * 44) * s, (8 + rng() * 24) * s, rng() * 3.14, 0, Math.PI * 2); ctx.fill();
+      }
+      // Welded steel plate seams & rivet dots
+      ctx.strokeStyle = 'rgba(16,22,28,0.68)';
+      ctx.lineWidth = Math.max(1.5, 2.8 * s);
+      for (let x = 0; x <= size; x += pw) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke();
+      }
+      for (let y = 0; y <= size; y += ph) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+      }
+      // Wet specular highlight lines along welded seams
+      ctx.strokeStyle = 'rgba(165,192,214,0.22)';
+      ctx.lineWidth = Math.max(1, 1.5 * s);
+      for (let y = 0; y < size; y += ph) {
+        ctx.beginPath(); ctx.moveTo(0, y + 3 * s); ctx.lineTo(size, y + 3 * s); ctx.stroke();
+      }
+    } else if (pattern === 'rusthull') {
+      // Ocean freighter welded hull plates with cascading rust streaks & sea-salt crust
+      const ph = 64 * s, pw = 128 * s;
+      for (let row = 0; row < 8; row++) {
+        const off = (row % 2) * 64 * s;
+        for (let x = -pw; x < size + pw; x += pw) {
+          const shift = (rng() - 0.5) * 14;
+          ctx.fillStyle = rgbStr(base.r + shift, base.g + shift, base.b + shift);
+          ctx.fillRect(x + off + 1.5 * s, row * ph + 1.5 * s, pw - 3 * s, ph - 3 * s);
+        }
+      }
+      // Heavy cascading rust streaks from deck scuppers & weld beads
+      for (let i = 0; i < 42; i++) {
+        const sx = rng() * size;
+        const sy = rng() * size * 0.5;
+        const sh = (60 + rng() * 230) * s;
+        const rg = ctx.createLinearGradient(0, sy, 0, sy + sh);
+        rg.addColorStop(0, 'rgba(128,50,22,0.64)');
+        rg.addColorStop(0.55, 'rgba(94,38,18,0.34)');
+        rg.addColorStop(1, 'rgba(94,38,18,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(sx, sy, (3 + rng() * 9) * s, sh);
+      }
+      // Salt-spray tide crust along bottom third
+      const salt = ctx.createLinearGradient(0, size * 0.65, 0, size);
+      salt.addColorStop(0, 'rgba(195,204,210,0)');
+      salt.addColorStop(1, 'rgba(182,194,202,0.28)');
+      ctx.fillStyle = salt;
+      ctx.fillRect(0, size * 0.65, size, size * 0.35);
+      // Welded strake seams
+      ctx.strokeStyle = 'rgba(12,16,22,0.65)';
+      ctx.lineWidth = Math.max(1.5, 2.5 * s);
+      for (let y = 0; y <= size; y += ph) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+      }
+    } else if (pattern === 'rustbridge') {
+      // Weathered white-gray marine accommodation bulkhead with panel seams, rust drips & louvered vents
+      const pw = 128 * s, ph = 128 * s;
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 4; col++) {
+          const shift = (rng() - 0.5) * 10;
+          ctx.fillStyle = rgbStr(base.r + shift, base.g + shift, base.b + shift);
+          ctx.fillRect(col * pw + 2 * s, row * ph + 2 * s, pw - 4 * s, ph - 4 * s);
+        }
+      }
+      // Rain-streaked rust drips beneath bulkhead seams & portholes
+      for (let i = 0; i < 28; i++) {
+        const sx = rng() * size;
+        const sy = Math.floor(rng() * 4) * ph;
+        const sh = (36 + rng() * 96) * s;
+        const rg = ctx.createLinearGradient(0, sy, 0, sy + sh);
+        rg.addColorStop(0, 'rgba(124,56,28,0.46)');
+        rg.addColorStop(1, 'rgba(124,56,28,0)');
+        ctx.fillStyle = rg;
+        ctx.fillRect(sx, sy, (2.5 + rng() * 6) * s, sh);
+      }
+      // Subtle maritime deck grime band at bottom of each story
+      for (let row = 0; row < 4; row++) {
+        ctx.fillStyle = 'rgba(42,50,58,0.22)';
+        ctx.fillRect(0, (row + 1) * ph - 14 * s, size, 14 * s);
+      }
+      ctx.strokeStyle = 'rgba(48,56,64,0.45)';
+      ctx.lineWidth = Math.max(1.5, 2.5 * s);
+      for (let i = 0; i <= size; i += pw) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
+      }
+    } else if (pattern === 'stormwater') {
+      // Stormy North-Atlantic choppy ocean swells with wind-blown whitecaps & cold sky sheen
+      for (let i = 0; i < 90; i++) {
+        const wx = rng() * size, wy = rng() * size;
+        const rw = (36 + rng() * 98) * s, rh = (6 + rng() * 18) * s;
+        const bright = rng() > 0.45;
+        ctx.fillStyle = bright
+          ? rgbStr(base.r + 22, base.g + 30, base.b + 36, 0.34)
+          : rgbStr(base.r - 14, base.g - 16, base.b - 14, 0.44);
+        ctx.beginPath(); ctx.ellipse(wx, wy, rw, rh, (rng() - 0.5) * 0.25, 0, Math.PI * 2); ctx.fill();
+      }
+      // Crisp wind-blown sea foam crests & choppy specular glints
+      for (let i = 0; i < 42; i++) {
+        const fx = rng() * size, fy = rng() * size;
+        const fl = (16 + rng() * 44) * s;
+        ctx.strokeStyle = rng() > 0.35 ? 'rgba(176,204,222,0.34)' : 'rgba(220,236,246,0.46)';
+        ctx.lineWidth = Math.max(1.5, (1.5 + rng() * 2.5) * s);
+        ctx.beginPath();
+        ctx.moveTo(fx, fy);
+        ctx.quadraticCurveTo(fx + fl * 0.5, fy - 5 * s, fx + fl, fy + 2 * s);
+        ctx.stroke();
+      }
+    } else if (pattern === 'conveyor') {
+      // Ribbed industrial baggage conveyor rubber slats with high-readability accent guide rails
+      const slat = 32 * s;
+      for (let y = 0; y < size; y += slat) {
+        ctx.fillStyle = 'rgba(0,0,0,0.32)';
+        ctx.fillRect(0, y, size, 4 * s);
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.fillRect(0, y + 4 * s, size, 3 * s);
+      }
+      // Crisp center guide chevrons in accentHex (apex toward smaller canvas Y = +V = travel direction)
+      ctx.strokeStyle = rgbStr(acc.r, acc.g, acc.b, 0.86);
+      ctx.lineWidth = Math.max(4, 8 * s);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      const step = 128 * s;
+      for (let y = 26 * s; y < size; y += step) {
+        ctx.beginPath();
+        ctx.moveTo(size * 0.26, y + 56 * s);
+        ctx.lineTo(size * 0.5, y);
+        ctx.lineTo(size * 0.74, y + 56 * s);
+        ctx.stroke();
+      }
+      // Crisp side track trim rails
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.85);
+      ctx.fillRect(0, 0, 14 * s, size);
+      ctx.fillRect(size - 14 * s, 0, 14 * s, size);
+    } else if (pattern === 'wettarmac') {
+      // Rain-drenched airport tarmac asphalt with moonlit puddles, expansion joints, rubber streaks & moss cracks
+      const step = 128 * s;
+      for (let i = 0; i < 620; i++) {
+        const d = (rng() - 0.5) * 24;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.30);
+        ctx.fillRect(rng() * size, rng() * size, (2 + rng() * 6) * s, (2 + rng() * 6) * s);
+      }
+      // Glossy rainwater puddle reflections catching cool moonlit storm sky
+      for (let i = 0; i < 14; i++) {
+        const px = rng() * size, py = rng() * size;
+        const rx = (28 + rng() * 64) * s, ry = (16 + rng() * 40) * s;
+        ctx.fillStyle = rng() > 0.4 ? 'rgba(54,84,116,0.28)' : 'rgba(18,26,36,0.42)';
+        ctx.beginPath(); ctx.ellipse(px, py, rx, ry, rng() * Math.PI, 0, Math.PI * 2); ctx.fill();
+      }
+      // Tar-sealed concrete apron joints + subtle overgrown olive moss tufts in cracks
+      ctx.strokeStyle = 'rgba(10,14,18,0.68)';
+      ctx.lineWidth = Math.max(2, 3.5 * s);
+      for (let i = 0; i <= size; i += step) {
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
+      }
+      for (let i = 0; i < 24; i++) {
+        const onH = rng() > 0.5;
+        const gx = onH ? rng() * size : Math.floor(rng() * 4) * step + (rng() - 0.5) * 8 * s;
+        const gy = onH ? Math.floor(rng() * 4) * step + (rng() - 0.5) * 8 * s : rng() * size;
+        ctx.fillStyle = rng() > 0.4 ? 'rgba(48,88,50,0.48)' : 'rgba(66,104,54,0.36)';
+        ctx.beginPath(); ctx.ellipse(gx, gy, (6 + rng() * 14) * s, (3 + rng() * 7) * s, rng() * Math.PI, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (pattern === 'terrazzo_ruin') {
+      // Abandoned international airport polished terrazzo tile with brass grid, cracks, damp water leaks & moss grout
+      const tile = 64 * s;
+      for (let y = 0; y < size; y += tile) {
+        for (let x = 0; x < size; x += tile) {
+          const d = (rng() - 0.5) * 18;
+          ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.34);
+          ctx.fillRect(x, y, tile, tile);
+        }
+      }
+      // Terrazzo marble aggregate chips
+      for (let i = 0; i < 520; i++) {
+        const bright = rng() > 0.45 ? 34 : -28;
+        ctx.fillStyle = rgbStr(base.r + bright, base.g + bright, base.b + bright, 0.32);
+        ctx.fillRect(rng() * size, rng() * size, (2 + rng() * 4) * s, (2 + rng() * 4) * s);
+      }
+      // Geometric brass/dark grout dividers
+      ctx.strokeStyle = 'rgba(26,32,38,0.48)';
+      ctx.lineWidth = Math.max(1.5, 2.2 * s);
+      for (let i = 0; i <= size; i += tile) {
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
+      }
+      // Cracked tiles, muddy footprints, damp rain leaks & creeping moss in grout lines
+      ctx.strokeStyle = 'rgba(16,20,24,0.62)';
+      ctx.lineWidth = Math.max(1, 2 * s);
+      for (let i = 0; i < 12; i++) {
+        let cx = rng() * size, cy = rng() * size;
+        ctx.beginPath(); ctx.moveTo(cx, cy);
+        for (let k = 0; k < 4; k++) {
+          cx += (rng() - 0.5) * 44 * s; cy += (rng() - 0.5) * 44 * s;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+      for (let i = 0; i < 18; i++) {
+        const mx = Math.floor(rng() * 8) * tile + (rng() - 0.5) * 10 * s;
+        const my = rng() * size;
+        ctx.fillStyle = rng() > 0.35 ? 'rgba(42,76,46,0.38)' : 'rgba(22,30,38,0.30)';
+        ctx.beginPath(); ctx.ellipse(mx, my, (8 + rng() * 18) * s, (5 + rng() * 12) * s, rng() * Math.PI, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (pattern === 'term_panel') {
+      // Weathered modernist airport interior cladding with aluminum reveals, rain leak stains & mildew/moss streaks
+      const rowH = 96 * s, colW = 128 * s;
+      for (let y = 0; y < size; y += rowH) {
+        for (let x = 0; x < size; x += colW) {
+          const d = (rng() - 0.5) * 16;
+          ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.28);
+          ctx.fillRect(x, y, colW, rowH);
+        }
+      }
+      // Subtle lower concourse accent wainscot band
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.24);
+      ctx.fillRect(0, size * 0.74, size, size * 0.26);
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.52);
+      ctx.fillRect(0, size * 0.73, size, 6 * s);
+      // Architectural aluminum panel reveal seams
+      ctx.strokeStyle = 'rgba(20,28,36,0.46)';
+      ctx.lineWidth = Math.max(1.5, 2.5 * s);
+      for (let y = 0; y <= size; y += rowH) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke(); }
+      for (let x = 0; x <= size; x += colW) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke(); }
+      // Vertical rain-leak grime & post-apocalyptic algae/moss drips from roof seams
+      for (let i = 0; i < 28; i++) {
+        const sx = rng() * size;
+        const sh = (40 + rng() * 190) * s;
+        const sw = (4 + rng() * 14) * s;
+        ctx.fillStyle = rng() > 0.35 ? 'rgba(20,28,32,0.22)' : 'rgba(42,74,44,0.28)';
+        ctx.fillRect(sx, 0, sw, sh);
+      }
+    } else if (pattern === 'overgrown_roof') {
+      // Rain-slicked tar-and-gravel airport roof membrane with standing puddles, bitumen seams & moss patches
+      for (let i = 0; i < 540; i++) {
+        const d = (rng() - 0.5) * 28;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.34);
+        ctx.fillRect(rng() * size, rng() * size, (2 + rng() * 6) * s, (2 + rng() * 6) * s);
+      }
+      // Tar seam membrane strips
+      ctx.fillStyle = 'rgba(14,18,24,0.52)';
+      for (let x = 0; x < size; x += 128 * s) ctx.fillRect(x, 0, 8 * s, size);
+      // Standing storm puddles reflecting moonlight
+      for (let i = 0; i < 10; i++) {
+        ctx.fillStyle = 'rgba(62,92,126,0.28)';
+        ctx.beginPath(); ctx.ellipse(rng() * size, rng() * size, (24 + rng() * 54) * s, (16 + rng() * 36) * s, rng() * Math.PI, 0, Math.PI * 2); ctx.fill();
+      }
+      // Creeping wild roof moss & weeds
+      for (let i = 0; i < 26; i++) {
+        ctx.fillStyle = rng() > 0.45 ? 'rgba(44,84,46,0.52)' : 'rgba(66,104,52,0.40)';
+        ctx.beginPath(); ctx.ellipse(rng() * size, rng() * size, (12 + rng() * 30) * s, (8 + rng() * 20) * s, rng() * Math.PI, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (pattern === 'tunnel_tile') {
+      // Grimy underground baggage-sorting concrete & subway tile with damp seepage & safety stripe
+      const bw = 64 * s, bh = 32 * s;
+      for (let y = 0; y < size; y += bh) {
+        const off = ((Math.round(y / bh) % 2) * bw * 0.5);
+        for (let x = -bw; x < size + bw; x += bw) {
+          const d = (rng() - 0.5) * 20;
+          ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.28);
+          ctx.fillRect(x + off, y, bw - 2 * s, bh - 2 * s);
+        }
+      }
+      // Industrial hazard guide stripe along lower third
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.55);
+      ctx.fillRect(0, size * 0.72, size, 18 * s);
+      ctx.fillStyle = 'rgba(18,22,26,0.58)';
+      for (let x = -size; x < size * 2; x += 40 * s) {
+        ctx.beginPath();
+        ctx.moveTo(x, size * 0.72);
+        ctx.lineTo(x + 18 * s, size * 0.72);
+        ctx.lineTo(x + 6 * s, size * 0.72 + 18 * s);
+        ctx.lineTo(x - 12 * s, size * 0.72 + 18 * s);
+        ctx.closePath(); ctx.fill();
+      }
+      // Damp underground water streaks & rust stains
+      for (let i = 0; i < 22; i++) {
+        ctx.fillStyle = rng() > 0.4 ? 'rgba(18,24,30,0.28)' : 'rgba(92,50,24,0.22)';
+        ctx.fillRect(rng() * size, 0, (5 + rng() * 14) * s, (60 + rng() * 220) * s);
+      }
+    } else if (pattern === 'airliner_hull') {
+      // Riveted aerospace aluminum skin with panel seams, subtle soot scorch & rain streaks
+      const rowH = 64 * s, colW = 128 * s;
+      for (let y = 0; y < size; y += rowH) {
+        for (let x = 0; x < size; x += colW) {
+          const d = (rng() - 0.5) * 14;
+          ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.26);
+          ctx.fillRect(x, y, colW, rowH);
+        }
+      }
+      ctx.strokeStyle = 'rgba(30,38,48,0.44)';
+      ctx.lineWidth = Math.max(1.5, 2 * s);
+      for (let y = 0; y <= size; y += rowH) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke(); }
+      for (let x = 0; x <= size; x += colW) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke(); }
+      // Rivet rows along seams
+      ctx.fillStyle = 'rgba(42,52,64,0.42)';
+      for (let y = 6 * s; y < size; y += rowH) {
+        for (let x = 8 * s; x < size; x += 16 * s) {
+          ctx.fillRect(x, y, 2.5 * s, 2.5 * s);
+        }
+      }
+      // Rain soot & crash grime streaks
+      for (let i = 0; i < 26; i++) {
+        ctx.fillStyle = rng() > 0.5 ? 'rgba(26,30,36,0.20)' : 'rgba(64,48,34,0.16)';
+        ctx.fillRect(rng() * size, rng() * size * 0.5, (4 + rng() * 16) * s, (30 + rng() * 140) * s);
+      }
+    } else if (pattern === 'airliner_wing') {
+      // Riveted aircraft aluminum wing plating with inspection hatches, hydraulic grime & NO STEP outline
+      const step = 96 * s;
+      ctx.strokeStyle = 'rgba(24,32,40,0.48)';
+      ctx.lineWidth = Math.max(1.5, 2.2 * s);
+      for (let i = 0; i <= size; i += step) {
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
+      }
+      // Hydraulic oil streaks flowing chordwise
+      for (let i = 0; i < 36; i++) {
+        ctx.fillStyle = 'rgba(22,26,32,0.22)';
+        ctx.fillRect(rng() * size, rng() * size, (2 + rng() * 5) * s, (28 + rng() * 90) * s);
+      }
+      // Subtle red-outline aviation stencil box
+      ctx.strokeStyle = 'rgba(186,62,48,0.44)';
+      ctx.lineWidth = Math.max(2, 3 * s);
+      ctx.strokeRect(48 * s, 48 * s, 140 * s, 44 * s);
+      ctx.strokeRect(296 * s, 280 * s, 140 * s, 44 * s);
+    } else if (pattern === 'hangar_corrugated') {
+      // Weathered corrugated teal-slate aircraft hangar steel siding with rain rust & rib shadows
+      const rib = 24 * s;
+      for (let x = 0; x < size; x += rib) {
+        ctx.fillStyle = 'rgba(0,0,0,0.28)';
+        ctx.fillRect(x, 0, rib * 0.36, size);
+        ctx.fillStyle = 'rgba(255,255,255,0.08)';
+        ctx.fillRect(x + rib * 0.36, 0, rib * 0.24, size);
+      }
+      // Horizontal structural girt bolts
+      ctx.fillStyle = 'rgba(16,22,28,0.44)';
+      for (let y = 0; y < size; y += 128 * s) ctx.fillRect(0, y, size, 5 * s);
+      // Rain-washed rust bleed & mossy lower grime
+      for (let i = 0; i < 24; i++) {
+        ctx.fillStyle = rng() > 0.35 ? 'rgba(116,52,24,0.34)' : 'rgba(38,68,42,0.26)';
+        ctx.fillRect(rng() * size, rng() * size * 0.65, (6 + rng() * 18) * s, (40 + rng() * 160) * s);
+      }
+    } else if (pattern === 'atc_cladding') {
+      // Architectural fluted concrete & weathered panel cladding for Air Traffic Control tower
+      const band = 64 * s;
+      for (let y = 0; y < size; y += band) {
+        const d = (rng() - 0.5) * 16;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d, 0.28);
+        ctx.fillRect(0, y, size, band);
+        ctx.fillStyle = 'rgba(16,22,28,0.44)';
+        ctx.fillRect(0, y, size, 4 * s);
+      }
+      for (let x = 0; x < size; x += 32 * s) {
+        ctx.fillStyle = 'rgba(0,0,0,0.14)';
+        ctx.fillRect(x, 0, 4 * s, size);
+      }
+      // Weathering & algae drips
+      for (let i = 0; i < 20; i++) {
+        ctx.fillStyle = rng() > 0.5 ? 'rgba(22,30,36,0.24)' : 'rgba(46,74,48,0.28)';
+        ctx.fillRect(rng() * size, 0, (6 + rng() * 16) * s, (50 + rng() * 180) * s);
+      }
+    } else if (pattern === 'quarantine_tarp') {
+      // Heavy ribbed emergency quarantine barricade / hazard vinyl with diagonal caution band & grime
+      for (let y = 0; y < size; y += 16 * s) {
+        ctx.fillStyle = y % 32 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.10)';
+        ctx.fillRect(0, y, size, 8 * s);
+      }
+      // Diagonal worn hazard caution stripe across middle band
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.62);
+      ctx.fillRect(0, size * 0.42, size, 52 * s);
+      ctx.fillStyle = 'rgba(18,22,26,0.72)';
+      for (let x = -size; x < size * 2; x += 56 * s) {
+        ctx.beginPath();
+        ctx.moveTo(x, size * 0.42);
+        ctx.lineTo(x + 26 * s, size * 0.42);
+        ctx.lineTo(x + 2 * s, size * 0.42 + 52 * s);
+        ctx.lineTo(x - 24 * s, size * 0.42 + 52 * s);
+        ctx.closePath(); ctx.fill();
+      }
+      // Rain grime & crease wear
+      for (let i = 0; i < 24; i++) {
+        ctx.fillStyle = 'rgba(18,22,26,0.22)';
+        ctx.fillRect(rng() * size, rng() * size, (12 + rng() * 44) * s, (6 + rng() * 24) * s);
+      }
+    } else if (pattern === 'moss_foliage') {
+      // Lush layered post-apocalyptic ivy, moss & fern foliage clusters
+      for (let i = 0; i < 340; i++) {
+        const lx = rng() * size, ly = rng() * size;
+        const rx = (6 + rng() * 16) * s, ry = (4 + rng() * 10) * s;
+        const pick = rng();
+        ctx.fillStyle = pick > 0.68
+          ? rgbStr(base.r + 32, base.g + 46, base.b + 18, 0.78)
+          : (pick > 0.32 ? rgbStr(base.r + 8, base.g + 16, base.b + 6, 0.76) : rgbStr(base.r - 22, base.g - 26, base.b - 14, 0.80));
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, rx, ry, rng() * Math.PI, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      // Subtle vine stems weaving through leaves
+      ctx.strokeStyle = 'rgba(28,44,24,0.65)';
+      ctx.lineWidth = Math.max(2, 3 * s);
+      for (let i = 0; i < 10; i++) {
+        let vx = rng() * size, vy = 0;
+        ctx.beginPath(); ctx.moveTo(vx, vy);
+        for (let k = 0; k < 6; k++) {
+          vx += (rng() - 0.5) * 48 * s; vy += size / 6;
+          ctx.lineTo(vx, vy);
+        }
+        ctx.stroke();
+      }
     }
 
     const tex = new T.CanvasTexture(c);
@@ -372,10 +1008,12 @@
     const metalness = o.metalness != null ? o.metalness : 0.06;
     const tileSize = o.tileSize != null ? o.tileSize : 6;
     const accentHex = o.accentHex != null ? o.accentHex : baseHex;
-    const key = `${pattern}:${baseHex}:${accentHex}:${roughness.toFixed(2)}:${metalness.toFixed(2)}:${tileSize}:${o.opacity || 1}`;
+    const seed = o.seed || 1;
+    const emKey = o.emissive != null ? `${o.emissive}:${o.emissiveIntensity != null ? o.emissiveIntensity : 0.7}` : '0';
+    const key = `${pattern}:${baseHex}:${accentHex}:${roughness.toFixed(2)}:${metalness.toFixed(2)}:${tileSize}:${o.opacity || 1}:${seed}:${emKey}`;
     if (_matCache.has(key)) return _matCache.get(key);
 
-    const tex = (pattern && pattern !== 'solid') ? buildValorantTexture(pattern, baseHex, accentHex, o.seed || 1) : null;
+    const tex = (pattern && pattern !== 'solid') ? buildValorantTexture(pattern, baseHex, accentHex, seed) : null;
     const matCfg = {
       color: tex ? 0xffffff : baseHex,
       roughness,
@@ -403,7 +1041,7 @@
     return mat;
   }
 
-  // Procedural 3-stop Valorant daylight sky dome with soft sun disc & clean cloud bands
+  // Procedural 3-stop Valorant sky dome (supports both daylight sun and stormy moonlit night skies!)
   function addSkyDome(group, spec) {
     const T = getTHREE();
     if (!T || !group) return null;
@@ -413,6 +1051,7 @@
     const horizon = s.horizon || '#e8dfc9';
     const ground = s.ground || '#a89c88';
     const sunColor = s.sun || '#fff4d2';
+    const isNight = !!s.night;
 
     let mat;
     if (hasCanvas2D()) {
@@ -429,31 +1068,54 @@
       ctx.fillStyle = grad;
       ctx.fillRect(0, 0, 512, 256);
 
-      // Soft stylized Valorant flat cloud streaks
-      ctx.fillStyle = 'rgba(255,255,255,0.22)';
-      for (let i = 0; i < 14; i++) {
-        const cx = ((i * 79 + 30) % 490) + 10;
-        const cy = 62 + (i % 4) * 14;
-        const cw = 48 + (i % 5) * 26;
-        const ch = 6 + (i % 3) * 4;
-        ctx.beginPath();
-        ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
-        ctx.fill();
+      if (isNight) {
+        // Turbulent layered storm clouds catching cool moonlit silver-blue rim light
+        for (let i = 0; i < 24; i++) {
+          const cx = ((i * 73 + 22) % 496) + 8;
+          const cy = 28 + (i % 6) * 16;
+          const cw = 52 + (i % 5) * 32;
+          const ch = 10 + (i % 3) * 7;
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(92,130,172,0.18)' : 'rgba(10,18,28,0.44)';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Soft pale moon glow breaking through storm cloud deck
+        const sx = 152, sy = 64;
+        const sg = ctx.createRadialGradient(sx, sy, 3, sx, sy, 58);
+        sg.addColorStop(0, sunColor);
+        sg.addColorStop(0.18, 'rgba(186,218,255,0.52)');
+        sg.addColorStop(0.55, 'rgba(116,158,208,0.18)');
+        sg.addColorStop(1, 'rgba(20,34,50,0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(sx - 64, sy - 64, 128, 128);
+      } else {
+        // Soft stylized Valorant flat cloud streaks
+        ctx.fillStyle = 'rgba(255,255,255,0.22)';
+        for (let i = 0; i < 14; i++) {
+          const cx = ((i * 79 + 30) % 490) + 10;
+          const cy = 62 + (i % 4) * 14;
+          const cw = 48 + (i % 5) * 26;
+          const ch = 6 + (i % 3) * 4;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // Soft sun glow
+        const sx = 128, sy = 76;
+        const sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, 52);
+        sg.addColorStop(0, sunColor);
+        sg.addColorStop(0.25, 'rgba(255,246,214,0.45)');
+        sg.addColorStop(1, 'rgba(255,246,214,0)');
+        ctx.fillStyle = sg;
+        ctx.fillRect(sx - 56, sy - 56, 112, 112);
       }
-      // Soft sun glow
-      const sx = 128, sy = 76;
-      const sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, 52);
-      sg.addColorStop(0, sunColor);
-      sg.addColorStop(0.25, 'rgba(255,246,214,0.45)');
-      sg.addColorStop(1, 'rgba(255,246,214,0)');
-      ctx.fillStyle = sg;
-      ctx.fillRect(sx - 56, sy - 56, 112, 112);
 
       const tex = new T.CanvasTexture(c);
       tex.colorSpace = T.SRGBColorSpace;
       mat = new T.MeshBasicMaterial({ map: tex, side: T.BackSide, fog: false, depthWrite: false });
     } else {
-      mat = new T.MeshBasicMaterial({ color: 0x82c0ea, side: T.BackSide, fog: false, depthWrite: false });
+      mat = new T.MeshBasicMaterial({ color: isNight ? 0x162232 : 0x82c0ea, side: T.BackSide, fog: false, depthWrite: false });
     }
 
     const dome = new T.Mesh(new T.SphereGeometry(620, 24, 16), mat);
@@ -462,35 +1124,99 @@
     return dome;
   }
 
-  // Readable Valorant signage board (Nuketown sign, A/B site callouts, Departures, etc.)
-  function addSignBoard(wb, x, y, z, w, h, yaw, bgHex, fgHex, title, subtitle) {
+  // Readable signage board (supports optional backlit glowing neon airport lightboxes via opts.neon!)
+  function addSignBoard(wb, x, y, z, w, h, yaw, bgHex, fgHex, title, subtitle, opts) {
     const T = getTHREE();
     if (!T || !wb) return null;
-    const frameMat = getMat('solid', 0x2d3744, { roughness: 0.55, metalness: 0.45 });
+    const o = opts || {};
+    const isNeon = !!o.neon;
+    const frameMat = getMat('solid', 0x1e262e, { roughness: 0.52, metalness: 0.52 });
     let faceMat;
     if (hasCanvas2D()) {
+      const safeW = Math.max(0.25, w || 4);
+      const safeH = Math.max(0.25, h || 2);
+      const aspect = Math.max(0.5, Math.min(12.0, safeW / safeH));
+      let ch = 256;
+      let cw = Math.round(ch * aspect);
+      if (cw > 2048) {
+        cw = 2048;
+        ch = Math.max(128, Math.round(cw / aspect));
+      } else if (cw < 256) {
+        cw = 256;
+        ch = Math.min(512, Math.round(cw / aspect));
+      }
       const c = document.createElement('canvas');
-      c.width = 512;
-      c.height = 256;
+      c.width = cw;
+      c.height = ch;
       const ctx = c.getContext('2d');
       ctx.fillStyle = bgHex || '#21455c';
-      ctx.fillRect(0, 0, 512, 256);
+      ctx.fillRect(0, 0, cw, ch);
+
+      const borderW = Math.max(5, Math.round(ch * (isNeon ? 0.044 : 0.038)));
+      const inset = Math.max(8, Math.round(ch * 0.06));
+      if (isNeon) {
+        // Subtle LED/backlit scanlines
+        ctx.fillStyle = 'rgba(255,255,255,0.045)';
+        const scanStep = Math.max(4, Math.round(ch / 42));
+        for (let sy = 0; sy < ch; sy += scanStep) ctx.fillRect(0, sy, cw, Math.max(1, Math.round(scanStep * 0.34)));
+        ctx.shadowColor = o.glowColor || fgHex || '#3ad6f0';
+        ctx.shadowBlur = Math.round(ch * 0.07);
+      }
       ctx.strokeStyle = fgHex || '#f4efe2';
-      ctx.lineWidth = 10;
-      ctx.strokeRect(14, 14, 484, 228);
+      ctx.lineWidth = borderW;
+      ctx.strokeRect(inset, inset, cw - inset * 2, ch - inset * 2);
+
+      // Auto-fit text strictly inside border safe width so letters are NEVER stretched or clipped
+      const safeTextW = Math.max(64, cw - (inset + borderW) * 2 - Math.round(ch * 0.24));
+      const fitFont = (text, weight, idealPx, minPx) => {
+        let px = Math.round(idealPx);
+        ctx.font = `${weight} ${px}px sans-serif`;
+        const measured = ctx.measureText(text).width;
+        if (measured > safeTextW && measured > 0) {
+          px = Math.max(minPx, Math.floor(px * (safeTextW / measured)));
+          ctx.font = `${weight} ${px}px sans-serif`;
+        }
+        return px;
+      };
+
       ctx.fillStyle = fgHex || '#f4efe2';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.font = '800 54px sans-serif';
-      ctx.fillText(title || '', 256, subtitle ? 104 : 128);
-      if (subtitle) {
-        ctx.font = '700 32px sans-serif';
-        ctx.fillStyle = '#f2c15a';
-        ctx.fillText(subtitle, 256, 174);
+      const titleText = String(title || '');
+      const subText = subtitle ? String(subtitle) : '';
+      fitFont(titleText, 800, ch * (subText ? 0.35 : 0.48), 18);
+      ctx.fillText(titleText, cw * 0.5, ch * (subText ? 0.40 : 0.52));
+
+      if (subText) {
+        ctx.fillStyle = o.subColor || '#f2c15a';
+        fitFont(subText, 700, ch * 0.19, 14);
+        ctx.fillText(subText, cw * 0.5, ch * 0.72);
+      }
+
+      if (isNeon) {
+        ctx.shadowBlur = 0;
+        // Subtle abandoned rain-drip weathering scaled proportionally to canvas width
+        ctx.fillStyle = 'rgba(8,14,18,0.22)';
+        const dripW = Math.max(6, Math.round(ch * 0.055));
+        ctx.fillRect(Math.round(cw * 0.09), 0, dripW, Math.round(ch * 0.28));
+        ctx.fillRect(Math.round(cw * 0.76), 0, Math.round(dripW * 1.2), Math.round(ch * 0.36));
+        ctx.fillRect(Math.round(cw * 0.43), 0, Math.round(dripW * 0.75), Math.round(ch * 0.22));
       }
       const tex = new T.CanvasTexture(c);
       tex.colorSpace = T.SRGBColorSpace;
-      faceMat = new T.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0.08 });
+      tex.anisotropy = 4;
+      if (isNeon) {
+        faceMat = new T.MeshStandardMaterial({
+          map: tex,
+          emissive: 0xffffff,
+          emissiveMap: tex,
+          emissiveIntensity: o.emissiveIntensity != null ? o.emissiveIntensity : 1.35,
+          roughness: 0.34,
+          metalness: 0.08
+        });
+      } else {
+        faceMat = new T.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0.08 });
+      }
     } else {
       faceMat = getMat('solid', 0x21455c, { roughness: 0.72 });
     }
@@ -504,6 +1230,7 @@
     const faceB = new T.Mesh(new T.BoxGeometry(w, h, 0.04), faceMat);
     faceB.position.z = -0.16;
     g.add(backing, faceF, faceB);
+    g.userData.faceMat = faceMat;
     wb.group.add(g);
     return g;
   }
@@ -982,6 +1709,122 @@
     }
   }
 
+  // Full stormy working port surrounding Cargo Port: distant STS gantry cranes, moored sister ships,
+  // channel navigation buoys, coastal breakwater lighthouse, and inland terminal warehouses!
+  function addWorkingPortHorizon(wb) {
+    const T = getTHREE();
+    const pierConc = getMat('wetdock', 0x4b555f, { roughness: 0.55, metalness: 0.14, tileSize: 12 });
+    const whWall = getMat('corrugated', 0x3b4856, { roughness: 0.78, metalness: 0.24, tileSize: 8 });
+    const hullDark = getMat('rusthull', 0x26313c, { roughness: 0.68, metalness: 0.28, tileSize: 10 });
+    const hullRed = getMat('rusthull', 0x7c2d27, { roughness: 0.72, metalness: 0.18, tileSize: 10 });
+    const bridgeWhite = getMat('rustbridge', 0xb6c1cc, { roughness: 0.72, metalness: 0.12, tileSize: 8 });
+    const darkSteel = getMat('solid', 0x232b34, { roughness: 0.62, metalness: 0.36 });
+    const craneBlue = getMat('solid', 0x2b5473, { roughness: 0.64, metalness: 0.28 });
+    const craneRed = getMat('solid', 0x993a2e, { roughness: 0.66, metalness: 0.24 });
+    const craneYel = getMat('solid', 0xc79228, { roughness: 0.62, metalness: 0.24 });
+    const warmLight = getMat('solid', 0xffd27d, { roughness: 0.2, emissive: 0xffb347, emissiveIntensity: 1.8 });
+    const redBeacon = getMat('solid', 0xff4638, { roughness: 0.2, emissive: 0xff2b1c, emissiveIntensity: 2.1 });
+    const greenBeacon = getMat('solid', 0x3ce886, { roughness: 0.2, emissive: 0x1fd46b, emissiveIntensity: 1.9 });
+
+    // 1. Extended North & South Concrete Terminal Quays + West Inland Shipping Yard
+    wb.addBox(-118, -2.2, 0, 108, 4.4, 340, pierConc, false); // West inland terminal yard behind dock wall
+    wb.addBox(-40, -2.2, -134, 176, 4.4, 72, pierConc, false); // North port pier
+    wb.addBox(-40, -2.2, 134, 176, 4.4, 72, pierConc, false); // South port pier
+    // Distant East coastal breakwater seawall & lighthouse at harbor entrance
+    wb.addBox(124, 0.2, -152, 118, 6.4, 14, pierConc, false);
+    wb.addBox(72, 9.5, -152, 5.2, 16.0, 5.2, bridgeWhite, false);
+    wb.addBox(72, 18.2, -152, 4.2, 2.2, 4.2, warmLight, false); // Harbor entrance lighthouse lamp!
+    wb.addBox(72, 20.1, -152, 5.4, 1.6, 5.4, craneRed, false);
+
+    // 2. Massive Inland Logistics Warehouses & Container Terminal Stacks behind West Dock Wall
+    const warehouses = [
+      [-106, -68, 36, 18, 66],
+      [-108, 12, 34, 21, 74],
+      [-104, 96, 38, 17, 64],
+      [-162, -26, 42, 24, 96],
+      [-158, 72, 40, 22, 84]
+    ];
+    for (const [wx, wz, ww, wh, wd] of warehouses) {
+      wb.addBox(wx, wh * 0.5, wz, ww, wh, wd, whWall, false);
+      // Warm warehouse clerestory light strip along upper fascia
+      wb.addBox(wx + ww * 0.5 + 0.2, wh - 2.6, wz, 0.25, 1.4, wd * 0.72, warmLight, false);
+    }
+    // Distant background container stacks along North & South piers
+    const stackColors = [0x8c3b2e, 0x2a5f6e, 0x9e7128, 0x334d6b, 0x35694e];
+    for (let i = 0; i < 6; i++) {
+      const colMat = getMat('rustcontainer', stackColors[i % stackColors.length], { roughness: 0.76, metalness: 0.22, tileSize: 4 });
+      wb.addBox(-46 + i * 16, 4.4, -118, 11, 8.8, 18, colMat, false);
+      wb.addBox(-46 + i * 16, 4.4, 118, 11, 8.8, 18, colMat, false);
+    }
+
+    // 3. Six Towering Distant Ship-to-Shore (STS) Port Gantry Cranes framing North & South Horizon!
+    const cranes = [
+      { x: -8, z: -112, yaw: 0, mat: craneBlue, h: 36 },
+      { x: 26, z: -112, yaw: 0, mat: craneRed, h: 38 },
+      { x: -46, z: -112, yaw: 0, mat: craneBlue, h: 34 },
+      { x: -12, z: 112, yaw: Math.PI, mat: craneRed, h: 36 },
+      { x: 24, z: 112, yaw: Math.PI, mat: craneBlue, h: 38 },
+      { x: -78, z: -38, yaw: Math.PI * 0.5, mat: craneYel, h: 34 }
+    ];
+    for (const c of cranes) {
+      addLocalBox(wb, c.x, 0, c.z, c.yaw, -7, c.h * 0.5, -5, 2.2, c.h, 2.2, c.mat, false);
+      addLocalBox(wb, c.x, 0, c.z, c.yaw, 7, c.h * 0.5, -5, 2.2, c.h, 2.2, c.mat, false);
+      addLocalBox(wb, c.x, 0, c.z, c.yaw, -7, c.h * 0.5, 5, 2.2, c.h, 2.2, c.mat, false);
+      addLocalBox(wb, c.x, 0, c.z, c.yaw, 7, c.h * 0.5, 5, 2.2, c.h, 2.2, c.mat, false);
+      addLocalBox(wb, c.x, 0, c.z, c.yaw, 0, c.h - 2, 0, 18, 2.6, 48, c.mat, false); // Cantilever boom
+      addLocalBox(wb, c.x, 0, c.z, c.yaw, 0, c.h + 7, -4, 16, 12, 2.0, c.mat, false); // A-frame apex
+      addLocalBox(wb, c.x, 0, c.z, c.yaw, 0, c.h + 13.6, -4, 1.4, 1.4, 1.4, redBeacon, false); // Aviation beacon
+    }
+
+    // 4. Two Moored / Anchored Distant Sister Container Freighters in the East Harbor Channel!
+    const sisterShips = [
+      { x: 158, z: -64, yaw: 0.14 },
+      { x: 172, z: 92, yaw: -0.22 }
+    ];
+    for (const ss of sisterShips) {
+      addLocalBox(wb, ss.x, 0, ss.z, ss.yaw, 0, -1.6, 0, 26, 2.4, 114, hullRed, false);
+      addLocalBox(wb, ss.x, 0, ss.z, ss.yaw, 0, 3.8, 0, 25, 8.6, 112, hullDark, false);
+      // Towering aft bridge superstructure + glowing wheelhouse windows + crimson funnel
+      addLocalBox(wb, ss.x, 0, ss.z, ss.yaw, 0, 14.5, 36, 22, 13.5, 16, bridgeWhite, false);
+      addLocalBox(wb, ss.x, 0, ss.z, ss.yaw, 0, 17.5, 36, 30, 2.4, 4.4, bridgeWhite, false); // Bridge wings
+      addLocalBox(wb, ss.x, 0, ss.z, ss.yaw, 0, 18.2, 27.8, 16, 1.6, 0.3, warmLight, false); // Lit bridge windows!
+      addLocalBox(wb, ss.x, 0, ss.z, ss.yaw, 0, 24.5, 42, 6, 9, 5, craneRed, false);
+      addLocalBox(wb, ss.x, 0, ss.z, ss.yaw, 0, 29.8, 42, 5.6, 2.2, 4.6, darkSteel, false);
+      addLocalBox(wb, ss.x, 0, ss.z, ss.yaw, 0, 27.5, 36, 1.4, 1.4, 1.4, redBeacon, false);
+      // Stacked container pyramids along distant freighter deck
+      for (let r = 0; r < 4; r++) {
+        const cm = getMat('rustcontainer', stackColors[(r + 1) % stackColors.length], { roughness: 0.78, tileSize: 5 });
+        addLocalBox(wb, ss.x, 0, ss.z, ss.yaw, 0, 11.2, -34 + r * 16, 19, 6.4, 13, cm, false);
+      }
+    }
+
+    // 5. Floating Red & Green Maritime Channel Buoys in the Harbor Channel
+    if (T) {
+      const buoys = [
+        { x: 96, z: -64, red: true },
+        { x: 108, z: -12, red: false },
+        { x: 98, z: 48, red: true },
+        { x: 118, z: 86, red: false },
+        { x: 4, z: -76, red: true },
+        { x: 2, z: 76, red: false }
+      ];
+      for (const b of buoys) {
+        const g = new T.Group();
+        g.position.set(b.x, -2.5, b.z);
+        const bodyMat = b.red ? craneRed : getMat('solid', 0x246b48, { roughness: 0.65 });
+        const lampMat = b.red ? redBeacon : greenBeacon;
+        const hull = new T.Mesh(new T.CylinderGeometry(1.4, 1.8, 1.6, 10), bodyMat);
+        hull.position.y = 0.6;
+        const tower = new T.Mesh(new T.CylinderGeometry(0.45, 0.95, 2.8, 8), bodyMat);
+        tower.position.y = 2.6;
+        const lamp = new T.Mesh(new T.BoxGeometry(0.65, 0.75, 0.65), lampMat);
+        lamp.position.y = 4.3;
+        g.add(hull, tower, lamp);
+        wb.group.add(g);
+      }
+    }
+  }
+
   function addStylizedPine(wb, x, y, z, scale) {
     const T = getTHREE();
     if (!T || !wb) return null;
@@ -1033,6 +1876,7 @@
     addCitySkylineHorizon,
     addAlpineHorizon,
     addHarborHorizon,
+    addWorkingPortHorizon,
     addStylizedPine,
     addWallrunShearWall
   };
