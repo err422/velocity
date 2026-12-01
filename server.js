@@ -8,6 +8,18 @@ const PORT = Number(process.env.PORT) || 3000;
 const ROOT_DIR = __dirname;
 const INDEX_HTML_PATH = path.join(ROOT_DIR, 'index.html');
 
+app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, HEAD, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Range, If-None-Match');
+  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+  if (req.method === 'OPTIONS') {
+    res.status(204).end();
+    return;
+  }
+  next();
+});
+
 const COMPRESSIBLE_EXTS = new Set(['.js', '.mjs', '.css', '.html', '.json', '.svg', '.txt']);
 const ASSET_EXT_RE = /\.(?:js|mjs|css|json|png|jpg|jpeg|webp|gif|svg|ico|woff2?|ttf|map|mp3|wav|ogg)$/i;
 
@@ -54,6 +66,18 @@ function getScriptsBundle() {
   }));
   const jsonBuf = Buffer.from(JSON.stringify({ version: stamp.length, scripts }), 'utf8');
   const gzipBuf = zlib.gzipSync(jsonBuf, { level: 6 });
+
+  const safeScriptsJson = JSON.stringify(scripts)
+    .replace(/<\//g, '<\\/')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+  const jsBuf = Buffer.from(
+    `window.__VELOCITY_BUNDLE_SCRIPTS__=${safeScriptsJson};\n` +
+    `if(typeof window.__VELOCITY_ON_BUNDLE_READY__==="function"){window.__VELOCITY_ON_BUNDLE_READY__();}\n`,
+    'utf8'
+  );
+  const jsGzipBuf = zlib.gzipSync(jsBuf, { level: 6 });
+
   const etag = `"v-${Buffer.from(stamp).toString('base64url').slice(0, 24)}-${jsonBuf.length}"`;
 
   bundleCache = {
@@ -62,34 +86,51 @@ function getScriptsBundle() {
     stamp,
     etag,
     jsonBuf,
-    gzipBuf
+    gzipBuf,
+    jsBuf,
+    jsGzipBuf
   };
   return bundleCache;
 }
 
-// Single-request compressed script bundle to prevent 43-file sequential waterfalls on mobile/proxy networks
+function sendCompressedBuffer(req, res, contentType, etag, rawBuf, gzipBuf) {
+  res.setHeader('Content-Type', contentType);
+  res.setHeader('Cache-Control', 'no-cache');
+  res.setHeader('Vary', 'Accept-Encoding');
+  res.setHeader('ETag', etag);
+
+  if (req.headers['if-none-match'] === etag) {
+    res.status(304).end();
+    return;
+  }
+
+  const acceptEnc = String(req.headers['accept-encoding'] || '');
+  if (/\bgzip\b/i.test(acceptEnc)) {
+    res.setHeader('Content-Encoding', 'gzip');
+    res.setHeader('Content-Length', gzipBuf.length);
+    res.send(gzipBuf);
+  } else {
+    res.setHeader('Content-Length', rawBuf.length);
+    res.send(rawBuf);
+  }
+}
+
+// Single-request classic JS bundle loaded via static <script defer src="game-bundle.js"> so HTML/reverse proxies rewrite it natively
+app.get(['/game-bundle.js', '/api/game-bundle.js'], (req, res) => {
+  try {
+    const bundle = getScriptsBundle();
+    sendCompressedBuffer(req, res, 'application/javascript; charset=utf-8', bundle.etag, bundle.jsBuf, bundle.jsGzipBuf);
+  } catch (err) {
+    console.error('Failed to build JS scripts bundle:', err);
+    res.status(500).type('text/plain').send('// Bundle build failed');
+  }
+});
+
+// Single-request compressed JSON script bundle fallback
 app.get('/api/scripts-bundle.json', (req, res) => {
   try {
     const bundle = getScriptsBundle();
-    res.setHeader('Content-Type', 'application/json; charset=utf-8');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Vary', 'Accept-Encoding');
-    res.setHeader('ETag', bundle.etag);
-
-    if (req.headers['if-none-match'] === bundle.etag) {
-      res.status(304).end();
-      return;
-    }
-
-    const acceptEnc = String(req.headers['accept-encoding'] || '');
-    if (/\bgzip\b/i.test(acceptEnc)) {
-      res.setHeader('Content-Encoding', 'gzip');
-      res.setHeader('Content-Length', bundle.gzipBuf.length);
-      res.send(bundle.gzipBuf);
-    } else {
-      res.setHeader('Content-Length', bundle.jsonBuf.length);
-      res.send(bundle.jsonBuf);
-    }
+    sendCompressedBuffer(req, res, 'application/json; charset=utf-8', bundle.etag, bundle.jsonBuf, bundle.gzipBuf);
   } catch (err) {
     console.error('Failed to build scripts bundle:', err);
     res.status(500).json({ error: 'Bundle build failed' });

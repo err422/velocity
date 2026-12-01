@@ -135,7 +135,7 @@
       arena_shoothouse: { sky0: '#397ec4', sky1: '#dfd2bc', main: '#b8b0a2', dark: '#484d52', acc: '#d98c36', lip: '#5c6e58' },
       arena_highrise:   { sky0: '#245da0', sky1: '#c6ddf0', main: '#9aa6b2', dark: '#33404d', acc: '#e5a928', lip: '#2d7da8' },
       arena_terminal:   { sky0: '#3276bd', sky1: '#dce7f2', main: '#ebeef2', dark: '#465666', acc: '#2e7da8', lip: '#d64f3b' },
-      arena_summit:     { sky0: '#285c99', sky1: '#e0ecf5', main: '#d2dde6', dark: '#3b4956', acc: '#d65836', lip: '#2e6f84' },
+      arena_summit:     { sky0: '#162344', sky1: '#f0945e', main: '#d8cfc8', dark: '#354050', acc: '#e0682c', lip: '#68c8e8' },
       arena_cargo:      { sky0: '#326694', sky1: '#cddae4', main: '#7a8996', dark: '#33404c', acc: '#d89336', lip: '#2e6e7e' }
     };
     const s = styles[meta.id] || styles.arena_nuketown;
@@ -234,14 +234,29 @@
       // Amber conveyor speed-boost accent line
       ctx.fillStyle = '#e5a928'; ctx.fillRect(142, 86, 60, 3);
     } else if (meta.id === 'arena_summit') {
-      // Snow alpine peaks, Signal Command Hub & Radar Dome
-      ctx.fillStyle = '#e2ecf4'; ctx.fillRect(0, 90, 224, 36);
-      ctx.fillStyle = '#738494';
-      ctx.beginPath(); ctx.moveTo(0, 90); ctx.lineTo(44, 28); ctx.lineTo(92, 90); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(132, 90); ctx.lineTo(182, 24); ctx.lineTo(224, 90); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = s.main; ctx.fillRect(70, 52, 84, 42); // Command center
-      ctx.fillStyle = s.acc; ctx.fillRect(70, 48, 84, 5);
-      ctx.fillStyle = '#eef4f9'; ctx.beginPath(); ctx.arc(178, 66, 14, 0, Math.PI * 2); ctx.fill(); // Radar dome!
+      // Split-Sunset Alpenglow Ridge: Twilight North Radar Dish -> Golden Sunset Ski Lodge & Glass Skybridge
+      const splitSky = ctx.createLinearGradient(0, 0, 224, 96);
+      splitSky.addColorStop(0, '#14203e');
+      splitSky.addColorStop(0.52, '#5a4e72');
+      splitSky.addColorStop(1, '#f49a5e');
+      ctx.fillStyle = splitSky; ctx.fillRect(0, 0, 224, 96);
+      // Distant alpine peaks catching alpenglow
+      ctx.fillStyle = '#344158';
+      ctx.beginPath(); ctx.moveTo(0, 92); ctx.lineTo(44, 24); ctx.lineTo(94, 92); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4f556e';
+      ctx.beginPath(); ctx.moveTo(124, 92); ctx.lineTo(176, 30); ctx.lineTo(224, 92); ctx.closePath(); ctx.fill();
+      // Terraced snow ridge stepping from dusk Tier 3 down to sunlit Tier 1
+      ctx.fillStyle = '#a8bcd4'; ctx.fillRect(0, 68, 96, 58);
+      ctx.fillStyle = '#e8d8cc'; ctx.fillRect(96, 84, 128, 42);
+      // Upper Brutalist Radar Bunker & Playable Parabolic Dish
+      ctx.fillStyle = '#475362'; ctx.fillRect(26, 50, 56, 22);
+      ctx.strokeStyle = '#e0682c'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(54, 34, 16, 0.25 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+      ctx.fillStyle = '#ff3828'; ctx.beginPath(); ctx.arc(54, 26, 2.5, 0, Math.PI * 2); ctx.fill();
+      // Lower Golden Larch Ski Lodge & Cantilevered Glass Skybridge
+      ctx.fillStyle = '#a67648'; ctx.fillRect(118, 66, 68, 28);
+      ctx.fillStyle = '#ffca78'; ctx.fillRect(128, 74, 14, 10); ctx.fillRect(160, 74, 14, 10);
+      ctx.fillStyle = '#68c8e8'; ctx.fillRect(142, 82, 46, 5);
     } else {
       // Stormy Working Cargo Port: Overcast sky, distant STS cranes, amber dock floodlights, rusty containers & MV Ironclad
       const stormSky = ctx.createLinearGradient(0, 0, 0, 96);

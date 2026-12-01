@@ -153,7 +153,7 @@ test('all 8 remastered FPS map builders execute cleanly with full geometry, spaw
       assert.equal(built.id, meta.id);
       assert.equal(built.isArena, true, `${meta.id} must set isArena: true`);
       assert.equal(built.course, null, `${meta.id} must set course: null`);
-      const expectedVoid = meta.id === 'arena_highrise' || meta.id === 'arena_cargo';
+      const expectedVoid = meta.id === 'arena_highrise' || meta.id === 'arena_cargo' || meta.id === 'arena_summit';
       assert.equal(built.voidHazard, expectedVoid, `${meta.id} voidHazard should be ${expectedVoid}`);
       assert.equal(launchPads, 0, `${meta.id} must not contain gimmicky launch pads`);
       assert.ok(Number.isFinite(built.yaw), `${meta.id} must expose finite numeric yaw`);
@@ -612,4 +612,267 @@ test('NetcodeSystem Quick Fix kill heal invokes healLocalPlayer without throwing
     else globalThis.CombatSystem = prevCombat;
   }
 });
+
+test('10. Summit Phase 2 builds 200m x 140m weathered alpine PBR ridge, split-sunset lighting, tunnels, twin gondolas & zero Z-fighting', () => {
+  const TacticalMaps = require('../src/maps/tacticalMaps.js');
+  const SummitProps = require('../src/maps/summitProps.js');
+  const prevCWB = globalThis.createWorldBuilder;
+  const prevArt = globalThis.ValorantArt;
+  const prevProps = globalThis.SummitProps;
+  const prevThree = globalThis.THREE;
+
+  const boxes = [];
+  const ramps = [];
+  const stairs = [];
+  const buildings = [];
+  const mats = [];
+  const updaters = [];
+  const groupAdds = [];
+  let skyOpts = null;
+  let moveCalls = 0;
+
+  const wb = {
+    isPreview: false,
+    group: { add(obj) { groupAdds.push(obj); }, children: groupAdds },
+    addBox(x, y, z, sx, sy, sz, mat, col = true) {
+      const o = { x, y, z, sx, sy, sz, mat, col, visible: true };
+      boxes.push(o);
+      return o;
+    },
+    addRotBox(x, y, z, sx, sy, sz, yaw, mat, col = true) {
+      return { x, y, z, sx, sy, sz, yaw, mat, col, visible: true };
+    },
+    addThinDeck(x, y, z, w, d, mat, th = 0.4) {
+      const o = { x, y: y - th * 0.5, z, sx: w, sy: th, sz: d, mat, col: true, visible: true };
+      boxes.push(o);
+      return o;
+    },
+    addRamp(a, b, w, mat, th = 0.6) {
+      ramps.push({ a, b, w, mat, th });
+      return { a, b, w };
+    },
+    addStaircase(x0, y0, z0, x1, y1, z1, w, mat) {
+      stairs.push({ x0, y0, z0, x1, y1, z1, w, mat });
+    },
+    addBuilding(x, y, z, w, h, d, cfg) {
+      buildings.push({ x, y, z, w, h, d, cfg });
+    },
+    addDynamicUpdater(fn) {
+      updaters.push(fn);
+    },
+    updateMovingSolid(s, x, y, z) {
+      moveCalls++;
+      if (s) { s.x = x; s.y = y; s.z = z; }
+    },
+    addLight() {},
+    addSpotLight() {}
+  };
+  const art = {
+    addSkyDome(_group, opts) {
+      skyOpts = opts || {};
+    },
+    addSignBoard() {},
+    getMat(kind, hex, o) {
+      const m = { kind, hex, o, clone() { return Object.assign({}, this); } };
+      mats.push(m);
+      return m;
+    }
+  };
+  const mkObj3D = () => ({
+    position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    scale: { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; }, setScalar(s) { this.x = s; this.y = s; this.z = s; } },
+    children: [],
+    add(c) { this.children.push(c); return this; },
+    lookAt() {},
+    updateMatrix() {}
+  });
+  const mkGeo = () => ({
+    rotateX() { return this; },
+    rotateY() { return this; },
+    rotateZ() { return this; },
+    translate() { return this; },
+    scale() { return this; }
+  });
+  const mockThree = {
+    DynamicDrawUsage: 35048,
+    DoubleSide: 2,
+    Vector2: function Vector2(x = 0, y = 0) { this.x = x; this.y = y; },
+    Group: function Group() { Object.assign(this, mkObj3D()); },
+    Mesh: function Mesh(geometry, material) { Object.assign(this, mkObj3D()); this.geometry = geometry; this.material = material; },
+    MeshBasicMaterial: function MeshBasicMaterial(opts) { Object.assign(this, opts); },
+    BoxGeometry: function BoxGeometry() { Object.assign(this, mkGeo()); },
+    ConeGeometry: function ConeGeometry() { Object.assign(this, mkGeo()); },
+    CylinderGeometry: function CylinderGeometry() { Object.assign(this, mkGeo()); },
+    DodecahedronGeometry: function DodecahedronGeometry() { Object.assign(this, mkGeo()); },
+    IcosahedronGeometry: function IcosahedronGeometry() { Object.assign(this, mkGeo()); },
+    LatheGeometry: function LatheGeometry() { Object.assign(this, mkGeo()); },
+    SphereGeometry: function SphereGeometry() { Object.assign(this, mkGeo()); },
+    TorusGeometry: function TorusGeometry() { Object.assign(this, mkGeo()); },
+    SpotLight: function SpotLight(color, intensity, distance, angle, penumbra, decay) {
+      Object.assign(this, mkObj3D());
+      this.isSpotLight = true;
+      this.color = color;
+      this.intensity = intensity;
+      this.distance = distance;
+      this.angle = angle;
+      this.penumbra = penumbra;
+      this.decay = decay;
+      this.target = mkObj3D();
+    },
+    BufferGeometry: function BufferGeometry() {
+      this.attributes = {};
+      this.setAttribute = (k, v) => { this.attributes[k] = v; };
+    },
+    BufferAttribute: function BufferAttribute(array, itemSize) {
+      this.array = array;
+      this.itemSize = itemSize;
+      this.needsUpdate = false;
+      this.setUsage = () => {};
+    },
+    PointsMaterial: function PointsMaterial(opts) {
+      Object.assign(this, opts);
+    },
+    Points: function Points(geometry, material) {
+      this.isPoints = true;
+      this.geometry = geometry;
+      this.material = material;
+    }
+  };
+
+  try {
+    globalThis.createWorldBuilder = () => wb;
+    globalThis.ValorantArt = art;
+    globalThis.SummitProps = SummitProps;
+    globalThis.THREE = mockThree;
+
+    const summit = TacticalMaps.buildArenaSummit({ collide: true, isPreview: false });
+    assert.equal(summit.id, 'arena_summit');
+    assert.equal(summit.voidHazard, true, 'Summit should enable fatal cliff drops along West & South');
+    assert.equal(summit.killY, -22, 'Summit kill plane should sit cleanly below the -2.4m catch ledges');
+    assert.ok(summit.minimapBounds.maxX - summit.minimapBounds.minX >= 200, 'Summit footprint should span at least 200m East-West');
+    assert.ok(summit.minimapBounds.maxZ - summit.minimapBounds.minZ >= 140, 'Summit footprint should span at least 140m North-South');
+
+    // Phase 2 Weathered Alpine PBR & Split-Sunset Alpenglow check: ZERO devgrid / devwallrun
+    assert.equal(mats.filter((m) => m.kind === 'devgrid').length, 0, 'Phase 2 Summit must not use graybox devgrid materials');
+    assert.equal(mats.filter((m) => m.kind === 'devwallrun').length, 0, 'Summit must not use artificial devwallrun billboards');
+    for (const pattern of ['groomed_snow', 'brutalist_frost', 'alpine_larch', 'tunnel_vault', 'alpine_rock']) {
+      assert.ok(mats.some((m) => m.kind === pattern), `Phase 2 Summit should use ${pattern} alpine PBR pattern`);
+    }
+    assert.ok(skyOpts && skyOpts.splitSunset === true, 'Summit should render the split-sunset alpenglow sky dome');
+    const spotLights = groupAdds.filter((o) => o && o.isSpotLight);
+    assert.equal(spotLights.length, 7, `Summit should configure 7 room-contained / directional SpotLights, got ${spotLights.length}`);
+    const snowPoints = groupAdds.filter((o) => o && o.isPoints);
+    assert.equal(snowPoints.length, 1, 'Summit should render 1-draw-call roof-aware snowfall via THREE.Points');
+
+    // 3 terraced tiers & gentle 10.2 deg walkable ski slopes
+    assert.ok(ramps.length >= 10, `Expected >= 10 ski slopes/overpasses/tunnels, got ${ramps.length}`);
+    for (const r of ramps) {
+      const horiz = Math.hypot(r.b[0] - r.a[0], r.b[2] - r.a[2]);
+      const dy = Math.abs(r.b[1] - r.a[1]);
+      const deg = Math.atan2(dy, horiz) * 180 / Math.PI;
+      assert.ok(deg < 15, `Walkable ski slope too steep: ${deg.toFixed(1)} deg`);
+    }
+
+    // Explicit non-overlapping subterranean stairwell cutouts (6 total: 2 in Tier 2, 4 in Tier 3)
+    const cutouts = [
+      { name: 'Tier2_MaintW', yTop: 5.4, x0: -21, x1: -15, z0: 4, z1: 15 },
+      { name: 'Tier2_MaintE', yTop: 5.4, x0: 15, x1: 21, z0: 4, z1: 15 },
+      { name: 'Tier3_BunkerW', yTop: 10.8, x0: -21, x1: -15, z0: -56, z1: -44 },
+      { name: 'Tier3_BunkerE', yTop: 10.8, x0: 15, x1: 21, z0: -56, z1: -44 },
+      { name: 'Tier3_FlankW', yTop: 10.8, x0: -68, x1: -60, z0: -56, z1: -42 },
+      { name: 'Tier3_FlankE', yTop: 10.8, x0: 60, x1: 68, z0: -56, z1: -42 }
+    ];
+    for (const c of cutouts) {
+      const blockers = boxes.filter((b) =>
+        b.visible && b.col &&
+        Math.abs((b.y + b.sy * 0.5) - c.yTop) < 0.25 &&
+        (b.x + b.sx * 0.5) > c.x0 + 0.05 && (b.x - b.sx * 0.5) < c.x1 - 0.05 &&
+        (b.z + b.sz * 0.5) > c.z0 + 0.05 && (b.z - b.sz * 0.5) < c.z1 - 0.05
+      );
+      assert.equal(blockers.length, 0, `Subterranean stairwell cutout ${c.name} should not be blocked by terrain slabs`);
+    }
+
+    // Full-length sloped concrete retaining wingwalls seal all 4 lower & upper ski-slope tunnel cuts (8 walls total!)
+    const wingWalls = ramps.filter((r) => r.w <= 0.45 && r.th >= 5.0);
+    assert.equal(wingWalls.length, 8, `Expected 8 full-length sloped concrete tunnel wingwalls, got ${wingWalls.length}`);
+
+    // All 10 interconnected underground portals (Maintenance Bay <-> West/Center/East Rising Tunnels <-> Upper Spine) are unobstructed
+    const undergroundPortals = [
+      { name: 'MaintBay->WestLat', x: -32.4, y: 1.5, z: 6.0 },
+      { name: 'MaintBay->EastLat', x: 32.4, y: 1.5, z: 6.0 },
+      { name: 'WestLat->NWElbow', x: -56.0, y: 1.5, z: 1.6 },
+      { name: 'EastLat->NEElbow', x: 56.0, y: 1.5, z: 1.6 },
+      { name: 'MaintBay->CenterRise', x: 0.0, y: 1.5, z: -5.6 },
+      { name: 'WestRise->UpperSpine', x: -56.0, y: 7.0, z: -36.35 },
+      { name: 'UpperW->UpperSpine', x: -28.0, y: 7.0, z: -36.35 },
+      { name: 'CenterRise->UpperSpine', x: 0.0, y: 7.0, z: -36.35 },
+      { name: 'UpperE->UpperSpine', x: 28.0, y: 7.0, z: -36.35 },
+      { name: 'EastRise->UpperSpine', x: 56.0, y: 7.0, z: -36.35 }
+    ];
+    for (const p of undergroundPortals) {
+      const hits = boxes.filter((b) =>
+        b.visible && b.col &&
+        p.x > b.x - b.sx * 0.5 && p.x < b.x + b.sx * 0.5 &&
+        p.y > b.y - b.sy * 0.5 && p.y < b.y + b.sy * 0.5 &&
+        p.z > b.z - b.sz * 0.5 && p.z < b.z + b.sz * 0.5
+      );
+      assert.equal(hits.length, 0, `Underground portal ${p.name} must remain unobstructed`);
+    }
+
+    // All 4 major enclosed addBuilding structures + twin live cliffside cable cars
+    assert.equal(buildings.length, 4, 'Summit should build 4 major indoor CQB buildings (Lodge, Bunker, Gondola Terminal, Observation Lounge)');
+    assert.equal(updaters.length, 1, 'Summit should register live twin gondola updater via wb.addDynamicUpdater');
+    const poseA0 = summit.sampleGondolaPose(0, 0.0);
+    const poseB0 = summit.sampleGondolaPose(0, 0.5);
+    assert.equal(poseA0.y, 5.4, 'Lane A gondola should start at Upper Tier 2 dock');
+    assert.equal(poseB0.y, 0.0, 'Lane B gondola should start in opposite phase at Lower Tier 1 dock');
+    const poseMid = summit.sampleGondolaPose(7.1, 0.0);
+    assert.ok(poseMid.y > 0.5 && poseMid.y < 4.9, 'Gondola should smoothly travel between upper and lower docks');
+    moveCalls = 0;
+    updaters[0](7.1, false);
+    assert.ok(moveCalls >= 20, 'Gondola updater should update both cars moving solids');
+
+    // Symmetrical East-West 5v5 TDM spawns & multi-tier bot graph
+    assert.ok(summit.teamASpawns.length >= 10 && summit.teamBSpawns.length >= 10);
+    assert.ok(Math.abs(summit.teamASpawns[0].x - summit.teamBSpawns[0].x) >= 150, 'East-West TDM spawns should be ~168m apart');
+    assert.ok(summit.botNodes.some((n) => n.y < 1.0), 'Bot graph should cover Tier 1 / Subterranean Bay');
+    assert.ok(summit.botNodes.some((n) => n.y >= 5.0 && n.y <= 6.0), 'Bot graph should cover Tier 2 / Upper Tunnel');
+    assert.ok(summit.botNodes.some((n) => n.y >= 10.5 && n.y <= 11.5), 'Bot graph should cover Tier 3 Radar Ridge');
+    assert.ok(summit.botNodes.some((n) => n.y >= 16.0), 'Bot graph should cover Bunker Roof & Playable Summit Radar Deck');
+
+    // Zero coplanar Z-fighting across all visible boxes
+    const vis = boxes.filter((b) => b.visible);
+    let zFightPairs = 0;
+    for (let i = 0; i < vis.length; i++) {
+      const a = vis[i];
+      const ax0 = a.x - a.sx * 0.5, ax1 = a.x + a.sx * 0.5;
+      const ay0 = a.y - a.sy * 0.5, ay1 = a.y + a.sy * 0.5;
+      const az0 = a.z - a.sz * 0.5, az1 = a.z + a.sz * 0.5;
+      for (let j = i + 1; j < vis.length; j++) {
+        const b = vis[j];
+        const bx0 = b.x - b.sx * 0.5, bx1 = b.x + b.sx * 0.5;
+        const by0 = b.y - b.sy * 0.5, by1 = b.y + b.sy * 0.5;
+        const bz0 = b.z - b.sz * 0.5, bz1 = b.z + b.sz * 0.5;
+        const ox = Math.min(ax1, bx1) - Math.max(ax0, bx0);
+        const oy = Math.min(ay1, by1) - Math.max(ay0, by0);
+        const oz = Math.min(az1, bz1) - Math.max(az0, bz0);
+        if (ox > 0.05 && oz > 0.05 && (Math.abs(ay1 - by1) < 0.03 || Math.abs(ay0 - by0) < 0.03)) zFightPairs++;
+        else if (oy > 0.05 && oz > 0.05 && (Math.abs(ax0 - bx0) < 0.03 || Math.abs(ax1 - bx1) < 0.03) && ox > 0.05) zFightPairs++;
+        else if (oy > 0.05 && ox > 0.05 && (Math.abs(az0 - bz0) < 0.03 || Math.abs(az1 - bz1) < 0.03) && oz > 0.05) zFightPairs++;
+      }
+    }
+    assert.equal(zFightPairs, 0, `Expected zero coplanar Z-fighting pairs on Summit, found ${zFightPairs}`);
+  } finally {
+    if (prevCWB === undefined) delete globalThis.createWorldBuilder;
+    else globalThis.createWorldBuilder = prevCWB;
+    if (prevArt === undefined) delete globalThis.ValorantArt;
+    else globalThis.ValorantArt = prevArt;
+    if (prevProps === undefined) delete globalThis.SummitProps;
+    else globalThis.SummitProps = prevProps;
+    if (prevThree === undefined) delete globalThis.THREE;
+    else globalThis.THREE = prevThree;
+  }
+});
+
 

@@ -334,18 +334,18 @@ const SURF_THEME_SPECS = {
     accentHex: 0x3ad6f0, accentEmissive: 0x0e5c6e, lipHex: 0xf2b538, lipEmissive: 0x6b470c
   },
   summit: {
-    name: 'Glacial Alpine Morning',
-    bgHex: 0xa6cbe8,
-    fogDensity: 0.00105,
-    hemiSky: 0xebf6ff,
-    hemiGround: 0x9eb4c7,
-    hemiInt: 1.45,
-    sunColor: 0xfff8eb,
-    sunInt: 2.2,
-    rampTex: { bg0:'#8ca2b5', bg1:'#9fb5c7', bg2:'#7b91a3', grain:'rgba(255,255,255,0.08)', grid:'rgba(40,60,80,0.14)', chevron:'rgba(214,88,54,0.45)', rail:'rgba(45,126,158,0.45)' },
-    rampColor: 0xe4edf5, rampRough: 0.84, rampMetal: 0.08, rampOpacity: 1,
-    deckColor: 0xcad6e0, darkColor: 0x3c4d5c, underColor: 0x2d3b47,
-    accentHex: 0xd65836, accentEmissive: 0x632211, lipHex: 0x2e7a96, lipEmissive: 0x113847
+    name: 'Alpine Alpenglow Twilight',
+    bgHex: 0x2d354f,
+    fogDensity: 0.00118,
+    hemiSky: 0x7694c4,
+    hemiGround: 0x8a584a,
+    hemiInt: 1.08,
+    sunColor: 0xffb272,
+    sunInt: 1.62,
+    rampTex: { bg0:'#7a8ea8', bg1:'#9ab0c8', bg2:'#5c6c82', grain:'rgba(255,232,208,0.08)', grid:'rgba(36,48,68,0.16)', chevron:'rgba(232,110,54,0.52)', rail:'rgba(104,196,232,0.48)' },
+    rampColor: 0xe6e4ec, rampRough: 0.86, rampMetal: 0.06, rampOpacity: 1,
+    deckColor: 0xb8c4d4, darkColor: 0x354050, underColor: 0x242c38,
+    accentHex: 0xe0682c, accentEmissive: 0x6e280e, lipHex: 0x4ca6cc, lipEmissive: 0x15445c
   },
   cargo_port: {
     name: 'Stormy Harbor Overcast',

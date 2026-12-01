@@ -2157,176 +2157,707 @@
   }
 
   // =========================================================================
-  // MAP 7: SUMMIT (arena_summit) — 194m x 162m Alpine Snow Military Compound
+  // MAP 7: SUMMIT (arena_summit) — 200m x 140m Terraced Alpine Ski Resort & Brutalist Radar Ridge (Graybox)
+  //   - 3 Terraced Elevation Tiers (0.0m -> 5.4m -> 10.8m) linked by gentle 10.2° walkable ski slopes
+  //   - Requisitioned 2-Story Alpine Ski Lodge + Cantilevered Glass Skybridge + Brutalist Radar Command Bunker
+  //   - Massive Playable Summit Parabolic Radar Dish + 2 Secondary Radar Arrays
+  //   - Multi-Branch Subterranean Arched Concrete Snow-Tunnel Network & Heated Maintenance Bay / Locker Rooms
+  //   - Twin Dual-Lane Live Moving Cliffside Gondola Cable Cars + West & South Fatal Cliffs with Catch Ledges
+  //   - Symmetrical East-West 5v5 TDM Spawns · Zero Artificial Wallrun Billboards
   // =========================================================================
   function buildArenaSummit(opts) {
     const wb = getBuilder(opts, 'summit');
     const art = getArt();
 
-    if (wb && art) {
-      art.addSkyDome(wb.group, {
-        top: '#2a5f9e', mid: '#8cbde2', horizon: '#e4eef6', ground: '#b6c8d8', sun: '#fff8e8'
-      });
+    // Deterministic 22.0s smoothstep dual-lane cliffside cable car cycle (auto-synced across multiplayer!)
+    const GONDOLA_CYCLE_SEC = 22.0;
+    const GONDOLA_Z_TOP = 7.5;
+    const GONDOLA_Y_TOP = 5.4;
+    const GONDOLA_Z_BOT = 56.0;
+    const GONDOLA_Y_BOT = 0.0;
 
-      const snowMat = art.getMat('snow', 0xe2ecf4, { roughness: 0.88, tileSize: 10 });
-      const concSlate = art.getMat('concrete', 0x738494, { roughness: 0.84, tileSize: 6 });
-      const wallIce = art.getMat('stucco', 0xd2dde6, { roughness: 0.82, tileSize: 6 });
-      const darkSteel = art.getMat('grate', 0x3b4956, { roughness: 0.66, metalness: 0.42, tileSize: 4 });
-      const orangeMil = art.getMat('solid', 0xd65836, { roughness: 0.64, metalness: 0.14 });
-      const tealMil = art.getMat('corrugated', 0x2e6f84, { roughness: 0.72, metalness: 0.2, tileSize: 4 });
+    function smooth01(u) {
+      const c = u <= 0 ? 0 : (u >= 1 ? 1 : u);
+      return c * c * (3 - 2 * c);
+    }
 
-      art.addAlpineHorizon(wb, 134);
-
-      // Playable 194m x 162m Alpine Ridge Compound (x: -97..+97, z: -81..+81)
-      wb.addBox(0, -0.5, 0, 194, 1.0, 162, snowMat, true);
-      // Perimeter concrete snow-retaining walls (E/W trimmed so 4 corners NEVER Z-fight!)
-      wb.addBox(0, 3.2, -80.5, 194, 6.4, 1.0, concSlate, true);
-      wb.addBox(0, 3.2, 80.5, 194, 6.4, 1.0, concSlate, true);
-      wb.addBox(-96.5, 3.2, 0, 1.0, 6.4, 159.8, concSlate, true);
-      wb.addBox(96.5, 3.2, 0, 1.0, 6.4, 159.8, concSlate, true);
-
-      // -----------------------------------------------------------------------
-      // CENTER LANE: 2-Story Signal Command Center + Snow Courtyard & Snowcat!
-      // -----------------------------------------------------------------------
-      wb.addBuilding(0, 0, -6, 36, 5.4, 30, {
-        wallMat: wallIce, floorMat: concSlate, roofMat: concSlate, trimMat: orangeMil,
-        parapetH: 0,
-        doors: [
-          { side: 'N', offset: 0, width: 5.4, height: 4.2 },
-          { side: 'S', offset: 0, width: 5.4, height: 4.2 },
-          { side: 'W', offset: 0, width: 5.0, height: 4.2 },
-          { side: 'E', offset: 0, width: 5.0, height: 4.2 }
-        ],
-        windows: [
-          { side: 'S', offset: -10, width: 5.2, sillH: 1.24, headH: 3.7 },
-          { side: 'S', offset: 10, width: 5.2, sillH: 1.24, headH: 3.7 }
-        ]
-      });
-      // Command Center 2nd-Floor Control Bridge (panoramic overlook windows!)
-      wb.addBuilding(0, 5.4, -6, 32, 5.2, 24, {
-        wallMat: tealMil, floorMat: concSlate, roofMat: darkSteel, trimMat: orangeMil,
-        doors: [
-          { side: 'W', offset: 0, width: 4.8, height: 4.0 },
-          { side: 'E', offset: 0, width: 4.8, height: 4.0 }
-        ],
-        windows: [
-          { side: 'S', offset: 0, width: 11.0, sillH: 1.24, headH: 3.8 },
-          { side: 'N', offset: 0, width: 11.0, sillH: 1.24, headH: 3.8 }
-        ]
-      });
-      // Console cover & twin wide stairs into Command 2nd Floor
-      wb.addBox(0, 5.4 + 0.65, -6, 10.0, 1.26, 2.4, darkSteel, true);
-      wb.addBox(0, 0.64, -6, 8.0, 1.28, 2.4, darkSteel, true);
-      wb.addStaircase(-28, 0.0, -6, -18.2, 5.4, -6, 4.4, darkSteel);
-      wb.addStaircase(28, 0.0, -6, 18.2, 5.4, -6, 4.4, darkSteel);
-      art.addSignBoard(wb, 0, 12.4, 6.4, 14, 3.0, 0, '#224c63', '#f5f8fa', 'SUMMIT COMMAND', 'SIGNAL POST 04');
-
-      // Snow Courtyard props: Armored Snowcat & military supply crates
-      art.addSnowcat(wb, -14, 0, 32, 0.35);
-      art.addShippingContainer(wb, 18, 0, 32, -0.22, 0xd65836, true, 14, 4.6, 4.2);
-      wb.addBox(0, 0.64, -38, 6.4, 1.28, 2.2, concSlate, true);
-
-      // -----------------------------------------------------------------------
-      // WEST LANE: Multi-Room Server Facility & Data Center Wing
-      // -----------------------------------------------------------------------
-      wb.addBuilding(-64, 0, 0, 32, 5.6, 78, {
-        wallMat: concSlate, floorMat: darkSteel, roofMat: concSlate, trimMat: tealMil,
-        doors: [
-          { side: 'N', offset: 0, width: 5.4, height: 4.2 },
-          { side: 'S', offset: 0, width: 5.4, height: 4.2 },
-          { side: 'E', offset: 0, width: 5.4, height: 4.2 },
-          { side: 'E', offset: -22, width: 4.8, height: 4.2 },
-          { side: 'E', offset: 22, width: 4.8, height: 4.2 }
-        ]
-      });
-      // Rhythmic server rack cover inside Data Center
-      for (const sz of [-24, -8, 8, 24]) {
-        wb.addBox(-68, 1.4, sz, 2.2, 2.8, 6.4, darkSteel, true);
-        wb.addBox(-58, 0.64, sz, 2.2, 1.28, 5.2, tealMil, true);
+    function sampleGondolaPose(tSec, phaseOffset) {
+      const raw = (Number.isFinite(tSec) ? tSec : 0) + (phaseOffset || 0) * GONDOLA_CYCLE_SEC;
+      const t = ((raw % GONDOLA_CYCLE_SEC) + GONDOLA_CYCLE_SEC) % GONDOLA_CYCLE_SEC;
+      if (t < 3.2) return { y: GONDOLA_Y_TOP, z: GONDOLA_Z_TOP, phase: 'top_wait' };
+      if (t < 11.0) {
+        const s = smooth01((t - 3.2) / 7.8);
+        return {
+          y: GONDOLA_Y_TOP + (GONDOLA_Y_BOT - GONDOLA_Y_TOP) * s,
+          z: GONDOLA_Z_TOP + (GONDOLA_Z_BOT - GONDOLA_Z_TOP) * s,
+          phase: 'descending'
+        };
       }
-      // Roof access stair on South Server Wing
-      wb.addStaircase(-64, 0.0, 52, -64, 5.6, 39.2, 4.6, darkSteel);
+      if (t < 14.2) return { y: GONDOLA_Y_BOT, z: GONDOLA_Z_BOT, phase: 'bot_wait' };
+      const s = smooth01((t - 14.2) / 7.8);
+      return {
+        y: GONDOLA_Y_BOT + (GONDOLA_Y_TOP - GONDOLA_Y_BOT) * s,
+        z: GONDOLA_Z_BOT + (GONDOLA_Z_TOP - GONDOLA_Z_BOT) * s,
+        phase: 'ascending'
+      };
+    }
+
+    if (wb && art) {
+      const T = typeof THREE !== 'undefined' ? THREE : null;
+
+      // Directional Split-Sunset Alpenglow Sky Dome:
+      // South (+Z, Ski Lodge & Skybridge) glows with warm golden sunset; North (-Z, Radar Base) settles into starry alpine twilight!
+      art.addSkyDome(wb.group, { splitSunset: true });
+
+      // Phase 2 Weathered Alpine PBR Palette (zero devgrid/devwallrun; matte-satin roughness avoids harsh reflection bleed!)
+      // Spatial elevation snow tinting reinforces warm golden sunset on Tier 1 -> lavender mid slopes -> cool twilight on Tier 3!
+      const matSnowWarm = art.getMat('groomed_snow', 0xf2dfd0, { accentHex: 0xdfb8a2, roughness: 0.88, tileSize: 8 });
+      const matSnowMid = art.getMat('groomed_snow', 0xd8dce8, { accentHex: 0xb6bfd4, roughness: 0.88, tileSize: 8 });
+      const matSnowDusk = art.getMat('groomed_snow', 0xa6bad2, { accentHex: 0x7e94b4, roughness: 0.86, tileSize: 8 });
+      const matConcrete = art.getMat('brutalist_frost', 0x5c6876, { accentHex: 0x38424e, roughness: 0.86, tileSize: 5 });
+      const matConcreteDusk = art.getMat('brutalist_frost', 0x465260, { accentHex: 0x2c3642, roughness: 0.86, tileSize: 5 });
+      const matLodge = art.getMat('alpine_larch', 0xb68252, { accentHex: 0x764e2c, roughness: 0.82, tileSize: 4 });
+      const matTunnel = art.getMat('tunnel_vault', 0x4b5968, { accentHex: 0xdc7232, roughness: 0.84, tileSize: 5 });
+      const matTunnelFloor = art.getMat('concrete', 0x444e5a, { accentHex: 0x2a323c, roughness: 0.84, tileSize: 5 });
+      const matRoof = art.getMat('grate', 0x394452, { accentHex: 0x58687a, roughness: 0.78, metalness: 0.28, tileSize: 3 });
+      const matSteel = art.getMat('corrugated', 0x3a4654, { accentHex: 0x5d6e80, roughness: 0.68, metalness: 0.36, tileSize: 3 });
+      const matOrange = art.getMat('corrugated', 0xdc5c26, { accentHex: 0xf48c42, roughness: 0.68, metalness: 0.16, tileSize: 3 });
+      const matGlass = art.getMat('solid', 0x76c2dc, { roughness: 0.22, metalness: 0.16, opacity: 0.46 });
+      const matRock = art.getMat('alpine_rock', 0x444e5c, { accentHex: 0xc2d0de, roughness: 0.94, tileSize: 10 });
+      const matPine = art.getMat('moss_foliage', 0x26483a, { accentHex: 0x3c6452, roughness: 0.92, tileSize: 4 });
+      const matFarMountain = art.getMat('solid', 0x3d4964, { roughness: 0.96 });
+      const matFarPeakSun = art.getMat('solid', 0x7c5c66, { roughness: 0.96 });
+      const matTunnelLight = art.getMat('solid', 0xe6f4ff, { roughness: 0.24, emissive: 0xb6e0ff, emissiveIntensity: 1.8 });
+      const matWarmGlow = art.getMat('solid', 0xffd28a, { roughness: 0.26, emissive: 0xff9e3d, emissiveIntensity: 1.75 });
+      const matHoloGlow = art.getMat('solid', 0x62d8f8, { roughness: 0.22, emissive: 0x38b6e6, emissiveIntensity: 1.55 });
+      const matBeaconRed = art.getMat('solid', 0xff3b2c, { roughness: 0.24, emissive: 0xff2416, emissiveIntensity: 2.1 });
+
+      const summitMats = {
+        snow: matSnowMid,
+        snowWarm: matSnowWarm,
+        snowDusk: matSnowDusk,
+        concrete: matConcrete,
+        concreteDusk: matConcreteDusk,
+        lodge: matLodge,
+        tunnelArch: matTunnel,
+        roof: matRoof,
+        steel: matSteel,
+        orange: matOrange,
+        glass: matGlass,
+        rock: matRock,
+        pine: matPine,
+        farMountain: matFarMountain,
+        farPeakSun: matFarPeakSun,
+        tunnelLight: matTunnelLight,
+        warmGlow: matWarmGlow,
+        holoGlow: matHoloGlow,
+        beaconRed: matBeaconRed
+      };
+
+      const sProps = typeof SummitProps !== 'undefined'
+        ? SummitProps
+        : (typeof require === 'function' ? require('./summitProps.js') : null);
+
+      const addSpanBox = (x0, x1, y0, y1, z0, z1, mat, col = true) =>
+        wb.addBox((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5, x1 - x0, y1 - y0, z1 - z0, mat, col);
 
       // -----------------------------------------------------------------------
-      // EAST LANE: Wide Mountain Steel Catwalk + Radar Dome Station + Helipad!
+      // 1. THREE TERRACED ELEVATION TIERS (y = 0.0m, 5.4m, 10.8m) + 10.2° SKI SLOPES
+      //    Warm golden sunset snow on Tier 1 -> alpenglow transition Tier 2 -> dusk twilight snow on Tier 3!
       // -----------------------------------------------------------------------
-      wb.addThinDeck(64, 4.8, 0, 14, 92, darkSteel, 0.65);
-      wb.addBox(70.8, 4.8 + 0.63, 0, 0.4, 1.24, 92, orangeMil, true); // Safety guardrail
-      wb.addBox(57.2, 4.8 + 0.63, -24, 0.4, 1.24, 24, concSlate, true);
-      wb.addBox(57.2, 4.8 + 0.63, 24, 0.4, 1.24, 24, concSlate, true);
-      wb.addStaircase(64, 0.0, 62, 64, 4.8, 46.1, 4.8, darkSteel);
-      wb.addStaircase(64, 0.0, -62, 64, 4.8, -46.1, 4.8, darkSteel);
-      wb.addStaircase(44, 0.0, 0, 56.9, 4.8, 0, 4.4, darkSteel);
+      // TIER 1 — South Alpine Ski Lodge Plaza (y = 0.0m, z: +48..+70, x: -100..+100) — Soft Golden Sunset!
+      addSpanBox(-100, 100, -0.8, 0.0, 48, 70, matSnowWarm, true);
 
-      // Wallrun concrete retaining walls strictly inside perimeter walls
-      art.addWallrunShearWall(wb, 95.3, 0, 0, 48, 5.2, 0, 0x9eb0bf, 0xd65836);
-      art.addWallrunShearWall(wb, -95.3, 0, 0, 48, 5.2, 0, 0x9eb0bf, 0x2e6f84);
+      // TIER 2 — Mid Fortified Resort, Gondola & Observation Terrace (y = 5.4m, z: -6..+18) — Sunset-to-Dusk Transition!
+      // Explicit stair cutouts down to Heated Subterranean Maintenance Bay at x: [-21,-15] & [+15,+21], z: [+4,+15]
+      addSpanBox(-100, 100, 4.6, 5.4, -6, 4, matSnowMid, true);
+      addSpanBox(-100, -21, 4.6, 5.4, 4, 15, matSnowMid, true);
+      addSpanBox(-15, 15, 4.6, 5.4, 4, 15, matSnowMid, true);
+      addSpanBox(21, 100, 4.6, 5.4, 4, 15, matSnowMid, true);
+      addSpanBox(-100, 100, 4.6, 5.4, 15, 18, matSnowMid, true);
+      // Protective waist-high safety railings around the 2 Tier 2 Maintenance Bay stair cutouts (open North at z = 4!)
+      for (const sx of [-18, 18]) {
+        wb.addBox(sx - 3.15, 5.4 + 0.56, 9.5, 0.26, 1.12, 11.0, matOrange, true);
+        wb.addBox(sx + 3.15, 5.4 + 0.56, 9.5, 0.26, 1.12, 11.0, matOrange, true);
+        wb.addBox(sx, 5.4 + 0.56, 15.15, 6.56, 1.12, 0.26, matOrange, true);
+      }
 
-      // Iconic Alpine Radar Domes & Pine Groves!
-      art.addRadarDish(wb, 66, 0, -64, 1.15, 0.4);
-      art.addRadarDish(wb, -74, 0, -62, 1.0, -0.6);
-      // South Helipad Deck
-      wb.addBox(42, 0.35, 62, 24, 0.7, 24, darkSteel, true);
-      wb.addBox(42, 0.74, 62, 10, 0.06, 2.0, orangeMil, false);
-      // Stylized snow-dusted pine trees framing the perimeter
-      for (const [px, pz, sc] of [[-110, -45, 1.6], [-112, 30, 1.9], [112, -35, 1.7], [110, 44, 1.8], [-35, -96, 1.7], [38, 96, 1.6]]) {
-        art.addStylizedPine(wb, px, 0, pz, sc);
+      // TIER 3 — Upper Brutalist Radar Ridge Plateau (y = 10.8m, z: -70..-36) — Deep Twilight Dusk!
+      // Explicit cutouts for Bunker Basement Stairs (x: ±18, z: -56..-44) & Flank Tunnel Stairs (x: ±64, z: -56..-42)
+      addSpanBox(-100, 100, 10.0, 10.8, -70, -56, matSnowDusk, true);
+      addSpanBox(-100, -68, 10.0, 10.8, -56, -42, matSnowDusk, true);
+      addSpanBox(-60, -21, 10.0, 10.8, -56, -42, matSnowDusk, true);
+      addSpanBox(-15, 15, 10.0, 10.8, -56, -42, matSnowDusk, true);
+      addSpanBox(21, 60, 10.0, 10.8, -56, -42, matSnowDusk, true);
+      addSpanBox(68, 100, 10.0, 10.8, -56, -42, matSnowDusk, true);
+      addSpanBox(-21, -15, 10.0, 10.8, -44, -42, matSnowDusk, true);
+      addSpanBox(15, 21, 10.0, 10.8, -44, -42, matSnowDusk, true);
+      addSpanBox(-100, 100, 10.0, 10.8, -42, -36, matSnowDusk, true);
+      // Protective concrete/orange curb rails flanking the 2 exterior Flank Tunnel exits (open North at z = -56!)
+      for (const fx of [-64, 64]) {
+        wb.addBox(fx - 4.15, 10.8 + 0.56, -49.0, 0.28, 1.12, 14.0, matOrange, true);
+        wb.addBox(fx + 4.15, 10.8 + 0.56, -49.0, 0.28, 1.12, 14.0, matOrange, true);
+        wb.addBox(fx, 10.8 + 0.56, -41.85, 8.58, 1.12, 0.28, matOrange, true);
+      }
+
+      // LOWER GENTLE 10.2° WALKABLE SKI SLOPE (z: +18 [y=5.4] -> +48 [y=0.0], 30m run, normal.y = 0.984!)
+      // Split cleanly around TWO 8m-wide recessed Arched Concrete Snow-Tunnel Approaches at x: [-32,-24] & [+24,+32]
+      // Trimmed 0.45m from tunnel cut walls so sloped concrete retaining wingwalls butt flush with ZERO gaps or Z-fighting!
+      wb.addRamp([-66.225, 5.4, 18], [-66.225, 0.0, 48], 67.55, matSnowMid, 0.85); // West Ski Run (x: -100..-32.45)
+      wb.addRamp([0, 5.4, 18], [0, 0.0, 48], 47.10, matSnowMid, 0.85);             // Center Ski Bowl (x: -23.55..+23.55)
+      wb.addRamp([66.225, 5.4, 18], [66.225, 0.0, 48], 67.55, matSnowMid, 0.85);   // East Ski Run (x: +32.45..+100)
+      // Ski Overpass Bridges smoothly carrying the upper edge of the slope (z: 18..26) over the lower tunnel mouths!
+      wb.addRamp([-28, 5.4, 18], [-28, 3.96, 26], 8.0, matConcrete, 0.45);
+      wb.addRamp([28, 5.4, 18], [28, 3.96, 26], 8.0, matConcrete, 0.45);
+      // Level tunnel approach floors & FULL-LENGTH continuous sloped concrete retaining wingwalls (z: 18..48 — zero missing slope walls!)
+      for (const tx of [-28, 28]) {
+        addSpanBox(tx - 4.0, tx + 4.0, -0.8, 0.0, 18, 48, matSnowWarm, true);
+        // Vertical portal piers sealing z = 18.0..19.3 cleanly against Tier 2 & Maintenance Bay
+        addSpanBox(tx - 4.45, tx - 4.0, 0.0, 5.55, 18.0, 19.3, matConcrete, true);
+        addSpanBox(tx + 4.0, tx + 4.45, 0.0, 5.55, 18.0, 19.3, matConcrete, true);
+        // Continuous sloped concrete retaining wingwalls tracking the 10.2° ski slope all the way to z = 48!
+        wb.addRamp([tx - 4.225, 5.45, 19.3], [tx - 4.225, 0.28, 48.0], 0.43, matConcrete, 5.5);
+        wb.addRamp([tx + 4.225, 5.45, 19.3], [tx + 4.225, 0.28, 48.0], 0.43, matConcrete, 5.5);
+      }
+
+      // UPPER GENTLE 10.2° WALKABLE SKI SLOPE (z: -36 [y=10.8] -> -6 [y=5.4], 30m run, normal.y = 0.984!)
+      wb.addRamp([-66.225, 10.8, -36], [-66.225, 5.4, -6], 67.55, matSnowDusk, 0.85); // Upper West Ski Run
+      wb.addRamp([0, 10.8, -36], [0, 5.4, -6], 47.10, matSnowDusk, 0.85);             // Upper Center Summit Bowl
+      wb.addRamp([66.225, 10.8, -36], [66.225, 5.4, -6], 67.55, matSnowDusk, 0.85);   // Upper East Ski Run
+      // Upper Ski Overpass Bridges spanning cleanly over the two Tier 2->3 Arched Snow-Tunnel Mouths (z: -36..-28)
+      wb.addRamp([-28, 10.8, -36], [-28, 9.36, -28], 8.0, matConcreteDusk, 0.45);
+      wb.addRamp([28, 10.8, -36], [28, 9.36, -28], 8.0, matConcreteDusk, 0.45);
+      for (const tx of [-28, 28]) {
+        addSpanBox(tx - 4.0, tx + 4.0, 4.6, 5.4, -36, -6, matSnowMid, true);
+        // Vertical portal piers sealing z = -36.0..-34.7 cleanly against Tier 3 & Upper Tunnel Spine
+        addSpanBox(tx - 4.45, tx - 4.0, 5.4, 10.95, -36.0, -34.7, matConcreteDusk, true);
+        addSpanBox(tx + 4.0, tx + 4.45, 5.4, 10.95, -36.0, -34.7, matConcreteDusk, true);
+        // Continuous sloped concrete retaining wingwalls tracking the Upper 10.2° ski slope all the way to z = -6!
+        wb.addRamp([tx - 4.225, 10.85, -34.7], [tx - 4.225, 5.68, -6.0], 0.43, matConcreteDusk, 5.5);
+        wb.addRamp([tx + 4.225, 10.85, -34.7], [tx + 4.225, 5.68, -6.0], 0.43, matConcreteDusk, 5.5);
+      }
+
+      // -----------------------------------------------------------------------
+      // 2. FULLY INTERCONNECTED SUBTERRANEAN ARCHED SNOW-TUNNEL & MAINTENANCE BAY NETWORK
+      //    All lower, lateral, rising, and upper tunnels connect into one continuous underground web!
+      // -----------------------------------------------------------------------
+      // 2A. HEATED SUBTERRANEAN MAINTENANCE BAY & LOCKER ROOMS (Directly beneath Tier 2: x: -32..+32, z: -6..+18, y: 0.0)
+      addSpanBox(-32, 32, -0.8, 0.0, -6, 18, matTunnelFloor, true);
+      // West & East retaining bulkhead walls split cleanly around wide 8m Lateral Tunnel Portals (z: 2.0..10.0)!
+      addSpanBox(-32.8, -32.0, 0.0, 4.6, -6.0, 2.0, matTunnel, true);
+      addSpanBox(-32.8, -32.0, 0.0, 4.6, 10.0, 18.0, matTunnel, true);
+      addSpanBox(32.0, 32.8, 0.0, 4.6, -6.0, 2.0, matTunnel, true);
+      addSpanBox(32.0, 32.8, 0.0, 4.6, 10.0, 18.0, matTunnel, true);
+      // South retaining wall with TWO wide 8m arched snow-tunnel mouths at x = -28 & x = +28
+      addSpanBox(-24, 24, 0.0, 4.6, 17.3, 18.0, matTunnel, true);
+      // North retaining wall with wide 9m central arched snow-tunnel portal climbing up to Tier 2/3 Tunnel Spine!
+      addSpanBox(-32, -4.5, 0.0, 4.6, -6.0, -5.3, matTunnel, true);
+      addSpanBox(4.5, 32, 0.0, 4.6, -6.0, -5.3, matTunnel, true);
+      // Twin interior stairs rising cleanly through Tier 2 cutouts onto the Mid Resort Courtyard (y = 0.0 -> 5.4)
+      wb.addStaircase(-18, 0.0, 14.8, -18, 5.4, 4.2, 4.4, matSteel);
+      wb.addStaircase(18, 0.0, 14.8, 18, 5.4, 4.2, 4.4, matSteel);
+
+      // 2B. THREE FULLY ENCLOSED 10.2° RISING ARCHED SNOW TUNNELS (Center x=0 + West x=-56 + East x=+56!)
+      // Center Rising Tunnel (x: -4.5..+4.5, z: -6 [y=0.0] -> -36 [y=5.4], walls sealed flush to Upper Slope underside!)
+      wb.addRamp([0, 5.4, -36], [0, 0.0, -6], 9.0, matSnowMid, 0.65);
+      wb.addRamp([-4.88, 10.05, -36], [-4.88, 4.65, -6], 0.68, matTunnel, 5.5);
+      wb.addRamp([4.88, 10.05, -36], [4.88, 4.65, -6], 0.68, matTunnel, 5.5);
+      // Vertical entry jamb collars sealing the bottom-south corners cleanly into the Maintenance Bay wall
+      addSpanBox(-5.22, -4.54, 0.0, 4.6, -7.2, -6.0, matTunnel, true);
+      addSpanBox(4.54, 5.22, 0.0, 4.6, -7.2, -6.0, matTunnel, true);
+
+      // West & East Lateral Sub-Mountain Tunnels (Maintenance Bay x=±32 -> x=±56 at y=0.0, then rising to Upper Spine!)
+      // West Lateral Branch (x: -59.8..-32.0, z: 2.0..10.0, y: 0.0..4.6) + NW Elbow (x: -59.8..-52.2, z: -6.0..2.0)
+      addSpanBox(-59.8, -32.0, -0.8, 0.0, 2.0, 10.0, matTunnelFloor, true);
+      addSpanBox(-59.8, -52.2, -0.8, 0.0, -6.0, 2.0, matTunnelFloor, true);
+      addSpanBox(-59.8, -32.8, 0.0, 4.6, 10.0, 10.7, matTunnel, true);     // South wall
+      addSpanBox(-52.2, -32.8, 0.0, 4.6, 1.3, 2.0, matTunnel, true);       // North wall (leaves NW elbow open!)
+      addSpanBox(-60.5, -59.8, 0.0, 4.6, -6.0, 10.7, matTunnel, true);     // West outer wall
+      addSpanBox(-52.2, -51.5, 0.0, 4.6, -6.0, 1.3, matTunnel, true);      // Elbow East wall
+      // West Rising Flank Snow Tunnel (x: -59.8..-52.2, z: -6 [y=0.0] -> -36 [y=5.4] straight into Upper Spine!)
+      wb.addRamp([-56.0, 5.4, -36], [-56.0, 0.0, -6], 7.6, matSnowMid, 0.65);
+      wb.addRamp([-60.15, 10.05, -36], [-60.15, 4.65, -6], 0.68, matTunnel, 5.5);
+      wb.addRamp([-51.85, 10.05, -36], [-51.85, 4.65, -6], 0.68, matTunnel, 5.5);
+      addSpanBox(-60.49, -59.81, 0.0, 4.6, -7.2, -6.0, matTunnel, true);
+      addSpanBox(-52.19, -51.51, 0.0, 4.6, -7.2, -6.0, matTunnel, true);
+
+      // East Lateral Branch (x: +32.0..+59.8, z: 2.0..10.0, y: 0.0..4.6) + NE Elbow (x: +52.2..+59.8, z: -6.0..2.0)
+      addSpanBox(32.0, 59.8, -0.8, 0.0, 2.0, 10.0, matTunnelFloor, true);
+      addSpanBox(52.2, 59.8, -0.8, 0.0, -6.0, 2.0, matTunnelFloor, true);
+      addSpanBox(32.8, 59.8, 0.0, 4.6, 10.0, 10.7, matTunnel, true);       // South wall
+      addSpanBox(32.8, 52.2, 0.0, 4.6, 1.3, 2.0, matTunnel, true);         // North wall (leaves NE elbow open!)
+      addSpanBox(59.8, 60.5, 0.0, 4.6, -6.0, 10.7, matTunnel, true);       // East outer wall
+      addSpanBox(51.5, 52.2, 0.0, 4.6, -6.0, 1.3, matTunnel, true);        // Elbow West wall
+      // East Rising Flank Snow Tunnel (x: +52.2..+59.8, z: -6 [y=0.0] -> -36 [y=5.4] straight into Upper Spine!)
+      wb.addRamp([56.0, 5.4, -36], [56.0, 0.0, -6], 7.6, matSnowMid, 0.65);
+      wb.addRamp([51.85, 10.05, -36], [51.85, 4.65, -6], 0.68, matTunnel, 5.5);
+      wb.addRamp([60.15, 10.05, -36], [60.15, 4.65, -6], 0.68, matTunnel, 5.5);
+      addSpanBox(51.51, 52.19, 0.0, 4.6, -7.2, -6.0, matTunnel, true);
+      addSpanBox(59.81, 60.49, 0.0, 4.6, -7.2, -6.0, matTunnel, true);
+
+      // 2C. UPPER SUB-MOUNTAIN ARCHED SNOW-TUNNEL SPINE (Directly beneath Tier 3: x: -68..+68, z: -56..-36, y: 5.4)
+      addSpanBox(-68, 68, 4.6, 5.4, -56, -36, matSnowDusk, true);
+      // North & end subterranean retaining walls enclosing the Upper Tunnel Spine
+      addSpanBox(-68, 68, 5.4, 10.0, -56.7, -56.0, matTunnel, true);
+      addSpanBox(-68.7, -68.0, 5.4, 10.0, -56, -36, matTunnel, true);
+      addSpanBox(68.0, 68.7, 5.4, 10.0, -56, -36, matTunnel, true);
+      // South wall of Upper Tunnel Spine with FIVE interconnected portals (x = -56, -28, 0, +28, +56!)
+      addSpanBox(-68.0, -59.8, 5.4, 10.0, -36.7, -36.0, matTunnel, true);
+      addSpanBox(-52.2, -32.0, 5.4, 10.0, -36.7, -36.0, matTunnel, true);
+      addSpanBox(-24.0, -4.5, 5.4, 10.0, -36.7, -36.0, matTunnel, true);
+      addSpanBox(4.5, 24.0, 5.4, 10.0, -36.7, -36.0, matTunnel, true);
+      addSpanBox(32.0, 52.2, 5.4, 10.0, -36.7, -36.0, matTunnel, true);
+      addSpanBox(59.8, 68.0, 5.4, 10.0, -36.7, -36.0, matTunnel, true);
+      // 4 Clean Stairwells ascending from Upper Snow Tunnel (y = 5.4) up through Tier 3 cutouts (y = 10.8):
+      wb.addStaircase(-18, 5.4, -44.2, -18, 10.8, -55.4, 4.4, matSteel); // Bunker West Basement Stair
+      wb.addStaircase(18, 5.4, -44.2, 18, 10.8, -55.4, 4.4, matSteel);   // Bunker East Basement Stair
+      wb.addStaircase(-64, 5.4, -42.4, -64, 10.8, -55.4, 5.2, matSteel); // West Secondary Radar Flank Stair
+      wb.addStaircase(64, 5.4, -42.4, 64, 10.8, -55.4, 5.2, matSteel);   // East Secondary Radar Flank Stair
+
+      // Ribbed concrete barrel-vault arches, overhead LED rails & vent ducts inside EVERY snow-tunnel branch!
+      if (sProps && typeof sProps.buildArchedTunnelRibs === 'function') {
+        sProps.buildArchedTunnelRibs(wb, summitMats, [
+          { x0: -28, y0: 0.0, z0: 18.0, x1: -28, y1: 0.0, z1: 26.0, width: 7.4, height: 4.3, ribSpacing: 3.8 },
+          { x0: 28, y0: 0.0, z0: 18.0, x1: 28, y1: 0.0, z1: 26.0, width: 7.4, height: 4.3, ribSpacing: 3.8 },
+          { x0: -32, y0: 0.0, z0: 6.0, x1: -56, y1: 0.0, z1: 6.0, width: 7.4, height: 4.3, ribSpacing: 4.8 },
+          { x0: 32, y0: 0.0, z0: 6.0, x1: 56, y1: 0.0, z1: 6.0, width: 7.4, height: 4.3, ribSpacing: 4.8 },
+          { x0: -56, y0: 0.0, z0: -6.0, x1: -56, y1: 5.4, z1: -36.0, width: 7.2, height: 4.3, ribSpacing: 5.0 },
+          { x0: 0, y0: 0.0, z0: -6.0, x1: 0, y1: 5.4, z1: -36.0, width: 8.4, height: 4.4, ribSpacing: 5.0 },
+          { x0: 56, y0: 0.0, z0: -6.0, x1: 56, y1: 5.4, z1: -36.0, width: 7.2, height: 4.3, ribSpacing: 5.0 },
+          { x0: -28, y0: 5.4, z0: -36.0, x1: -28, y1: 5.4, z1: -28.0, width: 7.4, height: 4.3, ribSpacing: 3.8 },
+          { x0: 28, y0: 5.4, z0: -36.0, x1: 28, y1: 5.4, z1: -28.0, width: 7.4, height: 4.3, ribSpacing: 3.8 },
+          { x0: -58, y0: 5.4, z0: -40.5, x1: 58, y1: 5.4, z1: -40.5, width: 7.4, height: 4.3, ribSpacing: 6.4 }
+        ]);
+      }
+
+      // -----------------------------------------------------------------------
+      // 3. ALL 5 INDOOR CQB STRUCTURES (Walkable Stepped Terraces & Bunker Roofs!)
+      // -----------------------------------------------------------------------
+      // 3A. TWO-STORY ALPINE SKI LODGE ATRIUM WITH BALCONIES (Tier 1 South: x: -32..+32, z: +49..+69, y: 0..9.2)
+      wb.addBuilding(0, 0.0, 59.0, 64, 9.2, 20, {
+        wallMat: matLodge, floorMat: matLodge, roofMat: matRoof, trimMat: matOrange,
+        floor: false, roof: true, parapetH: 1.05,
+        parapetGaps: [{ side: 'W', offset: 0, width: 5.6 }, { side: 'E', offset: 0, width: 5.6 }],
+        doors: [
+          { side: 'N', offset: 0, width: 7.0, height: 4.2 },
+          { side: 'N', offset: -20, width: 5.4, height: 4.0 },
+          { side: 'N', offset: 20, width: 5.4, height: 4.0 },
+          { side: 'W', offset: 0, width: 5.2, height: 4.0 },
+          { side: 'E', offset: 0, width: 5.2, height: 4.0 },
+          { side: 'S', offset: 0, width: 6.2, height: 8.0 } // Opens floor 1 + floor 2 straight onto Cantilevered Glass Skybridge!
+        ],
+        windows: [
+          { side: 'N', offset: -10, width: 6.4, sillH: 1.2, headH: 7.6 },
+          { side: 'N', offset: 10, width: 6.4, sillH: 1.2, headH: 7.6 },
+          { side: 'S', offset: -16, width: 8.6, sillH: 1.2, headH: 7.6 },
+          { side: 'S', offset: 16, width: 8.6, sillH: 1.2, headH: 7.6 }
+        ]
+      });
+      // Non-overlapping 2nd-floor Interior Lodge Mezzanine Balconies (y = 4.6m, open central atrium + explicit stair cutouts!)
+      addSpanBox(-31.2, 31.2, 4.15, 4.6, 49.8, 54.0, matLodge, true); // North balcony bridge
+      addSpanBox(-31.2, 31.2, 4.15, 4.6, 64.0, 68.2, matLodge, true); // South balcony -> Cantilevered Glass Skybridge!
+      addSpanBox(-31.2, -28.0, 4.15, 4.6, 54.0, 64.0, matLodge, true); // West balcony flank
+      addSpanBox(28.0, 31.2, 4.15, 4.6, 54.0, 64.0, matLodge, true);   // East balcony flank
+      // Glass balcony railings overlooking central atrium
+      wb.addBox(0, 4.6 + 0.54, 54.08, 43.2, 1.08, 0.16, matGlass, true);
+      wb.addBox(0, 4.6 + 0.54, 63.92, 43.2, 1.08, 0.16, matGlass, true);
+      // Twin interior staircases rising cleanly through the open x: ±25 cutouts onto the South Balcony (ZERO ceiling hit!)
+      wb.addStaircase(-25, 0.0, 54.2, -25, 4.6, 63.8, 4.2, matSteel);
+      wb.addStaircase(25, 0.0, 54.2, 25, 4.6, 63.8, 4.2, matSteel);
+      // Exterior Walkable Stepped Ski-Lodge Terrace Decks + Flush Stairs up to Lodge Roof (y = 9.2m)
+      wb.addThinDeck(-36.5, 4.6, 61.0, 8.6, 16.0, matLodge, 0.48);
+      wb.addThinDeck(36.5, 4.6, 61.0, 8.6, 16.0, matLodge, 0.48);
+      wb.addStaircase(-47.4, 0.0, 57.0, -40.8, 4.6, 57.0, 3.8, matSteel);
+      wb.addStaircase(47.4, 0.0, 57.0, 40.8, 4.6, 57.0, 3.8, matSteel);
+      wb.addStaircase(-34.2, 4.6, 68.6, -34.2, 9.2, 61.5, 3.6, matSteel);
+      wb.addStaircase(34.2, 4.6, 68.6, 34.2, 9.2, 61.5, 3.6, matSteel);
+      addSpanBox(-36.2, -32.0, 8.75, 9.2, 56.6, 61.5, matRoof, true);
+      addSpanBox(32.0, 36.2, 8.75, 9.2, 56.6, 61.5, matRoof, true);
+
+      // 3B. BRUTALIST RADAR COMMAND BUNKER & SERVER HALL (Tier 3 North: x: -24..+24, z: -64..-40, y: 10.8..16.2)
+      wb.addBuilding(0, 10.8, -52.0, 48, 5.4, 24, {
+        wallMat: matConcreteDusk, floorMat: matConcreteDusk, roofMat: matRoof, trimMat: matOrange,
+        floor: false, roof: true, parapetH: 1.05,
+        parapetGaps: [{ side: 'W', offset: 0, width: 5.2 }, { side: 'E', offset: 0, width: 5.2 }],
+        doors: [
+          { side: 'S', offset: 0, width: 6.4, height: 4.2 },
+          { side: 'W', offset: 0, width: 5.4, height: 4.2 },
+          { side: 'E', offset: 0, width: 5.4, height: 4.2 },
+          { side: 'N', offset: 0, width: 5.4, height: 4.0 }
+        ],
+        windows: [
+          { side: 'S', offset: -13, width: 7.4, sillH: 1.24, headH: 3.6 },
+          { side: 'S', offset: 13, width: 7.4, sillH: 1.24, headH: 3.6 }
+        ]
+      });
+      // Twin straight exterior stairs + top landing bridges into Radar Bunker Roof parapet gaps (y = 16.2m)
+      wb.addStaircase(-26.2, 10.8, -40.5, -26.2, 16.2, -49.6, 4.0, matSteel);
+      wb.addStaircase(26.2, 10.8, -40.5, 26.2, 16.2, -49.6, 4.0, matSteel);
+      addSpanBox(-28.4, -24.0, 15.75, 16.2, -54.4, -49.6, matRoof, true);
+      addSpanBox(24.0, 28.4, 15.75, 16.2, -54.4, -49.6, matRoof, true);
+
+      // 3C. GONDOLA BOARDING TERMINAL & MACHINERY BAY (Tier 2 West: x: -98..-70, z: -4..+16, y: 5.4..11.4)
+      wb.addBuilding(-84, 5.4, 6.0, 28, 6.0, 20, {
+        wallMat: matConcrete, floorMat: matSteel, roofMat: matRoof, trimMat: matOrange,
+        floor: false, roof: true, parapetH: 1.0,
+        parapetGaps: [{ side: 'E', offset: 0, width: 5.0 }],
+        doors: [
+          { side: 'E', offset: 0, width: 6.4, height: 4.4 },
+          { side: 'N', offset: 0, width: 5.6, height: 4.2 },
+          { side: 'S', offset: 0, width: 5.6, height: 4.2 },
+          { side: 'W', offset: -4.5, width: 8.6, height: 4.8 } // Wide open boarding opening straight onto West Gondola Pier!
+        ],
+        windows: [
+          { side: 'S', offset: 8, width: 5.2, sillH: 1.24, headH: 3.8 }
+        ]
+      });
+      // Straight exterior steel stair + top bridge onto Walkable Gondola Terminal Roof (y = 11.4m)
+      wb.addStaircase(-67.8, 5.4, 17.5, -67.8, 11.4, 8.4, 3.8, matSteel);
+      addSpanBox(-70.0, -65.6, 10.95, 11.4, 3.6, 8.4, matRoof, true);
+
+      // 3D. CLIFFSIDE OBSERVATION LOUNGE (Tier 2 East: x: +68..+96, z: -4..+16, y: 5.4..10.8)
+      wb.addBuilding(82, 5.4, 6.0, 28, 5.4, 20, {
+        wallMat: matLodge, floorMat: matLodge, roofMat: matRoof, trimMat: matGlass,
+        floor: false, roof: true, parapetH: 1.0,
+        parapetGaps: [{ side: 'W', offset: 0, width: 5.0 }],
+        doors: [
+          { side: 'W', offset: 0, width: 6.4, height: 4.2 },
+          { side: 'N', offset: 0, width: 5.4, height: 4.0 },
+          { side: 'S', offset: 0, width: 5.4, height: 4.0 }
+        ],
+        windows: [
+          { side: 'W', offset: -6.5, width: 4.8, sillH: 1.15, headH: 3.9 },
+          { side: 'W', offset: 6.5, width: 4.8, sillH: 1.15, headH: 3.9 },
+          { side: 'S', offset: 0, width: 10.0, sillH: 1.15, headH: 3.9 },
+          { side: 'N', offset: 0, width: 10.0, sillH: 1.15, headH: 3.9 }
+        ]
+      });
+      // Straight exterior stairs + top bridge up to Observation Lounge Walkable Panoramic Roof (y = 10.8m)
+      wb.addStaircase(65.8, 5.4, 17.5, 65.8, 10.8, 8.4, 3.8, matSteel);
+      addSpanBox(63.6, 68.0, 10.35, 10.8, 3.6, 8.4, matRoof, true);
+
+      // -----------------------------------------------------------------------
+      // 4. TWO FATAL CLIFF DROPS (WEST & SOUTH) WITH FORGIVING CATCH LEDGES
+      // -----------------------------------------------------------------------
+      // WEST CATCH LEDGE (y = -2.4m, x: -106.5..-100.0, z: -22..+65) + Clean Recovery Stairs up to Tier 1 & Tier 2!
+      addSpanBox(-106.5, -100.0, -3.0, -2.4, -22, 65, matSteel, true);
+      wb.addBox(-106.35, -2.4 + 0.56, 21.5, 0.26, 1.12, 86.6, matOrange, true);
+      wb.addStaircase(-104.6, -2.4, 51.0, -100.0, 0.0, 51.0, 3.6, matSteel); // West Catch -> Tier 1 Lower Dock
+      wb.addStaircase(-103.2, -2.4, -17.0, -103.2, 5.4, -6.0, 3.6, matSteel); // West Catch -> Tier 2 Gondola North
+      addSpanBox(-105.4, -100.0, 4.95, 5.4, -6.0, -2.2, matSteel, true);
+
+      // SOUTH CATCH LEDGE (y = -2.4m, z: +70.0..+76.5, x: -94..+94) + Twin Recovery Stairs back to South Lodge Plaza!
+      addSpanBox(-94, 94, -3.0, -2.4, 70.0, 76.5, matSteel, true);
+      wb.addBox(0, -2.4 + 0.56, 76.35, 187.6, 1.12, 0.26, matOrange, true);
+      wb.addStaircase(-46, -2.4, 73.2, -46, 0.0, 69.8, 4.4, matSteel); // South Catch West -> Tier 1 Plaza
+      wb.addStaircase(46, -2.4, 73.2, 46, 0.0, 69.8, 4.4, matSteel);   // South Catch East -> Tier 1 Plaza
+
+      // -----------------------------------------------------------------------
+      // 5. TWIN DUAL-LANE LIVE MOVING CLIFFSIDE GONDOLA CABLE CARS (WEST ABYSS!)
+      //    Lane A (x = -102.6) & Lane B (x = -108.4) run in opposite phases between
+      //    Upper Gondola Boarding Pier (z = +1.5, y = 5.4) & Lower Dock (z = +62.0, y = 0.0)
+      // -----------------------------------------------------------------------
+      // Cantilevered North & South Steel Boarding Piers flush with West cliff edge x = -100.0 (zero Z-fighting!)
+      addSpanBox(-111.2, -100.0, 4.85, 5.4, -1.5, 4.5, matSteel, true);  // Upper Boarding Pier (y = 5.4m)
+      wb.addBox(-105.45, 5.4 + 0.56, -1.35, 10.9, 1.12, 0.26, matOrange, true);
+      wb.addBox(-111.05, 5.4 + 0.56, 1.5, 0.26, 1.12, 5.9, matOrange, true);
+
+      addSpanBox(-111.2, -100.0, -0.55, 0.0, 59.0, 65.0, matSteel, true); // Lower Boarding Pier (y = 0.0m)
+      wb.addBox(-105.45, 0.56, 64.85, 10.9, 1.12, 0.26, matOrange, true);
+      wb.addBox(-111.05, 0.56, 62.0, 0.26, 1.12, 5.9, matOrange, true);
+
+      // Cliffside Heavy Steel Portal Towers & Twin Overhead Haul Cables (solid grapple anchor beams!)
+      const cableTopY = GONDOLA_Y_TOP + 4.95; // 10.35m at z = 4.5
+      const cableBotY = GONDOLA_Y_BOT + 4.95; // 4.95m at z = 59.0
+      for (const [tz, ty] of [[4.5, cableTopY], [31.75, (cableTopY + cableBotY) * 0.5], [59.0, cableBotY]]) {
+        wb.addBox(-111.2, ty - 6.36, tz, 0.85, 12.0, 0.85, matSteel, true);
+        wb.addBox(-99.3, ty - 2.66, tz, 0.85, 4.6, 0.85, matSteel, true);
+        wb.addBox(-105.25, ty, tz, 12.8, 0.72, 0.95, matOrange, true); // Overhead grapple gantry bar!
+      }
+      if (T && wb.group) {
+        const addGondolaCable = (cx) => {
+          const dy = cableBotY - cableTopY;
+          const dz = 59.0 - 4.5;
+          const len = Math.hypot(dy, dz);
+          const cGeo = new T.CylinderGeometry(0.09, 0.09, len, 6);
+          cGeo.rotateX(Math.PI * 0.5);
+          const cm = new T.Mesh(cGeo, matSteel);
+          cm.position.set(cx, (cableTopY + cableBotY) * 0.5, (4.5 + 59.0) * 0.5);
+          cm.lookAt(cx, cableBotY, 59.0);
+          cm.matrixAutoUpdate = false;
+          cm.updateMatrix();
+          wb.group.add(cm);
+        };
+        addGondolaCable(-102.6);
+        addGondolaCable(-108.4);
+      }
+
+      // Build Twin Walkable, Rideable Gondola Cabins (Car A & Car B, each with solid floor, walls, walkable roof, warm interior dome lamp & hanger!)
+      const buildGondolaCar = (laneX, phaseOffset, accentMat) => {
+        const p0 = sampleGondolaPose(0, phaseOffset);
+        const floor = wb.addBox(laneX, p0.y - 0.14, p0.z, 4.3, 0.28, 5.4, matSteel, true);
+        const roof = wb.addBox(laneX, p0.y + 3.25, p0.z, 4.4, 0.26, 5.5, accentMat, true); // Walkable rooftop + grapple rail!
+        const wallW = wb.addBox(laneX - 2.02, p0.y + 0.62, p0.z, 0.24, 1.24, 5.2, accentMat, true);
+        const wallE = wb.addBox(laneX + 2.02, p0.y + 0.62, p0.z, 0.24, 1.24, 5.2, accentMat, true);
+        const postNW = wb.addBox(laneX - 2.02, p0.y + 2.15, p0.z - 2.48, 0.22, 1.9, 0.22, matSteel, true);
+        const postNE = wb.addBox(laneX + 2.02, p0.y + 2.15, p0.z - 2.48, 0.22, 1.9, 0.22, matSteel, true);
+        const postSW = wb.addBox(laneX - 2.02, p0.y + 2.15, p0.z + 2.48, 0.22, 1.9, 0.22, matSteel, true);
+        const postSE = wb.addBox(laneX + 2.02, p0.y + 2.15, p0.z + 2.48, 0.22, 1.9, 0.22, matSteel, true);
+        const lamp = wb.addBox(laneX, p0.y + 3.04, p0.z, 1.4, 0.14, 1.8, matWarmGlow, false);
+        const hanger = wb.addBox(laneX, p0.y + 4.10, p0.z, 0.36, 1.55, 0.36, matSteel, false);
+        const trolley = wb.addBox(laneX, p0.y + 4.92, p0.z, 0.72, 0.38, 1.8, matOrange, false);
+        return { laneX, phaseOffset, floor, roof, wallW, wallE, postNW, postNE, postSW, postSE, lamp, hanger, trolley };
+      };
+
+      const gondolaCars = [
+        buildGondolaCar(-102.6, 0.0, matOrange),
+        buildGondolaCar(-108.4, 0.5, matSteel)
+      ];
+
+      // -----------------------------------------------------------------------
+      // 6. HERO LANDMARKS, INTERIORS, ALPINE COVER PROPS & MOUNTAIN HORIZON
+      // -----------------------------------------------------------------------
+      if (sProps) {
+        sProps.buildSummitRadarArrays(wb, summitMats);
+        sProps.buildCantileveredGlassSkybridge(wb, summitMats);
+        sProps.buildSummitInteriors(wb, summitMats);
+        sProps.buildAlpineOutdoorProps(wb, summitMats);
+        sProps.buildAlpineCliffPerimeter(wb, summitMats);
+        sProps.buildSummitSignage(wb, art);
+      }
+
+      // -----------------------------------------------------------------------
+      // 7. SPLIT-SUNSET ALPENGLOW LIGHTING & 1-DRAW-CALL ROOF-AWARE SNOWFALL
+      //    Strictly room-contained downward SpotLights => ZERO reflection bleed through walls, silky 60 FPS!
+      // -----------------------------------------------------------------------
+      let hearthLight = null;
+      if (T && wb.group && !wb.isPreview && typeof T.SpotLight === 'function') {
+        const spotRig = [
+          // [x, y, z, tx, ty, tz, hex, intensity, distance, angleRad, penumbra, decay, isHearth]
+          // 1. Outdoor low-angle golden sunset wash bathing Lower Ski Lodge Plaza & Cantilevered Glass Skybridge
+          [0.0, 32.0, 82.0, 0.0, 0.0, 56.0, 0xff9f52, 92.0, 96.0, Math.PI * 0.44, 0.90, 1.35, false],
+          // 2. Two-story Alpine Ski Lodge Atrium cozy hearth fireplace glow (strictly inside Lodge walls!)
+          [0.0, 8.2, 59.0, 0.0, 0.0, 59.0, 0xffa64a, 54.0, 20.0, Math.PI * 0.36, 0.85, 2.0, true],
+          // 3. Upper Tier 3 Brutalist Radar Command Bunker cool tactical console pool (strictly inside Bunker!)
+          [0.0, 15.6, -52.0, 0.0, 10.8, -52.0, 0x6ac8f8, 36.0, 15.0, Math.PI * 0.34, 0.82, 2.0, false],
+          // 4. Dramatic dusk security floodlight grazing the massive 18.4m Summit Parabolic Dish
+          [0.0, 29.5, -42.0, 0.0, 17.5, -53.0, 0x9cc4ee, 64.0, 36.0, Math.PI * 0.32, 0.84, 1.65, false],
+          // 5. Subterranean Heated Maintenance Bay industrial worklight (strictly beneath Tier 2 y < 4.6!)
+          [0.0, 4.3, 6.0, 0.0, 0.0, 6.0, 0xcce6ff, 38.0, 16.0, Math.PI * 0.38, 0.85, 2.0, false],
+          // 6. West Gondola Boarding Terminal amber machinery pool (strictly inside Terminal!)
+          [-84.0, 10.8, 6.0, -84.0, 5.4, 6.0, 0xffb866, 36.0, 14.0, Math.PI * 0.34, 0.84, 2.0, false],
+          // 7. East Cliffside Observation Lounge warm chalet lounge pool (strictly inside Lounge!)
+          [82.0, 10.2, 6.0, 82.0, 5.4, 6.0, 0xffc072, 34.0, 14.0, Math.PI * 0.34, 0.84, 2.0, false]
+        ];
+        for (const [lx, ly, lz, tx, ty, tz, col, inten, dist, ang, pen, dec, isHearth] of spotRig) {
+          const sl = new T.SpotLight(col, inten, dist, ang, pen, dec);
+          sl.position.set(lx, ly, lz);
+          sl.target.position.set(tx, ty, tz);
+          wb.group.add(sl);
+          wb.group.add(sl.target);
+          if (isHearth) hearthLight = sl;
+        }
+      }
+
+      // Roof-aware 1-draw-call gentle high-altitude alpine snowfall (never snows through solid building roofs or tunnels!)
+      let snowPosAttr = null;
+      let snowFlakes = null;
+      if (T && wb.group && !wb.isPreview && typeof T.Points === 'function' && typeof T.PointsMaterial === 'function') {
+        const flakeCount = 520;
+        const positions = new Float32Array(flakeCount * 3);
+        snowFlakes = [];
+        let sSeed = 91827;
+        const sRnd = () => {
+          sSeed = (sSeed * 1664525 + 1013904223) >>> 0;
+          return sSeed / 4294967296;
+        };
+        const getSnowFloorY = (x, z) => {
+          // Stop snow cleanly on solid building roofs so interiors stay completely dry!
+          if (x > -32.2 && x < 32.2 && z > 48.8 && z < 69.2) return 9.35;       // Ski Lodge roof
+          if (x > -24.2 && x < 24.2 && z > -64.2 && z < -39.8) return 16.35;    // Radar Bunker roof
+          if (x > -98.2 && x < -69.8 && z > -4.2 && z < 16.2) return 11.55;     // Gondola Terminal roof
+          if (x > 67.8 && x < 96.2 && z > -4.2 && z < 16.2) return 10.95;       // Observation Lounge roof
+          if (sProps && typeof sProps.getRidgeSurfaceY === 'function') return sProps.getRidgeSurfaceY(z) + 0.15;
+          return 0.15;
+        };
+        for (let i = 0; i < flakeCount; i++) {
+          const fx = -108 + sRnd() * 212;
+          const fz = -72 + sRnd() * 162;
+          const minY = getSnowFloorY(fx, fz);
+          snowFlakes.push({
+            x: fx,
+            z: fz,
+            minY,
+            spanY: 22.0 + sRnd() * 8.0,
+            phase: sRnd(),
+            speed: 0.08 + sRnd() * 0.05, // Gentle 2.0–3.2 m/s drifting mountain flurries
+            sway: sRnd() * Math.PI * 2,
+            swayAmp: 0.8 + sRnd() * 1.1
+          });
+        }
+        const snowGeo = new T.BufferGeometry();
+        snowPosAttr = new T.BufferAttribute(positions, 3);
+        if (typeof snowPosAttr.setUsage === 'function' && T.DynamicDrawUsage !== undefined) {
+          snowPosAttr.setUsage(T.DynamicDrawUsage);
+        }
+        snowGeo.setAttribute('position', snowPosAttr);
+        const snowMat = new T.PointsMaterial({
+          color: 0xffeede,
+          size: 0.34,
+          transparent: true,
+          opacity: 0.72,
+          depthWrite: false
+        });
+        const snowPoints = new T.Points(snowGeo, snowMat);
+        snowPoints.frustumCulled = false;
+        wb.group.add(snowPoints);
+      }
+
+      const moveSolid = typeof wb.updateMovingSolid === 'function' ? wb.updateMovingSolid : null;
+      const updateSummitDynamic = (tSec, resetDelta) => {
+        // 1. Live twin counter-weighted cliffside gondola cable cars
+        if (moveSolid) {
+          for (let i = 0; i < gondolaCars.length; i++) {
+            const car = gondolaCars[i];
+            const pose = sampleGondolaPose(tSec, car.phaseOffset);
+            const x = car.laneX, y = pose.y, z = pose.z;
+            moveSolid(car.floor, x, y - 0.14, z, resetDelta);
+            moveSolid(car.roof, x, y + 3.25, z, resetDelta);
+            moveSolid(car.wallW, x - 2.02, y + 0.62, z, resetDelta);
+            moveSolid(car.wallE, x + 2.02, y + 0.62, z, resetDelta);
+            moveSolid(car.postNW, x - 2.02, y + 2.15, z - 2.48, true);
+            moveSolid(car.postNE, x + 2.02, y + 2.15, z - 2.48, true);
+            moveSolid(car.postSW, x - 2.02, y + 2.15, z + 2.48, true);
+            moveSolid(car.postSE, x + 2.02, y + 2.15, z + 2.48, true);
+            moveSolid(car.lamp, x, y + 3.04, z, true);
+            moveSolid(car.hanger, x, y + 4.10, z, true);
+            moveSolid(car.trolley, x, y + 4.92, z, true);
+          }
+        }
+        // 2. Zero-allocation drifting alpine snowfall
+        if (snowPosAttr && snowFlakes) {
+          const arr = snowPosAttr.array;
+          let ptr = 0;
+          for (let i = 0; i < snowFlakes.length; i++) {
+            const f = snowFlakes[i];
+            const u = ((tSec * f.speed + f.phase) % 1 + 1) % 1;
+            const y = f.minY + (1.0 - u) * f.spanY;
+            const drift = Math.sin(tSec * 1.15 + f.sway) * f.swayAmp;
+            arr[ptr++] = f.x + drift + u * 2.4;
+            arr[ptr++] = y;
+            arr[ptr++] = f.z + Math.cos(tSec * 0.9 + f.sway) * (f.swayAmp * 0.6);
+          }
+          snowPosAttr.needsUpdate = true;
+        }
+        // 3. Pulsing red aviation warning beacons atop the dark twilight radar base
+        if (matBeaconRed && matBeaconRed.emissiveIntensity !== undefined) {
+          const b = 0.5 + 0.5 * Math.sin(tSec * 3.1);
+          matBeaconRed.emissiveIntensity = 0.9 + b * b * 2.2;
+        }
+        // 4. Subtle cozy fireplace hearth flicker inside the Lower Ski Lodge
+        const ember = 0.92 + 0.08 * Math.sin(tSec * 7.3) * Math.cos(tSec * 4.1);
+        if (matWarmGlow && matWarmGlow.emissiveIntensity !== undefined) {
+          matWarmGlow.emissiveIntensity = 1.75 * ember;
+        }
+        if (hearthLight) hearthLight.intensity = 54.0 * ember;
+      };
+      if (typeof wb.addDynamicUpdater === 'function' && !wb.isPreview) {
+        updateSummitDynamic(0, true);
+        wb.addDynamicUpdater(updateSummitDynamic);
       }
     }
 
+    // Symmetrical East-West 5v5 TDM Spawns spanning all 3 elevation tiers (~168m apart!)
+    // Team Alpha: West Ridge Flank (facing East)
     const teamASpawns = [
-      { x: 0, y: 0.1, z: 70, yaw: Math.PI }, { x: -18, y: 0.1, z: 70, yaw: Math.PI },
-      { x: 18, y: 0.1, z: 70, yaw: Math.PI }, { x: -42, y: 0.1, z: 68, yaw: Math.PI },
-      { x: 42, y: 0.8, z: 62, yaw: Math.PI }, { x: -64, y: 0.1, z: 68, yaw: Math.PI },
-      { x: 72, y: 0.1, z: 68, yaw: Math.PI }, { x: -10, y: 0.1, z: 74, yaw: Math.PI },
-      { x: 10, y: 0.1, z: 74, yaw: Math.PI }, { x: -30, y: 0.1, z: 72, yaw: Math.PI },
-      { x: 30, y: 0.1, z: 72, yaw: Math.PI }, { x: 0, y: 0.1, z: 62, yaw: Math.PI }
+      { x: -84, y: 5.5, z: 6, yaw: -Math.PI * 0.5 },    // Primary: Gondola Terminal Courtyard (Tier 2)
+      { x: -86, y: 0.1, z: 58, yaw: -Math.PI * 0.42 },  // Lower West Dock / Ski Lodge approach (Tier 1)
+      { x: -72, y: 0.1, z: 58, yaw: -Math.PI * 0.45 },  // South-West Lodge Plaza
+      { x: -88, y: 10.9, z: -50, yaw: -Math.PI * 0.5 }, // Upper West Radar Array Flank (Tier 3)
+      { x: -74, y: 10.9, z: -60, yaw: -Math.PI * 0.42 },// Upper West Ridge North
+      { x: -66, y: 5.5, z: 12, yaw: -Math.PI * 0.5 },   // Gondola East Forecourt
+      { x: -78, y: 5.5, z: -4, yaw: -Math.PI * 0.5 },   // Mid-West Ski Run Base
+      { x: -60, y: 0.1, z: 54, yaw: -Math.PI * 0.5 },   // West Lodge Terrace Approach
+      { x: -84, y: 10.9, z: -40, yaw: -Math.PI * 0.55 },// Upper West Ski Crest
+      { x: -62, y: 10.9, z: -62, yaw: -Math.PI * 0.5 }, // West Flank Tunnel North
+      { x: -86, y: 5.5, z: 16, yaw: -Math.PI * 0.45 },  // Gondola South Porch
+      { x: -78, y: 0.1, z: 50, yaw: -Math.PI * 0.5 }    // Lower West Runout
     ];
+    // Team Bravo: East Ridge Flank (facing West — mirror symmetry!)
     const teamBSpawns = [
-      { x: 0, y: 0.1, z: -70, yaw: 0 }, { x: -18, y: 0.1, z: -70, yaw: 0 },
-      { x: 18, y: 0.1, z: -70, yaw: 0 }, { x: -42, y: 0.1, z: -68, yaw: 0 },
-      { x: 42, y: 0.1, z: -68, yaw: 0 }, { x: -54, y: 0.1, z: -68, yaw: 0 },
-      { x: 48, y: 0.1, z: -58, yaw: 0 }, { x: -10, y: 0.1, z: -74, yaw: 0 },
-      { x: 10, y: 0.1, z: -74, yaw: 0 }, { x: -30, y: 0.1, z: -72, yaw: 0 },
-      { x: 30, y: 0.1, z: -72, yaw: 0 }, { x: 0, y: 0.1, z: -62, yaw: 0 }
+      { x: 84, y: 5.5, z: 6, yaw: Math.PI * 0.5 },      // Primary: Observation Lounge Courtyard (Tier 2)
+      { x: 86, y: 0.1, z: 58, yaw: Math.PI * 0.42 },    // Lower East Trail / Ski Lodge approach (Tier 1)
+      { x: 72, y: 0.1, z: 58, yaw: Math.PI * 0.45 },    // South-East Lodge Plaza
+      { x: 88, y: 10.9, z: -50, yaw: Math.PI * 0.5 },   // Upper East Radome Flank (Tier 3)
+      { x: 74, y: 10.9, z: -60, yaw: Math.PI * 0.42 },  // Upper East Ridge North
+      { x: 66, y: 5.5, z: 12, yaw: Math.PI * 0.5 },     // Observation Lounge West Forecourt
+      { x: 78, y: 5.5, z: -4, yaw: Math.PI * 0.5 },     // Mid-East Ski Run Base
+      { x: 60, y: 0.1, z: 54, yaw: Math.PI * 0.5 },     // East Lodge Terrace Approach
+      { x: 84, y: 10.9, z: -40, yaw: Math.PI * 0.55 },  // Upper East Ski Crest
+      { x: 62, y: 10.9, z: -62, yaw: Math.PI * 0.5 },   // East Flank Tunnel North
+      { x: 86, y: 5.5, z: 16, yaw: Math.PI * 0.45 },    // Observation Lounge South Porch
+      { x: 78, y: 0.1, z: 50, yaw: Math.PI * 0.5 }      // Lower East Runout
     ];
     const ffaSpawns = [
       teamASpawns[0], teamBSpawns[0],
-      { x: 0, y: 5.5, z: -6, yaw: 0 },
-      { x: -64, y: 0.2, z: 0, yaw: -Math.PI * 0.5 },
-      { x: 64, y: 4.9, z: 0, yaw: Math.PI * 0.5 },
-      { x: -36, y: 0.1, z: 24, yaw: -Math.PI * 0.7 },
-      { x: 36, y: 0.1, z: -24, yaw: Math.PI * 0.3 },
-      { x: -64, y: 5.7, z: 18, yaw: Math.PI },
-      teamASpawns[4], teamBSpawns[4],
-      { x: 64, y: 4.9, z: -32, yaw: 0.3 },
-      { x: 64, y: 4.9, z: 32, yaw: Math.PI - 0.3 }
+      { x: 0, y: 10.9, z: -52, yaw: 0 },                // Brutalist Radar Command Bunker
+      { x: 0, y: 19.7, z: -48, yaw: 0 },                // Playable Massive Summit Radar Service Deck
+      { x: 0, y: 0.1, z: 56, yaw: Math.PI },            // 2-Story Alpine Ski Lodge Atrium
+      { x: 0, y: 4.7, z: 82, yaw: Math.PI },            // Cantilevered Glass Skybridge Overlook
+      { x: 0, y: 0.1, z: 6, yaw: 0 },                   // Heated Subterranean Maintenance Bay
+      { x: -34, y: 5.5, z: 4, yaw: -Math.PI * 0.5 },    // Mid-West Resort Courtyard
+      { x: 34, y: 5.5, z: 4, yaw: Math.PI * 0.5 },      // Mid-East Resort Courtyard
+      { x: -50, y: 10.9, z: -46, yaw: 0.4 },            // Upper West Ridge Overlook
+      { x: 50, y: 10.9, z: -46, yaw: -0.4 },            // Upper East Ridge Overlook
+      { x: 0, y: 5.5, z: -42, yaw: 0 }                  // Upper Sub-Mountain Snow Tunnel
     ];
+
+    // 36-Node Connected Multi-Tier Bot Graph covering Tier 1 Lodge/Skybridge, Subterranean Bay & Tunnels,
+    // 10.2° Ski Slopes, Tier 2 Gondola/Lounge/Courtyard, Tier 3 Radar Command Bunker & Playable Dish Roof!
     const botNodes = [
-      { x: 0, y: 0.1, z: 66 }, { x: -64, y: 0.2, z: 32 }, { x: -64, y: 0.2, z: 0 },
-      { x: -64, y: 0.2, z: -32 }, { x: 0, y: 0.1, z: 32 }, { x: 0, y: 0.2, z: -6 },
-      { x: 0, y: 5.5, z: -6 }, { x: 0, y: 0.1, z: -42 }, { x: 64, y: 4.9, z: 32 },
-      { x: 64, y: 4.9, z: 0 }, { x: 64, y: 4.9, z: -32 }, { x: 0, y: 0.1, z: -66 }
+      // Tier 1 — South Alpine Ski Lodge, Plazas & Cantilevered Glass Skybridge (y = 0.0..4.6)
+      { x: -82, y: 0.1, z: 58 }, { x: -52, y: 0.1, z: 58 }, { x: -20, y: 0.1, z: 58 },
+      { x: 0, y: 0.1, z: 53 },   { x: 20, y: 0.1, z: 58 },  { x: 52, y: 0.1, z: 58 }, { x: 82, y: 0.1, z: 58 },
+      { x: 0, y: 4.7, z: 66 },   { x: 0, y: 4.7, z: 82 },   { x: 0, y: 9.3, z: 58 },
+      // Subterranean Heated Maintenance Bay & All 3 Connected Rising Snow Tunnels (y = 0.0 -> 5.4)
+      { x: -28, y: 0.1, z: 24 }, { x: 28, y: 0.1, z: 24 },  { x: -18, y: 0.1, z: 6 },
+      { x: 0, y: 0.1, z: 6 },    { x: 18, y: 0.1, z: 6 },   { x: -46, y: 0.1, z: 6 },  { x: 46, y: 0.1, z: 6 },
+      { x: -56, y: 2.8, z: -21 },{ x: 0, y: 2.8, z: -21 },  { x: 56, y: 2.8, z: -21 },
+      { x: -42, y: 5.5, z: -42 },{ x: 0, y: 5.5, z: -42 },  { x: 42, y: 5.5, z: -42 },
+      // Lower 10.2° Ski Slopes (y ≈ 2.7m)
+      { x: -64, y: 2.8, z: 33 }, { x: 0, y: 2.8, z: 33 },   { x: 64, y: 2.8, z: 33 },
+      // Tier 2 — Gondola Terminal, Mid Courtyard & Cliffside Observation Lounge (y = 5.4m)
+      { x: -84, y: 5.5, z: 6 },  { x: -52, y: 5.5, z: 6 },  { x: -18, y: 5.5, z: 2 },
+      { x: 0, y: 5.5, z: 6 },    { x: 18, y: 5.5, z: 2 },   { x: 52, y: 5.5, z: 6 },  { x: 82, y: 5.5, z: 6 },
+      // Upper 10.2° Ski Slopes (y ≈ 8.1m)
+      { x: -64, y: 8.2, z: -21 },{ x: 0, y: 8.2, z: -21 },  { x: 64, y: 8.2, z: -21 },
+      // Tier 3 — Upper Brutalist Radar Ridge, Command Bunker, Secondary Arrays & Dish Deck (y = 10.8..19.7)
+      { x: -76, y: 10.9, z: -42 },{ x: -42, y: 10.9, z: -52 },{ x: 0, y: 10.9, z: -52 },
+      { x: 42, y: 10.9, z: -52 }, { x: 76, y: 10.9, z: -42 }, { x: 0, y: 16.3, z: -44 }, { x: 0, y: 19.7, z: -53 }
     ];
 
     const radarZones = [
-      { x: 0, z: -6, w: 36, d: 30, color: 'rgba(46, 111, 132, 0.38)' }, // Signal Command Center
-      { x: -64, z: 0, w: 32, d: 78, color: 'rgba(115, 132, 148, 0.36)' }, // West Server Wing
-      { x: 64, z: 0, w: 14, d: 92, color: 'rgba(214, 88, 54, 0.34)' }, // East Steel Catwalk
-      { x: 66, z: -64, w: 18, d: 18, color: 'rgba(226, 232, 240, 0.36)' }, // NE Radar Dome
-      { x: 42, z: 62, w: 24, d: 24, color: 'rgba(100, 116, 139, 0.32)' } // South Helipad
+      { x: 0, z: -52, w: 48, d: 24, color: 'rgba(100, 116, 133, 0.50)' },  // Tier 3: Brutalist Radar Command Bunker
+      { x: -76, z: -52, w: 12, d: 12, color: 'rgba(224, 104, 44, 0.48)' }, // West Secondary Radar Array
+      { x: 76, z: -52, w: 12, d: 12, color: 'rgba(224, 104, 44, 0.48)' },  // East Secondary Radome Array
+      { x: -84, z: 6, w: 28, d: 20, color: 'rgba(224, 104, 44, 0.42)' },   // Tier 2: Gondola Boarding Terminal
+      { x: 82, z: 6, w: 28, d: 20, color: 'rgba(104, 200, 232, 0.40)' },   // Tier 2: Cliffside Observation Lounge
+      { x: 0, z: 6, w: 56, d: 24, color: 'rgba(71, 91, 112, 0.36)' },      // Subterranean Maintenance Bay & Tunnels
+      { x: 0, z: 59, w: 64, d: 20, color: 'rgba(168, 124, 82, 0.46)' },    // Tier 1: 2-Story Alpine Ski Lodge Atrium
+      { x: 0, z: 79.5, w: 7, d: 22, color: 'rgba(104, 200, 232, 0.56)' }   // Cantilevered Glass Skybridge
     ];
 
     return {
       id: 'arena_summit', theme: 'summit', isArena: true, course: null,
-      bound: 106, killY: -14, voidHazard: false,
+      bound: 118, killY: -22, voidHazard: true,
       spawn: makeV3(teamASpawns[0].x, teamASpawns[0].y, teamASpawns[0].z),
       yaw: teamASpawns[0].yaw,
       spawns: ffaSpawns, arenaSpawns: ffaSpawns, teamASpawns, teamBSpawns,
       tdmSpawns: { alpha: teamASpawns, bravo: teamBSpawns },
       radarZones, botNodes,
-      minimapBounds: { minX: -97, maxX: 97, minZ: -81, maxZ: 81 },
-      previewWaypoints: [[-82, 34, 68], [82, 30, 68], [82, 34, -68], [-82, 30, -68]]
+      minimapBounds: { minX: -112, maxX: 100, minZ: -70, maxZ: 92 },
+      previewWaypoints: [[-92, 34, 72], [88, 30, 68], [88, 38, -58], [-92, 36, -58]],
+      sampleGondolaPose
     };
   }
 
@@ -3172,14 +3703,14 @@
       id: 'arena_summit',
       name: 'Summit',
       shortName: 'SUMMIT',
-      archetype: 'Alpine Radar Station · Snow Compound',
-      pacing: 'Large / Elevated Tactical',
-      pacingKey: 'mid',
+      archetype: 'Alpenglow Ski Resort & Twilight Radar Ridge',
+      pacing: 'Large / Long-Range + Indoor CQB',
+      pacingKey: 'open',
       theme: 'summit',
-      tagline: '2-story Signal Command hub, multi-room Data Center, mountain steel catwalk & alpine radar domes.',
-      description: 'High-altitude snow military listening post surrounded by alpine peaks. Contest the panoramic Signal Command bridge, push through server racks in the Data Center, or flank the East mountain catwalk.',
-      features: ['Signal Command Hub', 'Server Data Center', 'Mountain Catwalk', 'Alpine Radar Domes'],
-      voidHazard: false,
+      tagline: 'Split-sunset alpine ridge: sunlit lower ski lodge & glass skybridge rising to a twilight brutalist radar base, connected snow tunnels & twin cable cars.',
+      description: 'Requisitioned South-Tyrol ski resort fortified with brutalist radar arrays across three 10.2° groomed snow tiers. Battle from the sunlit lower lodge and cantilevered glass skybridge up through interconnected arched concrete snow tunnels into the twilight radar bunker and playable parabolic dish, or ride twin cliffside cable cars over dual fatal drops.',
+      features: ['Split-Sunset Alpenglow', 'Playable Summit Radar', 'Twin Live Cable Cars', 'Connected Snow Tunnels'],
+      voidHazard: true,
       build: buildArenaSummit
     },
     {

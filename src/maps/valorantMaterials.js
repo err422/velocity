@@ -988,6 +988,144 @@
         }
         ctx.stroke();
       }
+    } else if (pattern === 'groomed_snow') {
+      // Authentic alpine ski-piste corduroy snow ridges with soft wind-packed drifts & subtle frost sparkle
+      const ridge = 10 * s;
+      for (let x = 0; x < size; x += ridge) {
+        ctx.fillStyle = 'rgba(255,255,255,0.12)';
+        ctx.fillRect(x, 0, ridge * 0.42, size);
+        ctx.fillStyle = rgbStr(base.r - 22, base.g - 16, base.b - 6, 0.22);
+        ctx.fillRect(x + ridge * 0.42, 0, ridge * 0.48, size);
+      }
+      // Wind-swept snow drifts breaking up repetition cleanly
+      for (let i = 0; i < 24; i++) {
+        const dx = rng() * size, dy = rng() * size;
+        const rx = (46 + rng() * 110) * s, ry = (16 + rng() * 38) * s;
+        ctx.fillStyle = rng() > 0.45
+          ? rgbStr(base.r + 14, base.g + 12, base.b + 10, 0.24)
+          : rgbStr(acc.r, acc.g, acc.b, 0.22);
+        ctx.beginPath(); ctx.ellipse(dx, dy, rx, ry, (rng() - 0.5) * 0.32, 0, Math.PI * 2); ctx.fill();
+      }
+      // Subtle crystalline alpine snow grain
+      for (let i = 0; i < 240; i++) {
+        ctx.fillStyle = rng() > 0.5 ? 'rgba(255,255,255,0.28)' : rgbStr(base.r - 18, base.g - 14, base.b - 6, 0.18);
+        ctx.fillRect(rng() * size, rng() * size, (1.5 + rng() * 2.5) * s, (1.5 + rng() * 2.5) * s);
+      }
+    } else if (pattern === 'alpine_larch') {
+      // South-Tyrol weathered golden larch timber resort cladding with recessed plank joints, grain & frost rim
+      const plankW = 42.66 * s;
+      for (let x = 0; x < size; x += plankW) {
+        const shift = (rng() - 0.5) * 24;
+        ctx.fillStyle = rgbStr(base.r + shift, base.g + shift * 0.85, base.b + shift * 0.65);
+        ctx.fillRect(x, 0, plankW - 3 * s, size);
+        // Recessed vertical shadow reveal between larch slats
+        ctx.fillStyle = rgbStr(base.r - 48, base.g - 42, base.b - 34, 0.82);
+        ctx.fillRect(x + plankW - 3 * s, 0, 3 * s, size);
+        // Warm organic timber grain streaks
+        ctx.strokeStyle = rgbStr(base.r - 22, base.g - 20, base.b - 16, 0.28);
+        ctx.lineWidth = Math.max(1, 1.4 * s);
+        for (let k = 0; k < 4; k++) {
+          const gx = x + (6 + k * 8) * s;
+          ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx + (rng() - 0.5) * 6 * s, size); ctx.stroke();
+        }
+      }
+      // Subtle horizontal timber batten course seams & faint alpine snow-dust lip
+      ctx.fillStyle = 'rgba(24,18,12,0.42)';
+      for (let y = 0; y < size; y += 170.66 * s) {
+        ctx.fillRect(0, y, size, 3.5 * s);
+        ctx.fillStyle = 'rgba(232,240,248,0.16)';
+        ctx.fillRect(0, y + 3.5 * s, size, 4 * s);
+        ctx.fillStyle = 'rgba(24,18,12,0.42)';
+      }
+    } else if (pattern === 'brutalist_frost') {
+      // Cold-War board-formed brutalist mountain concrete with horizontal tie-rod formwork, thaw streaks & frost crust
+      const panelH = 85.33 * s, panelW = 128 * s;
+      for (let y = 0; y < size; y += panelH) {
+        for (let x = 0; x < size; x += panelW) {
+          const shift = (rng() - 0.5) * 18;
+          ctx.fillStyle = rgbStr(base.r + shift, base.g + shift, base.b + shift * 1.05);
+          ctx.fillRect(x + 2 * s, y + 2 * s, panelW - 4 * s, panelH - 4 * s);
+        }
+      }
+      // Subtle board-form horizontal wood-imprint striations
+      for (let y = 0; y < size; y += 14 * s) {
+        ctx.fillStyle = (Math.floor(y / (14 * s)) % 2 === 0) ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.06)';
+        ctx.fillRect(0, y, size, 7 * s);
+      }
+      // Crisp formwork seams & precast tie-rod holes
+      ctx.strokeStyle = 'rgba(18,24,32,0.52)';
+      ctx.lineWidth = Math.max(1.5, 2.4 * s);
+      for (let y = 0; y <= size; y += panelH) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke(); }
+      for (let x = 0; x <= size; x += panelW) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, size); ctx.stroke(); }
+      ctx.fillStyle = 'rgba(14,20,28,0.58)';
+      for (let y = panelH * 0.5; y < size; y += panelH) {
+        for (let x = 32 * s; x < size; x += 64 * s) {
+          ctx.beginPath(); ctx.arc(x, y, 3.0 * s, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // Vertical snow-melt water streaks & frost-crusted lower trim
+      for (let i = 0; i < 24; i++) {
+        const sx = rng() * size, sh = (50 + rng() * 190) * s;
+        ctx.fillStyle = rng() > 0.35 ? 'rgba(18,24,32,0.20)' : 'rgba(196,216,236,0.16)';
+        ctx.fillRect(sx, 0, (4 + rng() * 12) * s, sh);
+      }
+      const frost = ctx.createLinearGradient(0, size * 0.78, 0, size);
+      frost.addColorStop(0, 'rgba(216,232,248,0)');
+      frost.addColorStop(1, 'rgba(216,232,248,0.28)');
+      ctx.fillStyle = frost;
+      ctx.fillRect(0, size * 0.78, size, size * 0.22);
+    } else if (pattern === 'alpine_rock') {
+      // Craggy high-altitude granite cliff face with angular strata seams & wind-packed snow ledges
+      for (let i = 0; i < 42; i++) {
+        const rx = rng() * size, ry = rng() * size;
+        const rw = (36 + rng() * 96) * s, rh = (22 + rng() * 68) * s;
+        const d = (rng() - 0.5) * 34;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d * 1.08, 0.56);
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx + rw * 0.65, ry - rh * 0.2);
+        ctx.lineTo(rx + rw, ry + rh * 0.45);
+        ctx.lineTo(rx + rw * 0.25, ry + rh);
+        ctx.closePath(); ctx.fill();
+      }
+      // Deep alpine granite fracture cracks
+      ctx.strokeStyle = 'rgba(12,16,24,0.58)';
+      ctx.lineWidth = Math.max(1.5, 2.5 * s);
+      for (let i = 0; i < 16; i++) {
+        let fx = rng() * size, fy = rng() * size;
+        ctx.beginPath(); ctx.moveTo(fx, fy);
+        for (let k = 0; k < 4; k++) {
+          fx += (rng() - 0.35) * 60 * s; fy += (rng() - 0.5) * 42 * s;
+          ctx.lineTo(fx, fy);
+        }
+        ctx.stroke();
+      }
+      // Wind-driven snow shelves clinging to granite ledges
+      for (let i = 0; i < 18; i++) {
+        const sx = rng() * size, sy = rng() * size;
+        ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.44);
+        ctx.beginPath(); ctx.ellipse(sx, sy, (22 + rng() * 54) * s, (5 + rng() * 12) * s, (rng() - 0.5) * 0.25, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (pattern === 'tunnel_vault') {
+      // Heavy ribbed mountain ski-tunnel concrete lining with expansion joints, frost seepage & orange reflector band
+      const bay = 128 * s;
+      for (let x = 0; x < size; x += bay) {
+        const d = (rng() - 0.5) * 14;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d * 1.05);
+        ctx.fillRect(x, 0, bay - 3 * s, size);
+        ctx.fillStyle = 'rgba(14,18,26,0.58)';
+        ctx.fillRect(x + bay - 3 * s, 0, 3 * s, size);
+      }
+      // Damp ice seepage streaks running down tunnel walls
+      for (let i = 0; i < 28; i++) {
+        ctx.fillStyle = rng() > 0.4 ? 'rgba(18,26,36,0.26)' : 'rgba(182,208,232,0.18)';
+        ctx.fillRect(rng() * size, 0, (4 + rng() * 14) * s, (60 + rng() * 220) * s);
+      }
+      // Subtle high-visibility alpine tunnel guide stripe at lower third
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.62);
+      ctx.fillRect(0, size * 0.76, size, 12 * s);
+      ctx.fillStyle = 'rgba(220,234,248,0.22)';
+      ctx.fillRect(0, size * 0.86, size, size * 0.14);
     }
 
     const tex = new T.CanvasTexture(c);
@@ -1052,70 +1190,140 @@
     const ground = s.ground || '#a89c88';
     const sunColor = s.sun || '#fff4d2';
     const isNight = !!s.night;
+    const isSplitSunset = !!s.splitSunset;
 
     let mat;
     if (hasCanvas2D()) {
       const c = document.createElement('canvas');
-      c.width = 512;
-      c.height = 256;
+      c.width = isSplitSunset ? 1024 : 512;
+      c.height = isSplitSunset ? 512 : 256;
       const ctx = c.getContext('2d');
-      const grad = ctx.createLinearGradient(0, 0, 0, 256);
-      grad.addColorStop(0.0, top);
-      grad.addColorStop(0.36, mid);
-      grad.addColorStop(0.52, horizon);
-      grad.addColorStop(0.62, ground);
-      grad.addColorStop(1.0, ground);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, 512, 256);
+      const W = c.width, H = c.height;
 
-      if (isNight) {
-        // Turbulent layered storm clouds catching cool moonlit silver-blue rim light
-        for (let i = 0; i < 24; i++) {
-          const cx = ((i * 73 + 22) % 496) + 8;
-          const cy = 28 + (i % 6) * 16;
-          const cw = 52 + (i % 5) * 32;
-          const ch = 10 + (i % 3) * 7;
-          ctx.fillStyle = i % 3 === 0 ? 'rgba(92,130,172,0.18)' : 'rgba(10,18,28,0.44)';
-          ctx.beginPath();
-          ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
-          ctx.fill();
+      if (isSplitSunset) {
+        // Directional Alpine Split Sunset (South/SW +Z = warm golden-peach alpenglow; North/NE -Z = deep starry twilight!)
+        // In Three.js SphereGeometry: u=0.25 -> +Z (South Ski Lodge), u=0.75 -> -Z (North Radar Base), seamless at u=0/1!
+        const stripW = 4;
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const lerpRgb = (c0, c1, t) => rgbStr(lerp(c0[0], c1[0], t), lerp(c0[1], c1[1], t), lerp(c0[2], c1[2], t));
+        // Dusk North colors vs Sunset South colors
+        const topN = [12, 20, 44],   topS = [42, 48, 86];
+        const midN = [24, 38, 72],   midS = [168, 92, 108];
+        const horN = [46, 58, 92],   horS = [255, 162, 102];
+        const gndN = [22, 28, 44],   gndS = [98, 62, 58];
+
+        for (let x = 0; x < W; x += stripW) {
+          const u = (x + stripW * 0.5) / W;
+          // warmWeight = 1.0 at South-Southwest (u=0.22), 0.0 at North-Northeast (u=0.72), seamless 2*PI periodic!
+          const warmWeight = Math.pow(0.5 + 0.5 * Math.cos((u - 0.22) * Math.PI * 2), 1.35);
+          const grad = ctx.createLinearGradient(0, 0, 0, H);
+          grad.addColorStop(0.0, lerpRgb(topN, topS, warmWeight));
+          grad.addColorStop(0.30, lerpRgb(midN, midS, warmWeight));
+          grad.addColorStop(0.49, lerpRgb(horN, horS, warmWeight));
+          grad.addColorStop(0.58, lerpRgb(gndN, gndS, warmWeight));
+          grad.addColorStop(1.0, lerpRgb(gndN, gndS, warmWeight));
+          ctx.fillStyle = grad;
+          ctx.fillRect(x, 0, stripW + 1, H);
         }
-        // Soft pale moon glow breaking through storm cloud deck
-        const sx = 152, sy = 64;
-        const sg = ctx.createRadialGradient(sx, sy, 3, sx, sy, 58);
-        sg.addColorStop(0, sunColor);
-        sg.addColorStop(0.18, 'rgba(186,218,255,0.52)');
-        sg.addColorStop(0.55, 'rgba(116,158,208,0.18)');
-        sg.addColorStop(1, 'rgba(20,34,50,0)');
+
+        // Crisp high-altitude twilight stars over the Northern Radar Base zenith (u = 0.52..0.96, upper dome)
+        const sRng = seededRng(88421);
+        for (let i = 0; i < 190; i++) {
+          const su = sRng();
+          const sv = 0.04 + sRng() * 0.34;
+          const northMask = Math.pow(0.5 - 0.5 * Math.cos((su - 0.22) * Math.PI * 2), 1.4);
+          const altMask = Math.max(0, 1 - sv / 0.38);
+          const alpha = northMask * altMask * (0.35 + sRng() * 0.65);
+          if (alpha > 0.14) {
+            const r = (0.7 + sRng() * 1.4);
+            ctx.fillStyle = `rgba(232,244,255,${alpha.toFixed(2)})`;
+            ctx.beginPath(); ctx.arc(su * W, sv * H, r, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+
+        // Layered high-altitude sunset cirrus clouds catching rose-gold alpenglow on South, cool violet on North
+        for (let i = 0; i < 28; i++) {
+          const cu = ((i * 0.137 + 0.05) % 1);
+          const cx = cu * W;
+          const cy = H * (0.28 + (i % 6) * 0.032);
+          const cw = 64 + (i % 5) * 38;
+          const ch = 8 + (i % 3) * 6;
+          const warm = 0.5 + 0.5 * Math.cos((cu - 0.22) * Math.PI * 2);
+          ctx.fillStyle = warm > 0.45
+            ? `rgba(255,196,142,${(0.14 + warm * 0.22).toFixed(2)})`
+            : `rgba(88,108,154,${(0.12 + (1 - warm) * 0.14).toFixed(2)})`;
+          ctx.beginPath(); ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Soft glowing sinking alpine sunset orb low on the South-Southwest horizon (u = 0.22, right above valley!)
+        const sx = 0.22 * W, sy = 0.455 * H;
+        const sg = ctx.createRadialGradient(sx, sy, 6, sx, sy, 138);
+        sg.addColorStop(0.0, '#fff7e0');
+        sg.addColorStop(0.14, 'rgba(255,214,142,0.86)');
+        sg.addColorStop(0.38, 'rgba(255,148,88,0.38)');
+        sg.addColorStop(0.72, 'rgba(210,96,102,0.12)');
+        sg.addColorStop(1.0, 'rgba(180,82,98,0)');
         ctx.fillStyle = sg;
-        ctx.fillRect(sx - 64, sy - 64, 128, 128);
+        ctx.fillRect(sx - 144, sy - 144, 288, 288);
       } else {
-        // Soft stylized Valorant flat cloud streaks
-        ctx.fillStyle = 'rgba(255,255,255,0.22)';
-        for (let i = 0; i < 14; i++) {
-          const cx = ((i * 79 + 30) % 490) + 10;
-          const cy = 62 + (i % 4) * 14;
-          const cw = 48 + (i % 5) * 26;
-          const ch = 6 + (i % 3) * 4;
-          ctx.beginPath();
-          ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
-          ctx.fill();
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0.0, top);
+        grad.addColorStop(0.36, mid);
+        grad.addColorStop(0.52, horizon);
+        grad.addColorStop(0.62, ground);
+        grad.addColorStop(1.0, ground);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        if (isNight) {
+          // Turbulent layered storm clouds catching cool moonlit silver-blue rim light
+          for (let i = 0; i < 24; i++) {
+            const cx = ((i * 73 + 22) % 496) + 8;
+            const cy = 28 + (i % 6) * 16;
+            const cw = 52 + (i % 5) * 32;
+            const ch = 10 + (i % 3) * 7;
+            ctx.fillStyle = i % 3 === 0 ? 'rgba(92,130,172,0.18)' : 'rgba(10,18,28,0.44)';
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Soft pale moon glow breaking through storm cloud deck
+          const sx = 152, sy = 64;
+          const sg = ctx.createRadialGradient(sx, sy, 3, sx, sy, 58);
+          sg.addColorStop(0, sunColor);
+          sg.addColorStop(0.18, 'rgba(186,218,255,0.52)');
+          sg.addColorStop(0.55, 'rgba(116,158,208,0.18)');
+          sg.addColorStop(1, 'rgba(20,34,50,0)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(sx - 64, sy - 64, 128, 128);
+        } else {
+          // Soft stylized Valorant flat cloud streaks
+          ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          for (let i = 0; i < 14; i++) {
+            const cx = ((i * 79 + 30) % 490) + 10;
+            const cy = 62 + (i % 4) * 14;
+            const cw = 48 + (i % 5) * 26;
+            const ch = 6 + (i % 3) * 4;
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          // Soft sun glow
+          const sx = 128, sy = 76;
+          const sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, 52);
+          sg.addColorStop(0, sunColor);
+          sg.addColorStop(0.25, 'rgba(255,246,214,0.45)');
+          sg.addColorStop(1, 'rgba(255,246,214,0)');
+          ctx.fillStyle = sg;
+          ctx.fillRect(sx - 56, sy - 56, 112, 112);
         }
-        // Soft sun glow
-        const sx = 128, sy = 76;
-        const sg = ctx.createRadialGradient(sx, sy, 4, sx, sy, 52);
-        sg.addColorStop(0, sunColor);
-        sg.addColorStop(0.25, 'rgba(255,246,214,0.45)');
-        sg.addColorStop(1, 'rgba(255,246,214,0)');
-        ctx.fillStyle = sg;
-        ctx.fillRect(sx - 56, sy - 56, 112, 112);
       }
 
       const tex = new T.CanvasTexture(c);
       tex.colorSpace = T.SRGBColorSpace;
       mat = new T.MeshBasicMaterial({ map: tex, side: T.BackSide, fog: false, depthWrite: false });
     } else {
-      mat = new T.MeshBasicMaterial({ color: isNight ? 0x162232 : 0x82c0ea, side: T.BackSide, fog: false, depthWrite: false });
+      mat = new T.MeshBasicMaterial({ color: isNight ? 0x162232 : (isSplitSunset ? 0x2e3654 : 0x82c0ea), side: T.BackSide, fog: false, depthWrite: false });
     }
 
     const dome = new T.Mesh(new T.SphereGeometry(620, 24, 16), mat);
