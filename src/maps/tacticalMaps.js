@@ -149,10 +149,10 @@
       // =======================================================================
       // 2. FORTIFIED PERIMETER CITADEL WALLS (185m x 165m, Zero Corner Z-Fighting)
       // =======================================================================
-      wb.addBox(0, 9.5, -82.0, 185.0, 10.2, 1.2, mats.sandstoneWall, true); // North Citadel Wall
-      wb.addBox(0, 4.6, 82.0, 185.0, 9.2, 1.2, mats.sandstoneWall, true);   // South Medina Wall
-      wb.addBox(-92.0, 6.8, 0, 1.2, 13.6, 162.8, mats.plasterWarm, true);   // West Medina Wall
-      wb.addBox(92.0, 6.8, 0, 1.2, 13.6, 162.8, mats.plasterWarm, true);    // East Medina Wall
+      wb.addBox(0, 9.8, -82.0, 185.0, 9.56, 1.2, mats.sandstoneWall, true); // North Citadel Wall (cleanly above y=5.0 deck)
+      wb.addBox(0, 4.62, 82.0, 185.0, 9.2, 1.2, mats.sandstoneWall, true);  // South Medina Wall
+      wb.addBox(-92.0, 6.82, 0, 1.2, 13.6, 162.7, mats.plasterWarm, true);  // West Medina Wall
+      wb.addBox(92.0, 6.82, 0, 1.2, 13.6, 162.7, mats.plasterWarm, true);   // East Medina Wall
       // Decorative cobalt zellige perimeter cornice accent strips
       wb.addBox(0, 13.2, -81.25, 182.0, 0.75, 0.25, mats.zelligeCobalt, false);
       wb.addBox(-91.25, 10.8, 0, 0.25, 0.75, 160.0, mats.zelligeTurquoise, false);
@@ -222,34 +222,34 @@
       wb.addBox(-25.4, 7.8, -26.8, 18.6, 1.0, 0.32, mats.plasterOchre, true);
 
       // --- SPACE 3: Elevated Fortress Arch Mid Sniper Window (x = 0, z = -28, y = 6.8) ---
-      // Monumental twin sandstone arch piers (open 19.3m wide ground archway underneath!)
-      wb.addBox(-14.2, 4.6, -27.8, 3.2, 4.4, 14.4, mats.darkStone, true);
-      wb.addBox(14.2, 4.6, -27.8, 3.2, 4.4, 14.4, mats.darkStone, true);
+      // Monumental twin sandstone arch piers (y = 2.42..6.28 -> cleanly between Tier 2 deck & Sniper floor!)
+      wb.addBox(-14.2, 4.35, -27.8, 3.2, 3.86, 14.4, mats.darkStone, true);
+      wb.addBox(14.2, 4.35, -27.8, 3.2, 3.86, 14.4, mats.darkStone, true);
       // Upper Sniper Chamber floor at y = 6.8 split cleanly around Flanking Vent Drop hole (x = -12..-7, z = -25.4..-20.6)!
       wb.addBox(-13.9, 6.55, -27.8, 3.8, 0.5, 14.4, mats.sandstoneWall, true);
       wb.addBox(-9.5, 6.55, -30.2, 5.0, 0.5, 9.6, mats.sandstoneWall, true);
       wb.addBox(4.4, 6.55, -27.8, 22.8, 0.5, 14.4, mats.sandstoneWall, true);
       // South Sniper Window wall (commanding view down Mid Spice Bazaar & Octagonal Fountain!)
-      wb.addBox(-10.65, 9.2, -20.8, 10.3, 4.8, 0.55, mats.plasterOchre, true); // West solid flank
-      wb.addBox(10.65, 9.2, -20.8, 10.3, 4.8, 0.55, mats.plasterOchre, true);  // East solid flank
-      wb.addBox(0.0, 7.42, -20.8, 11.0, 1.24, 0.55, mats.zelligeCobalt, true); // Sniper Window sill
-      wb.addBox(0.0, 11.05, -20.8, 11.0, 1.1, 0.55, mats.plasterOchre, true);  // Sniper Window lintel
+      wb.addBox(-10.65, 9.22, -20.8, 10.3, 4.76, 0.55, mats.plasterOchre, true); // West solid flank
+      wb.addBox(10.65, 9.22, -20.8, 10.3, 4.76, 0.55, mats.plasterOchre, true);  // East solid flank
+      wb.addBox(0.0, 7.44, -20.8, 10.9, 1.22, 0.55, mats.zelligeCobalt, true);   // Sniper Window sill
+      wb.addBox(0.0, 11.05, -20.8, 10.9, 1.08, 0.55, mats.plasterOchre, true);   // Sniper Window lintel
       // North Sniper Chamber wall with North Citadel ramp doorway (x = +7..+13)
-      wb.addBox(-4.4, 9.2, -34.8, 22.8, 4.8, 0.55, mats.plasterOchre, true);
-      wb.addBox(14.4, 9.2, -34.8, 2.8, 4.8, 0.55, mats.plasterOchre, true);
-      wb.addBox(10.0, 11.05, -34.8, 6.0, 1.1, 0.55, mats.plasterOchre, true);
-      // West & East Sniper Chamber walls with wide arched flank doorways (z = -31.2..-26.6)
-      wb.addBox(-15.55, 9.2, -23.6, 0.55, 4.8, 6.0, mats.plasterWarm, true);
-      wb.addBox(-15.55, 9.2, -33.1, 0.55, 4.8, 3.8, mats.plasterWarm, true);
-      wb.addBox(-15.55, 11.05, -28.9, 0.55, 1.1, 4.6, mats.plasterWarm, true);
-      wb.addBox(15.55, 9.2, -23.6, 0.55, 4.8, 6.0, mats.plasterWarm, true);
-      wb.addBox(15.55, 9.2, -33.1, 0.55, 4.8, 3.8, mats.plasterWarm, true);
-      wb.addBox(15.55, 11.05, -28.9, 0.55, 1.1, 4.6, mats.plasterWarm, true);
-      // Playable crenellated Fortress Arch roof deck (y = 11.6) + hanging arch lantern
-      wb.addBox(0.0, 11.82, -27.8, 32.0, 0.44, 14.8, mats.brickTerra, true);
-      wb.addBox(0.0, 12.6, -20.6, 31.6, 1.12, 0.45, mats.sandstoneWall, true);
-      wb.addBox(0.0, 12.6, -35.0, 31.6, 1.12, 0.45, mats.sandstoneWall, true);
-      wb.addBox(0.0, 6.05, -21.2, 1.4, 0.55, 1.4, mats.lanternGlow, false);
+      wb.addBox(-4.4, 9.22, -34.8, 22.8, 4.76, 0.55, mats.plasterOchre, true);
+      wb.addBox(14.4, 9.22, -34.8, 2.8, 4.76, 0.55, mats.plasterOchre, true);
+      wb.addBox(10.0, 11.05, -34.8, 5.9, 1.08, 0.55, mats.plasterOchre, true);
+      // West & East Sniper Chamber walls cleanly trimmed inside N/S corners (z = -34.5..-21.1)
+      wb.addBox(-15.55, 9.22, -23.85, 0.55, 4.76, 5.4, mats.plasterWarm, true);
+      wb.addBox(-15.55, 9.22, -32.85, 0.55, 4.76, 3.2, mats.plasterWarm, true);
+      wb.addBox(-15.55, 11.05, -28.9, 0.55, 1.08, 4.6, mats.plasterWarm, true);
+      wb.addBox(15.55, 9.22, -23.85, 0.55, 4.76, 5.4, mats.plasterWarm, true);
+      wb.addBox(15.55, 9.22, -32.85, 0.55, 4.76, 3.2, mats.plasterWarm, true);
+      wb.addBox(15.55, 11.05, -28.9, 0.55, 1.08, 4.6, mats.plasterWarm, true);
+      // Playable crenellated Fortress Arch roof deck (y = 11.62..12.06) + hanging arch lantern
+      wb.addBox(0.0, 11.84, -27.8, 32.0, 0.44, 14.8, mats.brickTerra, true);
+      wb.addBox(0.0, 12.64, -20.6, 31.6, 1.12, 0.45, mats.sandstoneWall, true);
+      wb.addBox(0.0, 12.64, -35.0, 31.6, 1.12, 0.45, mats.sandstoneWall, true);
+      wb.addBox(0.0, 6.02, -21.2, 1.4, 0.52, 1.4, mats.lanternGlow, false);
       // Smooth ramps into Sniper Chamber from North Citadel Terrace (y = 5.0 -> 6.8) & East Mid (y = 2.4 -> 6.8)
       wb.addRamp([10.0, 5.0, -44.0], [10.0, 6.8, -35.0], 5.2, mats.sandstoneWall, 0.7);
       wb.addStaircase(23.5, 2.4, -29.0, 15.8, 6.8, -29.0, 4.0, mats.sandstoneWall);

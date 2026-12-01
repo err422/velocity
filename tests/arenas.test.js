@@ -1053,6 +1053,29 @@ test('11. Mirage Citadel Night Arab Bazaar enforces 185m x 165m 3-tier medina, s
     assert.ok(mirage.teamBSpawns.every((s) => s.y >= 5.0 && s.z < -50), 'Bravo spawns should sit on elevated Tier 3 North Citadel Keep');
     assert.ok(mirage.botNodes.some((n) => n.y < -2.0), 'botNodes must cover Vaulted Subterranean Cistern Underpass');
     assert.ok(mirage.botNodes.some((n) => n.y >= 7.5), 'botNodes must cover Wooden Mashrabiya Skybridge & 2nd-floor terraces');
+
+    // Zero coplanar Z-fighting across all visible architectural boxes
+    const vis = boxes.filter((b) => b.visible);
+    let zFightPairs = 0;
+    for (let i = 0; i < vis.length; i++) {
+      const a = vis[i];
+      const ax0 = a.x - a.sx * 0.5, ax1 = a.x + a.sx * 0.5;
+      const ay0 = a.y - a.sy * 0.5, ay1 = a.y + a.sy * 0.5;
+      const az0 = a.z - a.sz * 0.5, az1 = a.z + a.sz * 0.5;
+      for (let j = i + 1; j < vis.length; j++) {
+        const b = vis[j];
+        const bx0 = b.x - b.sx * 0.5, bx1 = b.x + b.sx * 0.5;
+        const by0 = b.y - b.sy * 0.5, by1 = b.y + b.sy * 0.5;
+        const bz0 = b.z - b.sz * 0.5, bz1 = b.z + b.sz * 0.5;
+        const ox = Math.min(ax1, bx1) - Math.max(ax0, bx0);
+        const oy = Math.min(ay1, by1) - Math.max(ay0, by0);
+        const oz = Math.min(az1, bz1) - Math.max(az0, bz0);
+        if (ox > 0.05 && oz > 0.05 && (Math.abs(ay1 - by1) < 0.03 || Math.abs(ay0 - by0) < 0.03)) zFightPairs++;
+        else if (oy > 0.05 && oz > 0.05 && (Math.abs(ax0 - bx0) < 0.03 || Math.abs(ax1 - bx1) < 0.03) && ox > 0.05) zFightPairs++;
+        else if (oy > 0.05 && ox > 0.05 && (Math.abs(az0 - bz0) < 0.03 || Math.abs(az1 - bz1) < 0.03) && oz > 0.05) zFightPairs++;
+      }
+    }
+    assert.equal(zFightPairs, 0, `Expected zero coplanar Z-fighting pairs on Mirage Citadel, found ${zFightPairs}`);
   } finally {
     if (prevCWB === undefined) delete globalThis.createWorldBuilder;
     else globalThis.createWorldBuilder = prevCWB;

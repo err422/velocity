@@ -52,34 +52,34 @@
   function buildMedinaGatehouse(wb, mats) {
     const T = getTHREE();
     // Monumental twin sandstone flanking gate towers + grand central horseshoe portal + crenelations
-    // Left & Right Bastion Towers (solid, flanking Alpha spawn courtyard at z = +78)
-    wb.addBox(-24, 6.2, 78.5, 12, 12.4, 8.0, mats.sandstoneWall, true);
-    wb.addBox(24, 6.2, 78.5, 12, 12.4, 8.0, mats.sandstoneWall, true);
+    // Left & Right Bastion Towers (z = 77.2, cleanly inside South perimeter wall at z = 81.4!)
+    wb.addBox(-24, 6.2, 77.2, 12, 12.4, 7.6, mats.sandstoneWall, true);
+    wb.addBox(24, 6.2, 77.2, 12, 12.4, 7.6, mats.sandstoneWall, true);
     // Cobalt zellige tile upper bands & amber lantern niches on both gate towers
-    wb.addBox(-24, 10.6, 74.3, 10.6, 1.4, 0.4, mats.zelligeCobalt, false);
-    wb.addBox(24, 10.6, 74.3, 10.6, 1.4, 0.4, mats.zelligeCobalt, false);
-    wb.addBox(-24, 12.6, 78.5, 12.6, 0.7, 8.6, mats.darkStone, false);
-    wb.addBox(24, 12.6, 78.5, 12.6, 0.7, 8.6, mats.darkStone, false);
+    wb.addBox(-24, 10.6, 73.15, 10.6, 1.4, 0.35, mats.zelligeCobalt, false);
+    wb.addBox(24, 10.6, 73.15, 10.6, 1.4, 0.35, mats.zelligeCobalt, false);
+    wb.addBox(-24, 12.76, 77.2, 12.6, 0.68, 8.2, mats.darkStone, false);
+    wb.addBox(24, 12.76, 77.2, 12.6, 0.68, 8.2, mats.darkStone, false);
 
-    // Grand upper bridge & lintel spanning between the twin gate towers (y = 7.4..11.2, full walk clearance below!)
-    wb.addBox(0, 9.2, 78.5, 36.4, 3.6, 6.8, mats.plasterOchre, true);
-    wb.addBox(0, 10.4, 74.9, 34.0, 1.2, 0.4, mats.zelligeTurquoise, false);
-    // Stepped Arabian merlon battlements crowning the gatehouse
-    for (let mx = -28; mx <= 28; mx += 4.0) {
-      wb.addBox(mx, 11.6, 75.5, 1.6, 1.4, 0.9, mats.sandstoneWall, false);
-      wb.addBox(mx, 11.6, 81.5, 1.6, 1.4, 0.9, mats.sandstoneWall, false);
+    // Grand upper bridge & lintel spanning between the twin gate towers (y = 7.4..11.0, full walk clearance below!)
+    wb.addBox(0, 9.2, 77.2, 35.8, 3.6, 6.4, mats.plasterOchre, true);
+    wb.addBox(0, 10.4, 73.75, 34.0, 1.2, 0.35, mats.zelligeTurquoise, false);
+    // Stepped Arabian merlon battlements crowning the central gatehouse bridge (cleanly between twin towers!)
+    for (let mx = -16; mx <= 16; mx += 4.0) {
+      wb.addBox(mx, 11.72, 74.3, 1.6, 1.4, 0.8, mats.sandstoneWall, false);
+      wb.addBox(mx, 11.72, 80.1, 1.6, 1.4, 0.8, mats.sandstoneWall, false);
     }
 
     // Center dividing stone pier creating twin majestic horseshoe arch portals into the bazaar
-    wb.addBox(0, 3.7, 78.5, 4.4, 7.4, 6.8, mats.darkStone, true);
-    wb.addBox(0, 5.2, 74.9, 2.2, 2.6, 0.35, mats.lanternGlow, false);
+    wb.addBox(0, 3.68, 77.2, 4.4, 7.36, 6.4, mats.darkStone, true);
+    wb.addBox(0, 5.2, 73.75, 2.2, 2.6, 0.35, mats.lanternGlow, false);
 
     // Sculpted horseshoe arch spandrels + warm hanging gate lanterns
     if (T && wb.group) {
       const archGeo = new T.TorusGeometry(6.2, 0.75, 6, 14, Math.PI);
       for (const ax of [-10.0, 10.0]) {
         const arch = new T.Mesh(archGeo, mats.zelligeCobalt);
-        arch.position.set(ax, 4.6, 75.1);
+        arch.position.set(ax, 4.6, 73.9);
         arch.scale.set(1.0, 0.62, 1.0);
         arch.matrixAutoUpdate = false;
         arch.updateMatrix();
@@ -87,7 +87,7 @@
 
         // Oversized pierced brass gate lantern hanging from each arch apex
         const lGrp = new T.Group();
-        lGrp.position.set(ax, 6.4, 75.2);
+        lGrp.position.set(ax, 6.4, 74.0);
         addLocalMesh(lGrp, new T.CylinderGeometry(0.05, 0.05, 1.6, 6), mats.brass, 0, 0.8, 0);
         addLocalMesh(lGrp, new T.CylinderGeometry(0.45, 0.32, 1.1, 6), mats.lanternGlow, 0, 0, 0);
         addLocalMesh(lGrp, new T.ConeGeometry(0.55, 0.45, 6), mats.brass, 0, 0.72, 0);
@@ -96,8 +96,8 @@
       }
       // Illuminated arched window niches on both gate towers
       for (const tx of [-24, 24]) {
-        wb.addBox(tx, 6.6, 74.3, 2.4, 3.6, 0.25, mats.windowWarm, false);
-        wb.addBox(tx, 6.6, 74.15, 2.8, 0.28, 0.3, mats.brass, false);
+        wb.addBox(tx, 6.6, 73.15, 2.4, 3.6, 0.25, mats.windowWarm, false);
+        wb.addBox(tx, 6.6, 72.95, 2.8, 0.28, 0.22, mats.brass, false);
       }
     }
   }
@@ -188,27 +188,27 @@
     wb.addBox(-26.0, -0.5, -7.25, 6.0, 1.0, 7.0, mats.cobbleFloor, true);
     wb.addBox(9.5, -0.5, -9.0, 65.0, 1.0, 10.6, mats.cobbleFloor, true);
     // Shallow glowing turquoise water runnel down center of sunken channel (visual only)
-    wb.addBox(10.0, 0.04, -8.2, 62.0, 0.08, 2.2, mats.waterGlow, false);
-    wb.addBox(-33.5, 0.04, -8.2, 8.0, 0.08, 2.2, mats.waterGlow, false);
+    wb.addBox(10.0, 0.06, -8.5, 60.0, 0.06, 2.0, mats.waterGlow, false);
+    wb.addBox(-33.5, 0.06, -8.5, 7.6, 0.06, 2.0, mats.waterGlow, false);
 
     // Solid retaining walls lining North (-14.2) and South (-3.8) edges of sunken trench
-    // North wall split around Cistern Mid Ramp portal (x = -29..-23)
-    wb.addBox(-33.5, 1.2, -14.2, 9.0, 2.4, 0.8, mats.darkStone, true);
-    wb.addBox(9.5, 1.2, -14.2, 65.0, 2.4, 0.8, mats.darkStone, true);
+    // Tucked 6cm cleanly below Tier 2 deck top (y = 2.4) so ZERO coplanar top Z-fighting!
+    wb.addBox(-33.5, 1.17, -14.2, 8.9, 2.34, 0.72, mats.darkStone, true);
+    wb.addBox(9.5, 1.17, -14.2, 64.9, 2.34, 0.72, mats.darkStone, true);
     // South wall split around Mid-East Fountain Exit Stair (x = +9..+15)
-    wb.addBox(-14.5, 1.2, -3.8, 47.0, 2.4, 0.8, mats.darkStone, true);
-    wb.addBox(28.5, 1.2, -3.8, 27.0, 2.4, 0.8, mats.darkStone, true);
+    wb.addBox(-14.5, 1.17, -3.8, 46.9, 2.34, 0.72, mats.darkStone, true);
+    wb.addBox(28.5, 1.17, -3.8, 26.9, 2.34, 0.72, mats.darkStone, true);
 
-    // 3 Walkable Stone Footbridges spanning across the sunken aqueduct at y = 2.4!
+    // 3 Walkable Stone Footbridges spanning across the sunken aqueduct (top y = 2.44 -> 4cm proud stone lip, zero Z-fighting!)
     for (const bx of [-34.0, 0.0, 32.0]) {
-      wb.addBox(bx, 2.18, -9.0, 7.2, 0.44, 11.2, mats.sandstoneWall, true);
-      // Low carved stone bridge balustrades (waist height cover)
-      wb.addBox(bx - 3.35, 2.92, -9.0, 0.45, 1.04, 10.2, mats.plasterOchre, true);
-      wb.addBox(bx + 3.35, 2.92, -9.0, 0.45, 1.04, 10.2, mats.plasterOchre, true);
-      // Brass bridge post lanterns
+      wb.addBox(bx, 2.22, -9.0, 7.2, 0.44, 11.2, mats.sandstoneWall, true);
+      // Low carved stone bridge balustrades (waist height cover, sitting cleanly on y = 2.44..3.48)
+      wb.addBox(bx - 3.35, 2.96, -9.0, 0.45, 1.04, 10.2, mats.plasterOchre, true);
+      wb.addBox(bx + 3.35, 2.96, -9.0, 0.45, 1.04, 10.2, mats.plasterOchre, true);
+      // Brass bridge post lanterns seated cleanly above balustrade cap (y = 3.50..4.05)
       for (const bz of [-13.6, -4.4]) {
-        wb.addBox(bx - 3.35, 3.62, bz, 0.42, 0.55, 0.42, mats.lanternGlow, false);
-        wb.addBox(bx + 3.35, 3.62, bz, 0.42, 0.55, 0.42, mats.lanternGlow, false);
+        wb.addBox(bx - 3.35, 3.78, bz, 0.36, 0.55, 0.36, mats.lanternGlow, false);
+        wb.addBox(bx + 3.35, 3.78, bz, 0.36, 0.55, 0.36, mats.lanternGlow, false);
       }
     }
 
@@ -221,9 +221,9 @@
     if (T && wb.group) {
       const archGeo = new T.TorusGeometry(4.4, 0.58, 6, 12, Math.PI);
       for (const px of [-16.0, 20.0]) {
-        // Tall weathered stone piers rising on North & South rims of the channel
-        wb.addBox(px, 3.2, -13.6, 2.0, 6.4, 2.0, mats.darkStone, true);
-        wb.addBox(px, 3.2, -4.4, 2.0, 6.4, 2.0, mats.darkStone, true);
+        // Tall weathered stone piers rising cleanly from y = 0.04 on North & South rims of channel
+        wb.addBox(px, 3.22, -13.1, 1.9, 6.36, 1.4, mats.darkStone, true);
+        wb.addBox(px, 3.22, -4.9, 1.9, 6.36, 1.4, mats.darkStone, true);
         // Spanning weathered stone aqueduct arch overhead (y = 6.2..9.4)
         const arch = new T.Mesh(archGeo, mats.sandstoneWall);
         arch.position.set(px, 6.0, -9.0);
@@ -234,9 +234,9 @@
         wb.group.add(arch);
         wb.addBox(px, 9.2, -9.0, 1.6, 0.9, 10.6, mats.darkStone, false);
       }
-      // Ruined crumbled stone blocks inside trench for quick CQB crouch cover
-      wb.addBox(-9.0, 0.64, -10.8, 2.4, 1.28, 2.0, mats.darkStone, true);
-      wb.addBox(22.5, 0.64, -7.2, 2.6, 1.28, 1.8, mats.darkStone, true);
+      // Ruined crumbled stone blocks inside trench for quick CQB crouch cover (clear of water runnel!)
+      wb.addBox(-9.0, 0.68, -11.4, 2.4, 1.28, 1.8, mats.darkStone, true);
+      wb.addBox(22.5, 0.68, -6.2, 2.6, 1.28, 1.6, mats.darkStone, true);
     }
   }
 
@@ -245,30 +245,29 @@
   // =========================================================================
   function buildWoodenSkybridge(wb, mats) {
     // Connects B-Apartments 2nd Floor Terrace (x = -53) across Mid Fountain to Grand Palace Balcony (x = +53)!
-    // Built in 3 connected spans with 2 open sightline/drop-down alcoves and timber support trusses
     wb.addBox(0, 7.36, 10.0, 106.0, 0.48, 4.4, mats.woodDark, true);
-    // Low carved lattice parapet rails along both sides (waist height 1.15m with periodic embrasure gaps)
-    for (const segX of [-36.0, -14.0, 14.0, 36.0]) {
-      wb.addBox(segX, 8.18, 7.95, 16.0, 1.16, 0.32, mats.woodWarm, true);
-      wb.addBox(segX, 8.18, 12.05, 16.0, 1.16, 0.32, mats.woodWarm, true);
-      // Mashrabiya lattice upper shade beam (high enough for clean jump clearance at y = 11.4)
-      wb.addBox(segX, 11.4, 7.95, 16.0, 0.45, 0.35, mats.woodDark, false);
-      wb.addBox(segX, 11.4, 12.05, 16.0, 0.45, 0.35, mats.woodDark, false);
+    // Low carved lattice parapet rails along both sides (clean gap from central canopy posts at x = ±6.6!)
+    for (const segX of [-36.0, -14.8, 14.8, 36.0]) {
+      wb.addBox(segX, 8.20, 7.95, 14.2, 1.16, 0.32, mats.woodWarm, true);
+      wb.addBox(segX, 8.20, 12.05, 14.2, 1.16, 0.32, mats.woodWarm, true);
+      // Mashrabiya lattice upper shade beam
+      wb.addBox(segX, 11.4, 7.95, 14.2, 0.42, 0.32, mats.woodDark, false);
+      wb.addBox(segX, 11.4, 12.05, 14.2, 0.42, 0.32, mats.woodDark, false);
     }
     // Slender sandstone support columns anchored at Mid flanks (x = ±24, ±44) so skybridge feels grounded!
     for (const px of [-44, -24, 24, 44]) {
-      wb.addBox(px, 4.8, 8.0, 0.9, 4.8, 0.9, mats.sandstoneWall, true);
-      wb.addBox(px, 4.8, 12.0, 0.9, 4.8, 0.9, mats.sandstoneWall, true);
+      wb.addBox(px, 4.76, 8.0, 0.9, 4.68, 0.9, mats.sandstoneWall, true);
+      wb.addBox(px, 4.76, 12.0, 0.9, 4.68, 0.9, mats.sandstoneWall, true);
       // Warm brass lanterns hanging beneath each bridge pier
-      wb.addBox(px, 6.75, 10.0, 0.45, 0.65, 0.45, mats.lanternGlow, false);
+      wb.addBox(px, 6.72, 10.0, 0.45, 0.65, 0.45, mats.lanternGlow, false);
     }
     // Central carved Mashrabiya wooden canopy arch directly above the Octagonal Fountain
-    wb.addBox(0, 11.65, 10.0, 14.0, 0.4, 5.2, mats.woodDark, false);
-    wb.addBox(-6.6, 9.6, 8.0, 0.45, 4.0, 0.45, mats.woodWarm, false);
-    wb.addBox(6.6, 9.6, 8.0, 0.45, 4.0, 0.45, mats.woodWarm, false);
-    wb.addBox(-6.6, 9.6, 12.0, 0.45, 4.0, 0.45, mats.woodWarm, false);
-    wb.addBox(6.6, 9.6, 12.0, 0.45, 4.0, 0.45, mats.woodWarm, false);
-    wb.addBox(0, 11.15, 10.0, 1.4, 0.55, 1.4, mats.lanternGlow, false);
+    wb.addBox(0, 11.82, 10.0, 14.0, 0.4, 5.2, mats.woodDark, false);
+    wb.addBox(-6.6, 9.62, 8.0, 0.44, 3.96, 0.44, mats.woodWarm, false);
+    wb.addBox(6.6, 9.62, 8.0, 0.44, 3.96, 0.44, mats.woodWarm, false);
+    wb.addBox(-6.6, 9.62, 12.0, 0.44, 3.96, 0.44, mats.woodWarm, false);
+    wb.addBox(6.6, 9.62, 12.0, 0.44, 3.96, 0.44, mats.woodWarm, false);
+    wb.addBox(0, 11.28, 10.0, 1.4, 0.55, 1.4, mats.lanternGlow, false);
   }
 
   // =========================================================================
@@ -278,49 +277,45 @@
     const T = getTHREE();
     // Main Vaulted Cistern Hall runs strictly NORTH of Sunken Aqueduct (z = -25.4..-17.0, x = -53.1..-6.0)!
     // Floor top at y = -2.4, Tier 2 street deck overhead at y = 1.4..2.4 -> spacious 3.8m headroom!
-    // 3 seamless, wall-sealed entrances:
-    //   1) Mid Sunken Aqueduct Ramp: x = -26.0 (x: -29..-23), z = -10.5 -> -18.5 (y = 0.0 -> -2.4)
-    //   2) Sniper Arch Vent Drop Shaft: x = -9.5, z = -23.0 (drops y = 6.8 -> -2.4 into Cistern East!)
-    //   3) B-Apartments Ascent Ramp: x = -50.5 (x: -53.1..-47.9), z = -17.0 -> +3.0 (y = -2.4 -> +2.4)
 
-    // Main Cistern floor slab (x = -53.5..-6.0, z = -25.6..-16.6)
-    wb.addBox(-29.75, -2.9, -21.1, 47.5, 1.0, 9.0, mats.cobbleFloor, true);
+    // Main Cistern floor slab (x = -53.0..-6.2, z = -25.4..-17.2)
+    wb.addBox(-29.6, -2.9, -21.3, 46.8, 1.0, 8.2, mats.cobbleFloor, true);
     // Glowing subterranean turquoise bathhouse water basin strip along North cistern edge
-    wb.addBox(-30.0, -2.36, -24.2, 32.0, 0.08, 1.8, mats.waterGlow, false);
+    wb.addBox(-30.0, -2.35, -24.2, 32.0, 0.06, 1.8, mats.waterGlow, false);
 
-    // Continuous perimeter walls enclosing the entire Cistern Hall (y = -2.6..+1.8, ZERO gaps!)
-    wb.addBox(-29.75, -0.4, -25.8, 48.0, 4.4, 0.8, mats.darkStone, true);  // Cistern North wall
-    wb.addBox(-5.8, -0.4, -21.2, 0.8, 4.4, 9.8, mats.darkStone, true);     // Cistern East wall
+    // Continuous perimeter walls enclosing the entire Cistern Hall (y = -2.38..+1.36 -> zero floor/ceiling Z-fight!)
+    wb.addBox(-29.6, -0.51, -25.8, 46.8, 3.74, 0.72, mats.darkStone, true);  // Cistern North wall (x: -53.0..-6.2)
+    wb.addBox(-5.8, -0.51, -21.3, 0.72, 3.74, 9.6, mats.darkStone, true);    // Cistern East wall (clear of N/S)
     // Cistern South wall split cleanly around Mid Ramp (x = -29..-23) & B-Apps Ascent (x = -53.1..-47.9)
-    wb.addBox(-38.45, -0.4, -16.8, 18.9, 4.4, 0.8, mats.darkStone, true);  // x: -47.9..-29.0
-    wb.addBox(-14.5, -0.4, -16.8, 17.0, 4.4, 0.8, mats.darkStone, true);   // x: -23.0..-6.0
+    wb.addBox(-38.52, -0.51, -16.8, 17.1, 3.74, 0.72, mats.darkStone, true); // x: -47.07..-29.97
+    wb.addBox(-14.2, -0.51, -16.8, 16.0, 3.74, 0.72, mats.darkStone, true);  // x: -22.2..-6.2
 
     // --- Entrance 1: Mid Sunken Aqueduct Sloped Ramp (x = -26.0, z = -10.5 -> -18.5, y = 0.0 -> -2.4) ---
     wb.addRamp([-26.0, 0.0, -10.5], [-26.0, -2.4, -18.5], 5.8, mats.sandstoneWall, 0.8);
-    // Continuous sealed retaining walls flanking the Mid slope (covers full height from -2.6 up to +2.4!)
-    wb.addBox(-29.35, -0.1, -15.4, 0.7, 5.0, 3.8, mats.darkStone, true);
-    wb.addBox(-22.65, -0.1, -15.4, 0.7, 5.0, 3.8, mats.darkStone, true);
-    // Lower retaining cheek walls inside the aqueduct trench flanking the ramp decline (y = -2.6..0.0)
-    wb.addBox(-29.35, -1.3, -12.1, 0.7, 2.6, 3.4, mats.darkStone, true);
-    wb.addBox(-22.65, -1.3, -12.1, 0.7, 2.6, 3.4, mats.darkStone, true);
+    // Continuous sealed retaining walls flanking the Mid slope (tucked cleanly under y = +1.4 ceiling & clear of -29/-23 cut!)
+    wb.addBox(-29.42, -0.51, -15.4, 0.66, 3.74, 3.5, mats.darkStone, true);
+    wb.addBox(-22.58, -0.51, -15.4, 0.66, 3.74, 3.5, mats.darkStone, true);
+    // Lower retaining cheek walls inside the aqueduct trench flanking the ramp decline (y = -2.4..-0.04)
+    wb.addBox(-29.42, -1.24, -12.0, 0.66, 2.32, 3.0, mats.darkStone, true);
+    wb.addBox(-22.58, -1.24, -12.0, 0.66, 2.32, 3.0, mats.darkStone, true);
 
     // --- Entrance 2: Sniper Arch Flanking Vent Drop Shaft (x = -9.5, z = -23.0, y = 6.8 -> -2.4) ---
-    // Upper enclosed vertical chute (y = +1.4..+6.8) dropping straight into Cistern East!
-    wb.addBox(-12.3, 4.1, -23.0, 0.6, 5.4, 5.2, mats.darkStone, true);   // Upper West wall (open below +1.4!)
-    wb.addBox(-6.7, 4.1, -23.0, 0.6, 5.4, 5.2, mats.darkStone, true);    // Upper East wall
-    wb.addBox(-9.5, 4.1, -25.6, 5.6, 5.4, 0.6, mats.darkStone, true);    // Upper North wall
-    wb.addBox(-9.5, 4.1, -20.4, 5.6, 5.4, 0.6, mats.darkStone, true);    // Upper South wall (open below +1.4!)
+    // Upper enclosed vertical chute (y = +2.42..+6.28 -> cleanly between Tier 2 deck top & Sniper floor bottom!)
+    wb.addBox(-12.28, 4.35, -23.0, 0.50, 3.86, 4.5, mats.darkStone, true);   // Upper West wall (cleanly inside Sniper pier)
+    wb.addBox(-6.62, 4.35, -23.0, 0.55, 3.86, 4.5, mats.darkStone, true);    // Upper East wall
+    wb.addBox(-9.5, 4.35, -25.6, 5.8, 3.86, 0.55, mats.darkStone, true);     // Upper North wall
+    wb.addBox(-9.5, 4.35, -20.4, 5.8, 3.86, 0.55, mats.darkStone, true);     // Upper South wall
     // Subtle glowing copper vent rim at Sniper Arch floor + warm landing beacon in Cistern
-    wb.addBox(-9.5, 6.86, -23.0, 4.8, 0.14, 0.35, mats.lanternGlow, false);
+    wb.addBox(-9.5, 6.88, -23.0, 4.8, 0.12, 0.32, mats.lanternGlow, false);
     wb.addBox(-9.5, -1.2, -25.1, 2.4, 0.5, 0.25, mats.lanternGlow, false);
 
     // --- Entrance 3: B-Apartments Enclosed Ascent Ramp (x = -50.5, z = -17.0 -> +3.0, y = -2.4 -> +2.4) ---
     wb.addRamp([-50.5, -2.4, -17.0], [-50.5, 2.4, 3.0], 5.2, mats.sandstoneWall, 0.9);
-    // Continuous sealed retaining walls along the ENTIRE ascent & landing (z = -25.8..+3.5, y = -2.6..+5.0 -> ZERO gaps!)
-    wb.addBox(-53.5, 1.2, -11.15, 0.8, 7.6, 29.3, mats.darkStone, true); // West continuous wall (also seals Cistern West!)
-    wb.addBox(-47.5, 1.2, -6.75, 0.8, 7.6, 20.5, mats.darkStone, true);  // East continuous wall along ascent ramp
-    // Overhead vaulted hood over the emerging B-Apps tunnel portal (z = -13.6..+2.0)
-    wb.addBox(-50.5, 5.1, -5.8, 6.8, 0.6, 15.6, mats.plasterOchre, true);
+    // Continuous sealed retaining walls along the ENTIRE ascent & landing (z = -26.1..+3.2, y = -2.6..+5.0 -> ZERO gaps!)
+    wb.addBox(-53.5, 1.2, -11.45, 0.72, 7.6, 29.3, mats.darkStone, true); // West continuous wall (also seals Cistern West!)
+    wb.addBox(-47.5, 1.2, -6.95, 0.72, 7.6, 20.3, mats.darkStone, true);  // East continuous wall along ascent ramp
+    // Overhead vaulted hood sitting cleanly ON TOP of the y = 5.0 side walls (y = 5.02..5.62)
+    wb.addBox(-50.5, 5.32, -5.8, 6.8, 0.6, 15.6, mats.plasterOchre, true);
     wb.addBox(-50.5, 4.5, 1.9, 4.2, 0.45, 0.35, mats.lanternGlow, false);
 
     // Vaulted stone arches + glowing brass wall sconces inside the Cistern for unforgettable mood!
@@ -342,7 +337,7 @@
         }
       }
       // Turquoise zellige bathhouse pillar cover inside Cistern hall
-      wb.addBox(-36.0, -0.4, -21.2, 1.5, 3.8, 1.5, mats.zelligeTurquoise, true);
+      wb.addBox(-36.0, -0.51, -21.2, 1.5, 3.74, 1.5, mats.zelligeTurquoise, true);
     }
   }
 
