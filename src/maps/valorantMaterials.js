@@ -51,7 +51,8 @@
     const key = `${pattern}:${baseHex}:${accentHex || 0}:${seed || 1}`;
     if (_texCache.has(key)) return _texCache.get(key);
 
-    const size = isSoftGl() ? 256 : 512;
+    const lowEnd = isSoftGl() || (typeof isLowEndGpu !== 'undefined' && isLowEndGpu) || (typeof window !== 'undefined' && window.__velocityGfxProfile && window.__velocityGfxProfile.resolved === 'low');
+    const size = lowEnd ? 256 : 512;
     const c = document.createElement('canvas');
     c.width = size;
     c.height = size;
@@ -1133,7 +1134,8 @@
     tex.wrapT = T.RepeatWrapping;
     tex.colorSpace = T.SRGBColorSpace;
     if (typeof renderer !== 'undefined' && renderer && renderer.capabilities && typeof renderer.capabilities.getMaxAnisotropy === 'function') {
-      tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+      const cap = (typeof isLowEndGpu !== 'undefined' && isLowEndGpu) ? 2 : 4;
+      tex.anisotropy = Math.min(cap, renderer.capabilities.getMaxAnisotropy());
     }
     _texCache.set(key, tex);
     return tex;

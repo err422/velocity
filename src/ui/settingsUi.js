@@ -3,6 +3,12 @@ function applySettingsToRuntime(){
   const s=window.activeSettings;
   applyCrosshairGlyph(crosshairEl,s.crosshair);
   ViewmodelSystem.applySettings(s);
+  if(typeof applyGraphicsSettings==='function'){
+    applyGraphicsSettings(s,typeof levelGroup!=='undefined'?levelGroup:null);
+  }
+  if(typeof syncFpsCounterVisibility==='function'){
+    syncFpsCounterVisibility();
+  }
   renderControlsLegend();
   const user=window.DailyBackend?window.DailyBackend.getState().user:null;
   renderAuthHeaderName(user);
@@ -212,6 +218,32 @@ function renderSettingsPanel(){
     if(tScRange&&tScVal){tScRange.value=String(tp.scale);tScVal.textContent=Math.round(tp.scale*100)+'%';}
     const lfOn=$('setTouchLeftFireOn'),lfOff=$('setTouchLeftFireOff');
     if(lfOn&&lfOff){lfOn.classList.toggle('active',!!tp.leftFire);lfOff.classList.toggle('active',!tp.leftFire);}
+  }
+
+  const gfxQuality=s.graphicsQuality||'auto';
+  document.querySelectorAll('[data-gfx-quality]').forEach(btn=>{
+    btn.classList.toggle('active',btn.dataset.gfxQuality===gfxQuality);
+  });
+  const fpsOn=$('setFpsOn'),fpsOff=$('setFpsOff');
+  const fpsShown=s.showFps!==false;
+  if(fpsOn&&fpsOff){
+    fpsOn.classList.toggle('active',fpsShown);
+    fpsOff.classList.toggle('active',!fpsShown);
+  }
+  const gfxNote=$('setGfxAutoNote');
+  if(gfxNote){
+    const prof=window.__velocityGfxProfile||null;
+    const resLabel=prof?(prof.resolved==='low'?'Low (Performance)':prof.resolved==='high'?'High':'Medium'):'Medium';
+    if(gfxQuality==='auto'){
+      const hw=prof&&(prof.isChromebook||prof.isLowEndGpu)?'Chromebook / Integrated GPU':'Standard GPU';
+      gfxNote.textContent=`Auto-detected: ${resLabel} · ${hw}. Saved per device.`;
+    }else if(gfxQuality==='low'){
+      gfxNote.textContent='Performance mode: 85% render scale, shadows & extra map lights off for maximum FPS.';
+    }else if(gfxQuality==='medium'){
+      gfxNote.textContent='Balanced mode: 100% scale, throttled sun shadows, and full map lighting.';
+    }else{
+      gfxNote.textContent='High fidelity: up to 1.5× crisp scale, responsive shadows, and extended view distance.';
+    }
   }
 }
 

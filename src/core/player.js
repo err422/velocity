@@ -101,7 +101,8 @@ function toggleGrapple(){
   }
   const cp=Math.cos(p.pitch),dir=V3(-Math.sin(p.yaw)*cp,Math.sin(p.pitch),-Math.cos(p.yaw)*cp);
   raycaster.set(V3(p.pos.x,p.pos.y+p.eye,p.pos.z),dir);raycaster.far=CFG.grappleRange;
-  const hits=raycaster.intersectObjects(solidMeshes,false).filter(h=>h.object&&h.object.visible!==false&&!(h.object.userData&&h.object.userData.disabled));
+  const rawHits=typeof fastRaycastSolids==='function'?fastRaycastSolids(raycaster,solidMeshes):raycaster.intersectObjects(solidMeshes,false);
+  const hits=rawHits.filter(h=>h.object&&h.object.visible!==false&&!(h.object.userData&&h.object.userData.disabled));
   if(hits.length){
     p.grapple=hits[0].point.clone();
     p.grappleSolid=(hits[0].object&&hits[0].object.userData&&hits[0].object.userData.solidEntry)||null;

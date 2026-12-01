@@ -1793,7 +1793,9 @@
     _combatRay.far = maxRange;
     let closestWorldDist = maxRange;
     if (solidsArr && solidsArr.length > 0) {
-      const wh = _combatRay.intersectObjects(solidsArr, false);
+      const wh = typeof root.fastRaycastSolids === 'function'
+        ? root.fastRaycastSolids(_combatRay, solidsArr)
+        : _combatRay.intersectObjects(solidsArr, false);
       const firstWh = firstActiveWorldHit(wh);
       if (firstWh) closestWorldDist = firstWh.distance;
     }
@@ -2577,7 +2579,9 @@
         _combatRay.set(p.pos, moveDir);
         _combatRay.near = 0.01;
         _combatRay.far = stepDist + 0.16;
-        const hits = _combatRay.intersectObjects(solidList, false);
+        const hits = typeof root.fastRaycastSolids === 'function'
+          ? root.fastRaycastSolids(_combatRay, solidList)
+          : _combatRay.intersectObjects(solidList, false);
         hitWall = firstActiveWorldHit(hits);
       }
       // Check direct enemy proximity
@@ -3795,7 +3799,9 @@
       let closestWorldDist = maxRange;
       let firstWorldHit = null;
       if (solidList && solidList.length > 0) {
-        const worldHits = _combatRay.intersectObjects(solidList, false);
+        const worldHits = typeof root.fastRaycastSolids === 'function'
+          ? root.fastRaycastSolids(_combatRay, solidList)
+          : _combatRay.intersectObjects(solidList, false);
         firstWorldHit = firstActiveWorldHit(worldHits);
         if (firstWorldHit) closestWorldDist = firstWorldHit.distance;
       }

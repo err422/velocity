@@ -341,6 +341,27 @@
                 </div>
               </div>
             </div>
+
+            <div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+              <div class="section-label">Performance &amp; Display</div>
+              <div class="set-field">
+                <div class="set-row-head"><span class="set-label">Graphics Quality</span></div>
+                <div class="seg-group" role="group" aria-label="Graphics quality preset">
+                  <button type="button" class="seg-btn active" data-gfx-quality="auto">AUTO</button>
+                  <button type="button" class="seg-btn" data-gfx-quality="low">LOW</button>
+                  <button type="button" class="seg-btn" data-gfx-quality="medium">MED</button>
+                  <button type="button" class="seg-btn" data-gfx-quality="high">HIGH</button>
+                </div>
+                <div class="set-help" id="setGfxAutoNote">Auto-detects your GPU and scales resolution, shadows, and lighting for this device.</div>
+              </div>
+              <div class="set-field" style="margin-bottom:0">
+                <div class="set-row-head"><span class="set-label">FPS Counter</span></div>
+                <div class="seg-group" role="group" aria-label="FPS counter visibility">
+                  <button type="button" class="seg-btn active" id="setFpsOn">SHOWN</button>
+                  <button type="button" class="seg-btn" id="setFpsOff">HIDDEN</button>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div>
@@ -1147,6 +1168,7 @@
     </div>
   </div>
 </div>
+<div id="fpsCounter" class="fps-counter" aria-live="off">-- FPS</div>
 <div id="hud">
   <div class="topline"><div class="logo">VELOCITY</div><div class="version" id="levelName">SANDBOX</div></div>
   <div id="arenaTopBar">

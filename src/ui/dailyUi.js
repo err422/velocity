@@ -28,7 +28,12 @@ async function hydrateCloudSettingsForUser(user){
   try{
     const res=await window.DailyBackend.loadUserSettings();
     if(res&&res.exists&&res.settings){
-      window.activeSettings=VelocitySettings.saveLocal(res.settings);
+      const curLocal=window.activeSettings||{};
+      window.activeSettings=VelocitySettings.saveLocal({
+        ...res.settings,
+        graphicsQuality:curLocal.graphicsQuality,
+        showFps:curLocal.showFps
+      });
       applySettingsToRuntime();
       if(settingsPanelEl.style.display!=='none')renderSettingsPanel();
       updateSettingsSyncLabel('CLOUD SYNCED');

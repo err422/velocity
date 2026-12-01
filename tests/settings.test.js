@@ -129,6 +129,8 @@ test('saveLocal and loadLocal round-trip cleanly through a storage adapter', () 
     sensitivity: 1.75,
     invertY: true,
     baseFov: 96,
+    graphicsQuality: 'low',
+    showFps: false,
     crosshair: { style: 'cross-dot', size: 18, color: '#7dff8b' },
     keybinds: { ...VelocitySettings.DEFAULT_KEYBINDS, burst: 'Mouse4' }
   });
@@ -136,3 +138,25 @@ test('saveLocal and loadLocal round-trip cleanly through a storage adapter', () 
   const loaded = VelocitySettings.loadLocal(fakeStorage);
   assert.deepEqual(loaded, custom);
 });
+
+test('graphicsQuality and showFps sanitize cleanly and stay local-only outside cloud payload', () => {
+  const def = VelocitySettings.cloneDefaults();
+  assert.equal(def.graphicsQuality, 'auto');
+  assert.equal(def.showFps, true);
+
+  const sanitized = VelocitySettings.sanitizeSettings({
+    graphicsQuality: 'ULTRA_BOGUS',
+    showFps: false
+  });
+  assert.equal(sanitized.graphicsQuality, 'auto');
+  assert.equal(sanitized.showFps, false);
+
+  const low = VelocitySettings.sanitizeSettings({ graphicsQuality: 'low', showFps: true });
+  assert.equal(low.graphicsQuality, 'low');
+  assert.equal(low.showFps, true);
+
+  const payload = VelocitySettings.toCloudPayload(low, 'uid_local_only_check');
+  assert.equal('graphicsQuality' in payload, false);
+  assert.equal('showFps' in payload, false);
+});
+

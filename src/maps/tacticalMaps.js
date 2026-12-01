@@ -2606,6 +2606,10 @@
         const lamp = wb.addBox(laneX, p0.y + 3.04, p0.z, 1.4, 0.14, 1.8, matWarmGlow, false);
         const hanger = wb.addBox(laneX, p0.y + 4.10, p0.z, 0.36, 1.55, 0.36, matSteel, false);
         const trolley = wb.addBox(laneX, p0.y + 4.92, p0.z, 0.72, 0.38, 1.8, matOrange, false);
+        const parts = [floor, roof, wallW, wallE, postNW, postNE, postSW, postSE, lamp, hanger, trolley];
+        for (const pt of parts) {
+          if (pt) { pt.userData = pt.userData || {}; pt.userData.isDynamic = true; }
+        }
         return { laneX, phaseOffset, floor, roof, wallW, wallE, postNW, postNE, postSW, postSE, lamp, hanger, trolley };
       };
 
@@ -3520,6 +3524,8 @@
         for (let i = 0; i < cableMeshes.length; i++) {
           const cm = cableMeshes[i];
           if (!cm || !cm.position) continue;
+          cm.userData = cm.userData || {};
+          cm.userData.isDynamic = true;
           const off = cableOffsets[i];
           if (typeof cm.position.set === 'function') cm.position.set(cx + off[0], cableMidY, off[1]);
           else { cm.position.x = cx + off[0]; cm.position.y = cableMidY; cm.position.z = off[1]; }

@@ -45,7 +45,21 @@ function ensurePauseAvatarVisual(){
 }
 const surfHintEl=$('surfHint');
 const crosshairEl=$('crosshair');
+const fpsCounterEl=$('fpsCounter');
+const _prefersReducedMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+let _fpsAccumFrames=0;
+let _fpsWindowStart=0;
+let _lastFpsText='';
+let _lastFpsTier='';
+function syncFpsCounterVisibility(){
+  const shown=!(window.activeSettings&&window.activeSettings.showFps===false);
+  if(fpsCounterEl)fpsCounterEl.style.display=shown?'':'none';
+  if(document.body)document.body.dataset.fpsVisible=shown?'1':'0';
+}
+window.syncFpsCounterVisibility=syncFpsCounterVisibility;
 window.activeSettings=VelocitySettings.loadLocal();
+if(typeof applyGraphicsSettings==='function')applyGraphicsSettings(window.activeSettings,levelGroup);
+syncFpsCounterVisibility();
 window.activeInventory=KnivesSystem.loadLocal();
 
 // VELOCITY_TEST is a disposable local sandbox. Snapshot every inventory-owned
@@ -223,11 +237,15 @@ function render(dt){
   _rp.lerpVectors(p.prev,p.pos,a);                      // interpolate between physics ticks
   if(renderer.shadowMap.enabled){
     shadowUpdateTimer+=dt;
-    const snapX=Math.round(_rp.x*0.5)*2;
-    const snapY=Math.round(_rp.y*0.5)*2;
-    const snapZ=Math.round(_rp.z*0.5)*2;
+    const gfxProf=window.__velocityGfxProfile;
+    const snapStep=(gfxProf&&gfxProf.shadowSnap)||6;
+    const invSnap=1/snapStep;
+    const minInterval=(gfxProf&&gfxProf.shadowInterval)||0.25;
+    const snapX=Math.round(_rp.x*invSnap)*snapStep;
+    const snapY=Math.round(_rp.y*invSnap)*snapStep;
+    const snapZ=Math.round(_rp.z*invSnap)*snapStep;
     const movedSnap=snapX!==lastSunSnapX||snapY!==lastSunSnapY||snapZ!==lastSunSnapZ;
-    if(movedSnap||shadowUpdateTimer>=0.085){
+    if(movedSnap||shadowUpdateTimer>=minInterval){
       lastSunSnapX=snapX;lastSunSnapY=snapY;lastSunSnapZ=snapZ;
       shadowUpdateTimer=0;
       sun.position.set(snapX-45,snapY+75,snapZ+30);
@@ -245,8 +263,7 @@ function render(dt){
   if(!inLevel){
     pauseViewBlend=0;
     if(pauseAvatarVisual)pauseAvatarVisual.group.visible=false;
-    const reduceMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const t=reduceMotion?0.65:performance.now()*0.00011;
+    const t=_prefersReducedMotion?0.65:performance.now()*0.00011;
     const r=78;
     camera.position.set(Math.cos(t)*r,34+Math.sin(t*1.6)*3.2,Math.sin(t)*r);
     camera.lookAt(0,12,0);
@@ -461,7 +478,29 @@ function afterDraw(cb){
 }
 
 function frame(now){
-  const dt=Math.min((now-last)/1000,.1);last=now;
+  const rawDtMs=now-last;
+  const dt=Math.min(rawDtMs/1000,.1);last=now;
+  if(fpsCounterEl&&(!window.activeSettings||window.activeSettings.showFps!==false)){
+    if(_fpsWindowStart===0)_fpsWindowStart=now;
+    _fpsAccumFrames++;
+    const elapsed=now-_fpsWindowStart;
+    if(elapsed>=400){
+      const fps=Math.round((_fpsAccumFrames*1000)/elapsed);
+      const ms=Math.max(1,Math.round(elapsed/_fpsAccumFrames));
+      const txt=`${fps} FPS · ${ms}ms`;
+      if(txt!==_lastFpsText){
+        _lastFpsText=txt;
+        fpsCounterEl.textContent=txt;
+      }
+      const tier=fps>=50?'good':(fps>=30?'mid':'low');
+      if(tier!==_lastFpsTier){
+        _lastFpsTier=tier;
+        fpsCounterEl.dataset.tier=tier;
+      }
+      _fpsAccumFrames=0;
+      _fpsWindowStart=now;
+    }
+  }
   const activePlay=locked||(inLevel&&overlay.style.display==='none');
   const worldNow=typeof getSyncedWorldTimeSec==='function'?getSyncedWorldTimeSec(now):now*0.001;
   if(activePlay){
@@ -547,7 +586,14 @@ const worldBuildApi={
 
 function clearWorldGroup(){
   scene.remove(levelGroup);
-  levelGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();});
+  const disposed=new Set();
+  levelGroup.traverse(o=>{
+    if(o.geometry&&!disposed.has(o.geometry)){
+      disposed.add(o.geometry);
+      o.geometry.dispose();
+    }
+  });
+  if(typeof disposeDetachedLevelGeometries==='function')disposeDetachedLevelGeometries();
   levelGroup=new THREE.Group();
   scene.add(levelGroup);
   solids.length=0;solidMeshes.length=0;pads=[];
@@ -565,8 +611,14 @@ function activateLoadedLevel(built,displayName,opts){
   SPAWN=level.spawn&&typeof level.spawn.clone==='function'?level.spawn:V3(level.spawn?level.spawn.x:0,level.spawn?level.spawn.y:0,level.spawn?level.spawn.z:0);
   SPAWN_YAW=Number.isFinite(level.yaw)?level.yaw:(Number.isFinite(level.spawnYaw)?level.spawnYaw:Math.PI);
   const id=level.id;
+  if(typeof optimizeStaticLevelMeshes==='function'){
+    optimizeStaticLevelMeshes(levelGroup);
+  }
   if(typeof applyLevelTheme==='function'){
     applyLevelTheme(built.theme||'slate');
+  }
+  if(typeof applyGraphicsSettings==='function'){
+    applyGraphicsSettings(window.activeSettings,levelGroup);
   }
   PB_KEY='velocity_pb_'+id;
   SPL_KEY='velocity_splits_'+id;

@@ -1,26 +1,38 @@
 
 
-const isSoftwareGl = (() => {
+const _gpuInfo = (() => {
   try {
     const gl = document.createElement('canvas').getContext('webgl2');
-    if (!gl) return true;
+    if (!gl) return { software: true, lowEnd: true, gpu: 'no-webgl2' };
     const ext = gl.getExtension('WEBGL_debug_renderer_info');
     const param = ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER;
     const gpu = String(gl.getParameter(param) || '');
     gl.getExtension('WEBGL_lose_context')?.loseContext();
-    return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    const software = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+    const ua = typeof navigator !== 'undefined' ? String(navigator.userAgent || '') : '';
+    const cores = typeof navigator !== 'undefined' ? Number(navigator.hardwareConcurrency || 4) : 4;
+    const isChromebook = /\bCrOS\b/i.test(ua);
+    const isDiscreteOrFast = /RTX|GTX|Radeon\s*RX|Apple\s*M[1-9]|Quadro|Arc\s*A\d/i.test(gpu);
+    const isIntegratedSlow = /Mali|PowerVR|Adreno\s*[45]\d\d|Adreno\s*61\d|Intel.*(HD\s*Graphics|UHD\s*Graphics\s*60\d|Celeron|Atom|Gemini|Jasper|Alder\s*Lake-N)/i.test(gpu);
+    const lowEnd = software || isChromebook || (!isDiscreteOrFast && (isIntegratedSlow || cores <= 4));
+    return { software, lowEnd, gpu, isChromebook };
   } catch (_) {
-    return false;
+    return { software: false, lowEnd: false, gpu: '', isChromebook: false };
   }
 })();
+const isSoftwareGl = _gpuInfo.software;
+const isLowEndGpu = _gpuInfo.lowEnd;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x080f19);
 scene.fog = new THREE.FogExp2(0x080f19, 0.0038);
 const camera = new THREE.PerspectiveCamera(85, innerWidth/innerHeight, 0.25, 950);
-const renderer = new THREE.WebGLRenderer({antialias:!isSoftwareGl, powerPreference:'high-performance'});
-renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(devicePixelRatio,1.25));
+const renderer = new THREE.WebGLRenderer({
+  antialias: !isSoftwareGl && !isLowEndGpu,
+  powerPreference: 'high-performance'
+});
+renderer.setPixelRatio(isSoftwareGl ? 1 : (isLowEndGpu ? Math.min(devicePixelRatio, 0.85) : Math.min(devicePixelRatio, 1.0)));
 renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled = !isSoftwareGl;
+renderer.shadowMap.enabled = !isSoftwareGl && !isLowEndGpu;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
@@ -28,6 +40,93 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 document.body.appendChild(renderer.domElement);
+
+const GRAPHICS_PROFILES = Object.freeze({
+  low: Object.freeze({
+    id: 'low',
+    label: 'PERFORMANCE (LOW)',
+    maxDpr: 0.85,
+    shadows: false,
+    shadowInterval: 0.5,
+    shadowSnap: 8,
+    dynamicLights: false,
+    far: 650,
+    maxAnisotropy: 2
+  }),
+  medium: Object.freeze({
+    id: 'medium',
+    label: 'BALANCED (MEDIUM)',
+    maxDpr: 1.0,
+    shadows: true,
+    shadowInterval: 0.25,
+    shadowSnap: 6,
+    dynamicLights: true,
+    far: 850,
+    maxAnisotropy: 4
+  }),
+  high: Object.freeze({
+    id: 'high',
+    label: 'HIGH',
+    maxDpr: 1.5,
+    shadows: true,
+    shadowInterval: 0.12,
+    shadowSnap: 3,
+    dynamicLights: true,
+    far: 950,
+    maxAnisotropy: 8
+  })
+});
+
+function resolveGraphicsPreset(rawPreset) {
+  const p = typeof rawPreset === 'string' ? rawPreset.toLowerCase() : 'auto';
+  if (p === 'low' || p === 'medium' || p === 'high') return p;
+  return (isSoftwareGl || isLowEndGpu) ? 'low' : 'medium';
+}
+
+window.__velocityGfxProfile = {
+  preset: 'auto',
+  resolved: resolveGraphicsPreset('auto'),
+  isSoftwareGl,
+  isLowEndGpu,
+  isChromebook: !!_gpuInfo.isChromebook,
+  ...GRAPHICS_PROFILES[resolveGraphicsPreset('auto')]
+};
+
+function applyGraphicsSettings(settings, targetGroup) {
+  const preset = (settings && settings.graphicsQuality) || 'auto';
+  const resolved = resolveGraphicsPreset(preset);
+  const prof = GRAPHICS_PROFILES[resolved] || GRAPHICS_PROFILES.medium;
+  const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
+  const effDpr = isSoftwareGl ? 1 : (resolved === 'low' ? Math.min(dpr, prof.maxDpr) : Math.min(dpr, prof.maxDpr));
+  renderer.setPixelRatio(effDpr);
+  renderer.setSize(innerWidth, innerHeight);
+  const enableShadows = !isSoftwareGl && prof.shadows;
+  renderer.shadowMap.enabled = enableShadows;
+  if (typeof sun !== 'undefined' && sun) sun.castShadow = enableShadows;
+  if (enableShadows) renderer.shadowMap.needsUpdate = true;
+  if (camera.far !== prof.far) {
+    camera.far = prof.far;
+    camera.updateProjectionMatrix();
+  }
+  const grp = targetGroup || (typeof levelGroup !== 'undefined' ? levelGroup : null);
+  if (grp && typeof grp.traverse === 'function') {
+    grp.traverse((obj) => {
+      if (obj && (obj.isSpotLight || obj.isPointLight)) {
+        obj.visible = !!prof.dynamicLights;
+      }
+    });
+  }
+  window.__velocityGfxProfile = {
+    preset,
+    resolved,
+    isSoftwareGl,
+    isLowEndGpu,
+    isChromebook: !!_gpuInfo.isChromebook,
+    ...prof
+  };
+  return window.__velocityGfxProfile;
+}
+window.applyGraphicsSettings = applyGraphicsSettings;
 
 const hemiLight = new THREE.HemisphereLight(0x9bdcff,0x2a3646,1.45);
 scene.add(hemiLight);
@@ -51,7 +150,7 @@ const surfUnderMat = new THREE.MeshStandardMaterial({color:0x0f1a26,roughness:.8
 
 function buildProceduralSurfTexture(opts){
   const o = opts || {};
-  const size = isSoftwareGl ? 256 : 512;
+  const size = (isSoftwareGl || isLowEndGpu) ? 256 : 512;
   const c = document.createElement('canvas');
   c.width = size; c.height = size;
   const ctx = c.getContext('2d');
@@ -110,7 +209,7 @@ function buildProceduralSurfTexture(opts){
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
-  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  tex.anisotropy = Math.min(isLowEndGpu ? 2 : 4, renderer.capabilities.getMaxAnisotropy());
   return tex;
 }
 

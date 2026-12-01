@@ -1098,6 +1098,17 @@ document.querySelectorAll('[data-ch-style]').forEach(btn=>{
 document.querySelectorAll('[data-ch-color]').forEach(btn=>{
   btn.onclick=()=>commitSettings({...window.activeSettings,crosshair:{...window.activeSettings.crosshair,color:btn.dataset.chColor}});
 });
+document.querySelectorAll('[data-gfx-quality]').forEach(btn=>{
+  btn.onclick=()=>{
+    commitSettings({...window.activeSettings,graphicsQuality:btn.dataset.gfxQuality},{skipCloud:true});
+    const prof=window.__velocityGfxProfile;
+    const tag=btn.dataset.gfxQuality==='auto'&&prof?`AUTO (${prof.resolved.toUpperCase()})`:btn.dataset.gfxQuality.toUpperCase();
+    showToast(`GRAPHICS: ${tag}`);
+  };
+});
+const setFpsOnBtn=$('setFpsOn'),setFpsOffBtn=$('setFpsOff');
+if(setFpsOnBtn)setFpsOnBtn.onclick=()=>commitSettings({...window.activeSettings,showFps:true},{skipCloud:true});
+if(setFpsOffBtn)setFpsOffBtn.onclick=()=>commitSettings({...window.activeSettings,showFps:false},{skipCloud:true});
 if(window.MobileControls){
   window.MobileControls.init();
   const commitTouch=(patch)=>{

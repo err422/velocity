@@ -10,6 +10,7 @@
 
   const CROSSHAIR_STYLES = Object.freeze(['cross', 'dot', 'cross-dot', 'circle', 'none']);
   const CROSSHAIR_COLORS = Object.freeze(['#c9f8ff', '#ffffff', '#7dff8b', '#ff9b55', '#ff5e8a']);
+  const GRAPHICS_QUALITIES = Object.freeze(['auto', 'low', 'medium', 'high']);
 
   const ACTIONS = Object.freeze([
     { id: 'forward', label: 'Move Forward', group: 'Movement' },
@@ -81,6 +82,8 @@
     sensitivity: 1.0,
     invertY: false,
     baseFov: 85,
+    graphicsQuality: 'auto',
+    showFps: true,
     crosshair: DEFAULT_CROSSHAIR,
     viewmodel: DEFAULT_VIEWMODEL,
     keybinds: DEFAULT_KEYBINDS
@@ -92,6 +95,8 @@
       sensitivity: DEFAULT_SETTINGS.sensitivity,
       invertY: DEFAULT_SETTINGS.invertY,
       baseFov: DEFAULT_SETTINGS.baseFov,
+      graphicsQuality: DEFAULT_SETTINGS.graphicsQuality,
+      showFps: DEFAULT_SETTINGS.showFps,
       crosshair: { ...DEFAULT_CROSSHAIR },
       viewmodel: { ...DEFAULT_VIEWMODEL },
       keybinds: { ...DEFAULT_KEYBINDS }
@@ -230,12 +235,17 @@
     const offsetY = Math.round(clampNum(rawVm.offsetY, -2.5, 2.5, DEFAULT_VIEWMODEL.offsetY) * 10) / 10;
     const offsetZ = Math.round(clampNum(rawVm.offsetZ, -2.5, 2.5, DEFAULT_VIEWMODEL.offsetZ) * 10) / 10;
     const vmFov = Math.round(clampNum(rawVm.fov, 54, 72, DEFAULT_VIEWMODEL.fov));
+    const rawGfx = typeof src.graphicsQuality === 'string' ? src.graphicsQuality.toLowerCase() : '';
+    const graphicsQuality = GRAPHICS_QUALITIES.includes(rawGfx) ? rawGfx : DEFAULT_SETTINGS.graphicsQuality;
+    const showFps = src.showFps === undefined ? DEFAULT_SETTINGS.showFps : Boolean(src.showFps);
 
     return {
       displayName,
       sensitivity: sens,
       invertY,
       baseFov,
+      graphicsQuality,
+      showFps,
       crosshair: { style, size, color },
       viewmodel: { offsetX, offsetY, offsetZ, fov: vmFov },
       keybinds
@@ -375,6 +385,7 @@
     ACTION_IDS,
     CROSSHAIR_STYLES,
     CROSSHAIR_COLORS,
+    GRAPHICS_QUALITIES,
     DEFAULT_KEYBINDS,
     DEFAULT_CROSSHAIR,
     DEFAULT_VIEWMODEL,

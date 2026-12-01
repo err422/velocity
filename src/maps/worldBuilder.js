@@ -29,9 +29,20 @@ function registerSolid(m,extra){
   return entry;
 }
 
+const detachedLevelGeometries=[];
+function disposeDetachedLevelGeometries(){
+  for(let i=0;i<detachedLevelGeometries.length;i++){
+    const g=detachedLevelGeometries[i];
+    if(g&&typeof g.dispose==='function')g.dispose();
+  }
+  detachedLevelGeometries.length=0;
+}
+
 // Updates a kinematic moving solid's world transform, collider AABB/inverse matrix, and per-tick delta without GC allocations.
 function updateMovingSolid(m,nx,ny,nz,resetDelta){
   if(!m)return;
+  m.userData=m.userData||{};
+  m.userData.isDynamic=true;
   const dx=nx-m.position.x,dy=ny-m.position.y,dz=nz-m.position.z;
   m.position.set(nx,ny,nz);
   m.updateMatrix();
@@ -1326,4 +1337,207 @@ function addLaunchPad(x,y,z){
   p.position.set(x,y,z);levelGroup.add(p);pads.push(p);
   const tor=addRing(x,y+.18,z,2.6,0xffa15d);tor.rotation.x=Math.PI/2;
   return p;
+}
+
+// Fast AABB-prefiltered raycast over solidMeshes: skips >95% of boxes before triangle intersection.
+const _fastRayScratch=[];
+const _fastRayHitPt=new THREE.Vector3();
+function fastRaycastSolids(rc,meshList){
+  const list=meshList||solidMeshes;
+  if(!rc||!list||!list.length)return [];
+  const ray=rc.ray;
+  const farSq=Number.isFinite(rc.far)?rc.far*rc.far:Infinity;
+  const origin=ray.origin;
+  const results=[];
+  for(let i=0;i<list.length;i++){
+    const m=list[i];
+    if(!m||m.visible===false)continue;
+    const ud=m.userData;
+    if(ud&&ud.disabled)continue;
+    const wbBox=ud&&ud.worldBox;
+    if(wbBox){
+      if(!ray.intersectBox(wbBox,_fastRayHitPt))continue;
+      if(origin.distanceToSquared(_fastRayHitPt)>farSq)continue;
+    }
+    _fastRayScratch.length=0;
+    rc.intersectObject(m,false,_fastRayScratch);
+    for(let k=0;k<_fastRayScratch.length;k++)results.push(_fastRayScratch[k]);
+  }
+  if(results.length>1)results.sort((a,b)=>a.distance-b.distance);
+  return results;
+}
+if(typeof window!=='undefined')window.fastRaycastSolids=fastRaycastSolids;
+
+// Merges static opaque meshes in levelGroup by (material, shadow flags, UV presence) to slash WebGL draw calls by ~90%+.
+// Preserves all collision entries and detached solidMeshes raycast proxies untouched.
+function optimizeStaticLevelMeshes(rootGroup){
+  if(!rootGroup||typeof rootGroup.traverse!=='function')return {mergedMeshes:0,batches:0};
+  rootGroup.updateMatrixWorld(true);
+
+  const buckets=new Map();
+  const geoRefCount=new Map();
+
+  const isAncestorHiddenOrDynamic=(obj)=>{
+    let cur=obj;
+    while(cur&&cur!==rootGroup){
+      if(cur.visible===false)return true;
+      if(cur.userData&&cur.userData.isDynamic)return true;
+      cur=cur.parent;
+    }
+    return false;
+  };
+
+  rootGroup.traverse((obj)=>{
+    if(!obj||!obj.isMesh||!obj.geometry)return;
+    geoRefCount.set(obj.geometry,(geoRefCount.get(obj.geometry)||0)+1);
+    if(obj.isInstancedMesh||obj.isSkinnedMesh)return;
+    if(isAncestorHiddenOrDynamic(obj))return;
+    const mat=obj.material;
+    if(!mat||Array.isArray(mat)||mat.visible===false||mat.transparent)return;
+    const geo=obj.geometry;
+    const pos=geo.attributes&&geo.attributes.position;
+    const norm=geo.attributes&&geo.attributes.normal;
+    if(!pos||!norm||pos.itemSize!==3||norm.itemSize!==3)return;
+    if(geo.attributes.color)return;
+    if(geo.morphAttributes&&geo.morphAttributes.position&&geo.morphAttributes.position.length)return;
+    if(geo.groups&&geo.groups.length>1)return;
+    const uv=geo.attributes.uv;
+    const hasUv=Boolean(uv&&uv.itemSize===2);
+    const key=`${mat.uuid}|${obj.castShadow?1:0}|${obj.receiveShadow?1:0}|${hasUv?1:0}`;
+    let list=buckets.get(key);
+    if(!list){list=[];buckets.set(key,list);}
+    list.push(obj);
+  });
+
+  const _v=new THREE.Vector3();
+  const _n=new THREE.Vector3();
+  const _normMat=new THREE.Matrix3();
+  const disposedGeos=new Set();
+  const detachedGeoSet=new Set(detachedLevelGeometries);
+  let mergedMeshes=0;
+  let batches=0;
+
+  for(const list of buckets.values()){
+    if(list.length<2)continue;
+    const sample=list[0];
+    const mat=sample.material;
+    const hasUv=Boolean(sample.geometry.attributes.uv&&sample.geometry.attributes.uv.itemSize===2);
+    let totalVerts=0;
+    let totalIndices=0;
+    for(let i=0;i<list.length;i++){
+      const g=list[i].geometry;
+      const vc=g.attributes.position.count;
+      totalVerts+=vc;
+      totalIndices+=g.index?g.index.count:vc;
+    }
+    if(totalVerts<=0||totalIndices<=0)continue;
+
+    const posArr=new Float32Array(totalVerts*3);
+    const normArr=new Float32Array(totalVerts*3);
+    const uvArr=hasUv?new Float32Array(totalVerts*2):null;
+    const idxArr=totalVerts>65535?new Uint32Array(totalIndices):new Uint16Array(totalIndices);
+
+    let vOff=0;
+    let iOff=0;
+    for(let mIdx=0;mIdx<list.length;mIdx++){
+      const mesh=list[mIdx];
+      const g=mesh.geometry;
+      const pAttr=g.attributes.position;
+      const nAttr=g.attributes.normal;
+      const uAttr=hasUv?g.attributes.uv:null;
+      const vc=pAttr.count;
+      const mw=mesh.matrixWorld;
+      const flipWinding=mw.determinant()<0;
+      _normMat.getNormalMatrix(mw);
+
+      for(let v=0;v<vc;v++){
+        _v.fromBufferAttribute(pAttr,v).applyMatrix4(mw);
+        const p3=(vOff+v)*3;
+        posArr[p3]=_v.x; posArr[p3+1]=_v.y; posArr[p3+2]=_v.z;
+
+        _n.fromBufferAttribute(nAttr,v).applyMatrix3(_normMat).normalize();
+        normArr[p3]=_n.x; normArr[p3+1]=_n.y; normArr[p3+2]=_n.z;
+
+        if(uvArr&&uAttr){
+          const u2=(vOff+v)*2;
+          uvArr[u2]=uAttr.getX(v);
+          uvArr[u2+1]=uAttr.getY(v);
+        }
+      }
+
+      if(g.index){
+        const idx=g.index;
+        const ic=idx.count;
+        if(flipWinding){
+          for(let k=0;k<ic;k+=3){
+            idxArr[iOff+k]=idx.getX(k)+vOff;
+            idxArr[iOff+k+1]=idx.getX(k+2)+vOff;
+            idxArr[iOff+k+2]=idx.getX(k+1)+vOff;
+          }
+        }else{
+          for(let k=0;k<ic;k++){
+            idxArr[iOff+k]=idx.getX(k)+vOff;
+          }
+        }
+        iOff+=ic;
+      }else{
+        if(flipWinding){
+          for(let k=0;k<vc;k+=3){
+            idxArr[iOff+k]=vOff+k;
+            idxArr[iOff+k+1]=vOff+k+2;
+            idxArr[iOff+k+2]=vOff+k+1;
+          }
+        }else{
+          for(let k=0;k<vc;k++){
+            idxArr[iOff+k]=vOff+k;
+          }
+        }
+        iOff+=vc;
+      }
+      vOff+=vc;
+    }
+
+    const mergedGeo=new THREE.BufferGeometry();
+    mergedGeo.setAttribute('position',new THREE.BufferAttribute(posArr,3));
+    mergedGeo.setAttribute('normal',new THREE.BufferAttribute(normArr,3));
+    if(uvArr)mergedGeo.setAttribute('uv',new THREE.BufferAttribute(uvArr,2));
+    mergedGeo.setIndex(new THREE.BufferAttribute(idxArr,1));
+    mergedGeo.computeBoundingBox();
+    mergedGeo.computeBoundingSphere();
+
+    const batchMesh=new THREE.Mesh(mergedGeo,mat);
+    batchMesh.castShadow=!!sample.castShadow;
+    batchMesh.receiveShadow=!!sample.receiveShadow;
+    batchMesh.matrixAutoUpdate=false;
+    batchMesh.updateMatrix();
+    batchMesh.userData={isMergedBatch:true,mergedCount:list.length};
+    rootGroup.add(batchMesh);
+    batches++;
+
+    for(let i=0;i<list.length;i++){
+      const orig=list[i];
+      const origGeo=orig.geometry;
+      if(orig.parent)orig.parent.remove(orig);
+      const isCollider=Boolean(orig.userData&&orig.userData.solidEntry);
+      if(isCollider){
+        if(!detachedGeoSet.has(origGeo)){
+          detachedGeoSet.add(origGeo);
+          detachedLevelGeometries.push(origGeo);
+        }
+      }else{
+        const rem=(geoRefCount.get(origGeo)||1)-1;
+        geoRefCount.set(origGeo,rem);
+        if(rem<=0&&!detachedGeoSet.has(origGeo)&&!disposedGeos.has(origGeo)){
+          disposedGeos.add(origGeo);
+          origGeo.dispose();
+        }
+      }
+      mergedMeshes++;
+    }
+  }
+  return {mergedMeshes,batches};
+}
+if(typeof window!=='undefined'){
+  window.optimizeStaticLevelMeshes=optimizeStaticLevelMeshes;
+  window.disposeDetachedLevelGeometries=disposeDetachedLevelGeometries;
 }
