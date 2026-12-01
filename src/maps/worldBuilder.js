@@ -438,11 +438,19 @@ function createWorldBuilder(opts){
     m.position.set(x,y,z);group.add(m);return m;
   }
 
+  const _isLowEndGfx = () => {
+    const prof = typeof window !== 'undefined' ? window.__velocityGfxProfile : null;
+    return Boolean((prof && prof.resolved === 'low') || (typeof isLowEndGpu !== 'undefined' && isLowEndGpu) || (typeof isSoftwareGl !== 'undefined' && isSoftwareGl));
+  };
+
   const _solidColorMatCache = new Map();
   function getColorMat(hex, rough = 0.72, metal = 0.22) {
-    const key = `${hex}|${rough}|${metal}`;
+    const useLambert = _isLowEndGfx() && typeof THREE.MeshLambertMaterial === 'function';
+    const key = `${useLambert ? 'L' : 'S'}|${hex}|${rough}|${metal}`;
     if (_solidColorMatCache.has(key)) return _solidColorMatCache.get(key);
-    const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal });
+    const mat = useLambert
+      ? new THREE.MeshLambertMaterial({ color: hex })
+      : new THREE.MeshStandardMaterial({ color: hex, roughness: rough, metalness: metal });
     _solidColorMatCache.set(key, mat);
     return mat;
   }
@@ -451,9 +459,10 @@ function createWorldBuilder(opts){
   if (!window._archMatCache) window._archMatCache = new Map();
   function getArchMat(kind) {
     const cache = window._archMatCache;
-    const cacheKey = (isPreview ? 'preview:' : 'live:') + kind;
+    const useLambert = !isPreview && _isLowEndGfx() && typeof THREE.MeshLambertMaterial === 'function';
+    const cacheKey = (isPreview ? 'preview:' : (useLambert ? 'liveL:' : 'live:')) + kind;
     if (cache.has(cacheKey)) return cache.get(cacheKey);
-    const sz = (typeof isSoftwareGl !== 'undefined' && isSoftwareGl) ? 128 : 256;
+    const sz = _isLowEndGfx() ? 128 : 256;
     const c = document.createElement('canvas');
     c.width = sz; c.height = sz;
     const ctx = c.getContext('2d');
@@ -611,7 +620,9 @@ function createWorldBuilder(opts){
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal });
+    const mat = useLambert
+      ? new THREE.MeshLambertMaterial({ map: tex })
+      : new THREE.MeshStandardMaterial({ map: tex, roughness: rough, metalness: metal });
     mat.userData = { tileSize };
     cache.set(cacheKey, mat);
     return mat;
@@ -1368,14 +1379,15 @@ function fastRaycastSolids(rc,meshList){
 }
 if(typeof window!=='undefined')window.fastRaycastSolids=fastRaycastSolids;
 
-// Merges static opaque meshes in levelGroup by (material, shadow flags, UV presence) to slash WebGL draw calls by ~90%+.
-// Preserves all collision entries and detached solidMeshes raycast proxies untouched.
+// Merges static meshes in levelGroup by (material, shadow flags, UV presence, renderOrder) to slash WebGL draw calls by ~90%+.
+// Also detaches invisible proxy collider meshes from the scene graph (0 draw calls) while preserving all collisions & raycasts.
 function optimizeStaticLevelMeshes(rootGroup){
-  if(!rootGroup||typeof rootGroup.traverse!=='function')return {mergedMeshes:0,batches:0};
+  if(!rootGroup||typeof rootGroup.traverse!=='function')return {mergedMeshes:0,batches:0,detachedInvisible:0};
   rootGroup.updateMatrixWorld(true);
 
   const buckets=new Map();
   const geoRefCount=new Map();
+  const invisibleProxies=[];
 
   const isAncestorHiddenOrDynamic=(obj)=>{
     let cur=obj;
@@ -1393,7 +1405,12 @@ function optimizeStaticLevelMeshes(rootGroup){
     if(obj.isInstancedMesh||obj.isSkinnedMesh)return;
     if(isAncestorHiddenOrDynamic(obj))return;
     const mat=obj.material;
-    if(!mat||Array.isArray(mat)||mat.visible===false||mat.transparent)return;
+    if(!mat||Array.isArray(mat))return;
+    if(mat.visible===false||mat.colorWrite===false||(mat.transparent&&mat.opacity===0)){
+      invisibleProxies.push(obj);
+      return;
+    }
+    if(mat.transparent&&mat.depthWrite!==false)return;
     const geo=obj.geometry;
     const pos=geo.attributes&&geo.attributes.position;
     const norm=geo.attributes&&geo.attributes.normal;
@@ -1403,7 +1420,8 @@ function optimizeStaticLevelMeshes(rootGroup){
     if(geo.groups&&geo.groups.length>1)return;
     const uv=geo.attributes.uv;
     const hasUv=Boolean(uv&&uv.itemSize===2);
-    const key=`${mat.uuid}|${obj.castShadow?1:0}|${obj.receiveShadow?1:0}|${hasUv?1:0}`;
+    const ro=obj.renderOrder||0;
+    const key=`${mat.uuid}|${obj.castShadow?1:0}|${obj.receiveShadow?1:0}|${hasUv?1:0}|${ro}|${mat.transparent?1:0}`;
     let list=buckets.get(key);
     if(!list){list=[];buckets.set(key,list);}
     list.push(obj);
@@ -1416,6 +1434,28 @@ function optimizeStaticLevelMeshes(rootGroup){
   const detachedGeoSet=new Set(detachedLevelGeometries);
   let mergedMeshes=0;
   let batches=0;
+  let detachedInvisible=0;
+
+  for(let i=0;i<invisibleProxies.length;i++){
+    const orig=invisibleProxies[i];
+    const origGeo=orig.geometry;
+    if(orig.parent)orig.parent.remove(orig);
+    const isCollider=Boolean(orig.userData&&orig.userData.solidEntry);
+    if(isCollider){
+      if(!detachedGeoSet.has(origGeo)){
+        detachedGeoSet.add(origGeo);
+        detachedLevelGeometries.push(origGeo);
+      }
+    }else{
+      const rem=(geoRefCount.get(origGeo)||1)-1;
+      geoRefCount.set(origGeo,rem);
+      if(rem<=0&&!detachedGeoSet.has(origGeo)&&!disposedGeos.has(origGeo)){
+        disposedGeos.add(origGeo);
+        if(typeof origGeo.dispose==='function')origGeo.dispose();
+      }
+    }
+    detachedInvisible++;
+  }
 
   for(const list of buckets.values()){
     if(list.length<2)continue;
@@ -1508,6 +1548,7 @@ function optimizeStaticLevelMeshes(rootGroup){
     const batchMesh=new THREE.Mesh(mergedGeo,mat);
     batchMesh.castShadow=!!sample.castShadow;
     batchMesh.receiveShadow=!!sample.receiveShadow;
+    if(sample.renderOrder)batchMesh.renderOrder=sample.renderOrder;
     batchMesh.matrixAutoUpdate=false;
     batchMesh.updateMatrix();
     batchMesh.userData={isMergedBatch:true,mergedCount:list.length};
@@ -1535,7 +1576,7 @@ function optimizeStaticLevelMeshes(rootGroup){
       mergedMeshes++;
     }
   }
-  return {mergedMeshes,batches};
+  return {mergedMeshes,batches,detachedInvisible};
 }
 if(typeof window!=='undefined'){
   window.optimizeStaticLevelMeshes=optimizeStaticLevelMeshes;

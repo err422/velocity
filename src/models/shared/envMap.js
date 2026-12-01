@@ -40,7 +40,10 @@
   }
 
   function getProceduralTexSize() {
-    return (typeof isSoftwareGl !== 'undefined' && isSoftwareGl) ? 256 : 512;
+    const low = (typeof isSoftwareGl !== 'undefined' && isSoftwareGl)
+      || (typeof isLowEndGpu !== 'undefined' && isLowEndGpu)
+      || (typeof window !== 'undefined' && window.__velocityGfxProfile && window.__velocityGfxProfile.resolved === 'low');
+    return low ? 256 : 512;
   }
 
   // ---------- Normalize Geometry UVs to a target bounding box [0..1] ----------

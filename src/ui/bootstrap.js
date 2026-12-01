@@ -1245,8 +1245,12 @@ if(params.get('autostart')==='1'){
     loadLevel('arena_nuketown',{mode:modeParam});inLevel=true;enter();
   }
 }else{
-  loadLevel('arena_nuketown',{mode:'tdm_5v5'});
   showMenu();
+  setTimeout(()=>{
+    if(!inLevel&&(!level||!level.id)){
+      loadLevel('arena_nuketown',{mode:'tdm_5v5',menuBackdrop:true});
+    }
+  },80);
 }
 if(isSoftwareGl)frame(performance.now());
 else frameId=requestAnimationFrame(frame);

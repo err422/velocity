@@ -1,6 +1,6 @@
 // Serverless WebRTC + Firestore Signaling & Arena Match Coordinator (Host-Authoritative Star Topology)
 // Supports CoD-style Team Deathmatch 5v5 (tdm_5v5) and 4-Player Free-For-All (ffa_4p)
-// with dynamic SBMM bot auto-fill, CoD spawn-flip logic, UAV minimap radar, and Career XP tracking.
+// with dynamic SBMM bot auto-fill, CoD spawn-flip logic, and Career XP tracking.
 (function (root) {
   'use strict';
 
@@ -25,9 +25,6 @@
   const MIN_KILLCAM_SKIP_MS = 650;
   const HP_REGEN_DELAY_MS = 4200;
   const HP_REGEN_RATE = 26;
-  const UAV_SWEEP_INTERVAL_SEC = 6.0;
-  const UAV_SWEEP_DURATION_SEC = 1.6;
-  const RADAR_PING_TTL_MS = 3200;
   const MAP_VOTE_DURATION_SEC = 12;
   const VOID_ASSIST_WINDOW_MS = 5000;
   const CHAT_MAX_LENGTH = 160;
@@ -366,10 +363,6 @@
   let arenaLevelData = null;
   let hpSyncAccum = 0;
   let scoreSyncAccum = 0;
-  let uavSweepTimer = 0;
-  let uavSweepPhase = 0;
-  let uavRevealActive = false;
-  const radarPings = new Map(); // uid -> { uid, x, z, team, atMs }
   const chatLastSentAt = new Map();
   let chatSeq = 1;
 
@@ -618,10 +611,6 @@
     state.teamScores = { alpha: 0, bravo: 0 };
     state.matchElapsedSec = 0;
     state.lastWarmupAttacker = null;
-    radarPings.clear();
-    uavSweepTimer = 0;
-    uavSweepPhase = 0;
-    uavRevealActive = false;
     hpSyncAccum = 0;
     scoreSyncAccum = 0;
     state.matchFirstBloodAwarded = false;
@@ -884,38 +873,8 @@
     return emitChatMessage(peerUid, player.name, text, false);
   }
 
-  // ---------- UAV Minimap Radar (Disabled) ----------
   function reportWeaponFire() {
-    // UAV radar/minimap removed; no radar pings or broadcasts needed.
-  }
-
-  function getRadarState() {
-    const now = Date.now();
-    const pings = [];
-    for (const [uid, ping] of radarPings) {
-      const age = now - ping.atMs;
-      if (age > RADAR_PING_TTL_MS) {
-        radarPings.delete(uid);
-        continue;
-      }
-      pings.push({
-        uid: ping.uid,
-        x: ping.x,
-        z: ping.z,
-        team: ping.team,
-        alpha: Math.max(0, 1 - age / RADAR_PING_TTL_MS)
-      });
-    }
-    const localRec = state.players.get(state.localUid);
-    return {
-      pings,
-      uavSweepPhase,
-      uavRevealActive,
-      mode: state.mode,
-      localUid: state.localUid,
-      localTeam: (localRec && localRec.team) || '',
-      players: serializePlayersList()
-    };
+    // No-op kept for caller compatibility.
   }
 
   // ---------- Lobby Sync & Dynamic SBMM Bot Auto-Fill ----------
@@ -1073,7 +1032,6 @@
       state.matchElapsedSec = 0;
       resetLocalMatchStats();
       resetMapVoteState();
-      radarPings.clear();
       for (const [, p] of state.players) {
         p.score = 0;
         p.kills = 0;
@@ -2626,7 +2584,6 @@
       if (Number.isFinite(msg.lobbyTargetSr)) state.lobbyTargetSr = msg.lobbyTargetSr;
       resetLocalMatchStats();
       resetMapVoteState();
-      radarPings.clear();
       if (root.CombatSystem) {
         root.CombatSystem.setWarmupBotsVisible(false);
         root.CombatSystem.resetAmmo();
@@ -2671,13 +2628,6 @@
         showBanner('JOINED THE MATCH', teamSub, 1800);
       }
       emitState();
-      return;
-    }
-
-    if (msg.t === 'radar_ping') {
-      if (msg.uid && Number.isFinite(msg.x) && Number.isFinite(msg.z)) {
-        radarPings.set(msg.uid, { uid: msg.uid, x: msg.x, z: msg.z, team: msg.team || '', atMs: Date.now() });
-      }
       return;
     }
 
@@ -3409,7 +3359,6 @@
     if (state.phase === 'live') {
       state.matchElapsedSec += dt;
     }
-    uavRevealActive = false;
 
     // Standard CoD Health Regeneration (after 4.2s out of combat)
     const now = Date.now();
@@ -3677,7 +3626,6 @@
     reconcileLobbyBots,
     pickTdmSpawn,
     reportWeaponFire,
-    getRadarState,
     reportVoidFall,
     requestImmediateRespawn,
     reportShot,

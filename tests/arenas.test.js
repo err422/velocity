@@ -875,4 +875,195 @@ test('10. Summit Phase 2 builds 200m x 140m weathered alpine PBR ridge, split-su
   }
 });
 
+test('11. Mirage Citadel Night Arab Bazaar enforces 185m x 165m 3-tier medina, starry night sky, zellige/bazaar textures, unobstructed Cistern/Vent/Aqueduct cutouts, 6 SpotLights & rising incense embers', () => {
+  const TacticalMaps = require('../src/maps/tacticalMaps.js');
+  const MirageProps = require('../src/maps/mirageProps.js');
+  const prevCWB = globalThis.createWorldBuilder;
+  const prevArt = globalThis.ValorantArt;
+  const prevProps = globalThis.MirageProps;
+  const prevThree = globalThis.THREE;
+
+  const boxes = [];
+  const ramps = [];
+  const stairs = [];
+  const buildings = [];
+  const rings = [];
+  const mats = [];
+  const updaters = [];
+  const groupAdds = [];
+  let skyOpts = null;
+
+  const wb = {
+    isPreview: false,
+    group: { add(obj) { groupAdds.push(obj); }, children: groupAdds },
+    addBox(x, y, z, sx, sy, sz, mat, col = true) {
+      const o = { x, y, z, sx, sy, sz, mat, col, visible: true };
+      boxes.push(o);
+      return o;
+    },
+    addRotBox(x, y, z, sx, sy, sz, yaw, mat, col = true) {
+      return { x, y, z, sx, sy, sz, yaw, mat, col, visible: true };
+    },
+    addRamp(a, b, w, mat, th = 0.6) {
+      ramps.push({ a, b, w, mat, th });
+      return { a, b, w };
+    },
+    addStaircase(x0, y0, z0, x1, y1, z1, w, mat) {
+      stairs.push({ x0, y0, z0, x1, y1, z1, w, mat });
+    },
+    addBuilding(x, y, z, w, h, d, cfg) {
+      buildings.push({ x, y, z, w, h, d, cfg });
+    },
+    addRing(x, y, z, r, col, yaw) {
+      rings.push({ x, y, z, r, col, yaw });
+    },
+    addDynamicUpdater(fn) {
+      updaters.push(fn);
+    }
+  };
+  const art = {
+    addSkyDome(_group, opts) { skyOpts = opts || {}; },
+    addDesertHorizon() {},
+    addWallrunShearWall() {},
+    addSignBoard() {},
+    getMat(kind, hex, o) {
+      const m = Object.assign({ kind, hex, o }, o || {});
+      mats.push(m);
+      return m;
+    }
+  };
+  const mkObj3D = () => ({
+    position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    scale: { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    children: [],
+    add(c) { this.children.push(c); return this; },
+    updateMatrix() {}
+  });
+  const mockThree = {
+    DynamicDrawUsage: 35048,
+    Group: function Group() { Object.assign(this, mkObj3D()); },
+    Mesh: function Mesh(geometry, material) { Object.assign(this, mkObj3D()); this.geometry = geometry; this.material = material; },
+    MeshBasicMaterial: function MeshBasicMaterial(opts) { Object.assign(this, opts); },
+    BoxGeometry: function BoxGeometry() {},
+    ConeGeometry: function ConeGeometry() {},
+    CylinderGeometry: function CylinderGeometry() {},
+    SphereGeometry: function SphereGeometry() {},
+    TorusGeometry: function TorusGeometry() {},
+    SpotLight: function SpotLight(color, intensity, distance, angle, penumbra, decay) {
+      Object.assign(this, mkObj3D());
+      this.isSpotLight = true;
+      this.color = color;
+      this.intensity = intensity;
+      this.distance = distance;
+      this.angle = angle;
+      this.penumbra = penumbra;
+      this.decay = decay;
+      this.target = mkObj3D();
+    },
+    BufferGeometry: function BufferGeometry() {
+      this.attributes = {};
+      this.setAttribute = (k, v) => { this.attributes[k] = v; };
+    },
+    BufferAttribute: function BufferAttribute(array, itemSize) {
+      this.array = array;
+      this.itemSize = itemSize;
+      this.needsUpdate = false;
+      this.setUsage = () => {};
+    },
+    PointsMaterial: function PointsMaterial(opts) { Object.assign(this, opts); },
+    Points: function Points(geometry, material) {
+      this.isPoints = true;
+      this.geometry = geometry;
+      this.material = material;
+    }
+  };
+
+  try {
+    globalThis.createWorldBuilder = () => wb;
+    globalThis.ValorantArt = art;
+    globalThis.MirageProps = MirageProps;
+    globalThis.THREE = mockThree;
+
+    // Verify stepped terrace elevation helper
+    assert.equal(MirageProps.getTerraceY(70), 0.0);
+    assert.equal(MirageProps.getTerraceY(0), 2.4);
+    assert.equal(MirageProps.getTerraceY(-70), 5.0);
+
+    const mirage = TacticalMaps.buildArenaMirage({ collide: true, isPreview: false });
+    assert.equal(mirage.id, 'arena_mirage');
+    assert.equal(mirage.voidHazard, false);
+    assert.deepEqual(mirage.minimapBounds, { minX: -92.5, maxX: 92.5, minZ: -82.5, maxZ: 82.5 });
+
+    // Starry desert night sky + zellige/bazaar_fabric/arab_cobble textures + zero graybox devgrid
+    assert.ok(skyOpts && skyOpts.starryDesertNight === true, 'Mirage Citadel should render the starry desert night sky dome');
+    assert.equal(mats.filter((m) => m.kind === 'devgrid').length, 0, 'Mirage must not use graybox devgrid textures');
+    for (const pat of ['zellige', 'bazaar_fabric', 'arab_cobble', 'sandstone', 'stucco']) {
+      assert.ok(mats.some((m) => m.kind === pat), `Mirage Night Bazaar should use "${pat}" material pattern`);
+    }
+
+    // All CQB buildings, 4 grapple rings, 6 warm SpotLights & 1 incense ember THREE.Points
+    assert.ok(buildings.length >= 8, `expected >= 8 indoor building structures (B-Apps 2F, Palace 2F, Spice Hall, Tea House, Guardhouse, Ticket), got ${buildings.length}`);
+    assert.equal(rings.length, 4, 'Mirage should place 4 grapple rings on Skybridge, Sniper Arch, B-Apps & Palace');
+    const spotLights = groupAdds.filter((o) => o && o.isSpotLight);
+    assert.equal(spotLights.length, 6, `Mirage Night Bazaar should configure 6 warm amber SpotLights, got ${spotLights.length}`);
+    const emberPoints = groupAdds.filter((o) => o && o.isPoints);
+    assert.equal(emberPoints.length, 1, 'Mirage should render 1-draw-call rising golden incense embers');
+    assert.equal(updaters.length, 1, 'Mirage should register 1 throttled lantern/ember dynamic updater');
+
+    // Run dynamic updater to verify zero runtime NaN or errors
+    updaters[0](0.1);
+    updaters[0](0.2);
+    const posArr = emberPoints[0].geometry.attributes.position.array;
+    assert.ok(Number.isFinite(posArr[0]) && Number.isFinite(posArr[1]) && Number.isFinite(posArr[2]));
+
+    // Verify Tier 2 (y=2.4) floor slabs do NOT block Sunken Aqueduct trench, B-Apps Underpass Ramp, or Sniper Arch Vent Drop!
+    const tier2Cutouts = [
+      { name: 'Sunken Aqueduct west-mid open channel', x: -12, z: -9 },
+      { name: 'Sunken Aqueduct east-mid open channel', x: 14, z: -9 },
+      { name: 'Cistern Mid ramp drop', x: -26, z: -12 },
+      { name: 'B-Apps Underpass ramp', x: -50.5, z: -4 },
+      { name: 'Sniper Arch Vent Drop', x: -9.5, z: -23 }
+    ];
+    for (const c of tier2Cutouts) {
+      const blocker = boxes.find((b) =>
+        b.visible && b.col &&
+        Math.abs((b.y + b.sy * 0.5) - 2.4) < 0.15 &&
+        b.sy <= 1.1 &&
+        c.x > b.x - b.sx * 0.5 + 0.05 && c.x < b.x + b.sx * 0.5 - 0.05 &&
+        c.z > b.z - b.sz * 0.5 + 0.05 && c.z < b.z + b.sz * 0.5 - 0.05
+      );
+      assert.equal(blocker, undefined, `Tier 2 deck slab must not block ${c.name} at (${c.x}, ${c.z})`);
+    }
+    // Verify all 3 stone footbridges span cleanly over the Sunken Aqueduct at x = -34, 0, +32
+    const bridges = boxes.filter((b) => b.visible && b.col && Math.abs(b.z + 9) < 0.1 && Math.abs(b.sy - 0.44) < 0.05);
+    assert.equal(bridges.length, 3, `Expected 3 walkable stone footbridges over Sunken Aqueduct, got ${bridges.length}`);
+
+    // Verify Sniper Arch floor (y=6.8) also keeps the Vent Drop hole (x=-9.5, z=-23) completely unobstructed!
+    const ventHoleBlocker = boxes.find((b) =>
+      b.visible && b.col &&
+      Math.abs((b.y + b.sy * 0.5) - 6.8) < 0.15 &&
+      -9.5 > b.x - b.sx * 0.5 + 0.05 && -9.5 < b.x + b.sx * 0.5 - 0.05 &&
+      -23.0 > b.z - b.sz * 0.5 + 0.05 && -23.0 < b.z + b.sz * 0.5 - 0.05
+    );
+    assert.equal(ventHoleBlocker, undefined, 'Sniper Arch upper floor must keep Vent Drop hole unobstructed');
+
+    // Verify 3 stepped spawn tiers & multi-tier bot graph (Cistern, Tier 1, Tier 2, Tier 3, Skybridge)
+    assert.ok(mirage.teamASpawns.every((s) => s.y < 1.0 && s.z > 60), 'Alpha spawns should sit in Tier 1 South Medina Gatehouse');
+    assert.ok(mirage.teamBSpawns.every((s) => s.y >= 5.0 && s.z < -50), 'Bravo spawns should sit on elevated Tier 3 North Citadel Keep');
+    assert.ok(mirage.botNodes.some((n) => n.y < -2.0), 'botNodes must cover Vaulted Subterranean Cistern Underpass');
+    assert.ok(mirage.botNodes.some((n) => n.y >= 7.5), 'botNodes must cover Wooden Mashrabiya Skybridge & 2nd-floor terraces');
+  } finally {
+    if (prevCWB === undefined) delete globalThis.createWorldBuilder;
+    else globalThis.createWorldBuilder = prevCWB;
+    if (prevArt === undefined) delete globalThis.ValorantArt;
+    else globalThis.ValorantArt = prevArt;
+    if (prevProps === undefined) delete globalThis.MirageProps;
+    else globalThis.MirageProps = prevProps;
+    if (prevThree === undefined) delete globalThis.THREE;
+    else globalThis.THREE = prevThree;
+  }
+});
+
+
 

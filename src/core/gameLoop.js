@@ -177,13 +177,14 @@ function applySavedLoadoutByIndex(idx){
 }
 window.applySavedLoadoutByIndex=applySavedLoadoutByIndex;
 
+let _vmCosmeticsSynced=false;
 function syncInventoryCosmeticsToViewmodel(){
   ViewmodelSystem.equipGlove(KnivesSystem.getEquippedGlove(window.activeInventory));
   ViewmodelSystem.equipKnife(KnivesSystem.getEquippedKnife(window.activeInventory),false);
   syncEquippedWeaponsToViewmodel();
   applyActiveLoadoutToRuntime();
+  _vmCosmeticsSynced=true;
 }
-syncInventoryCosmeticsToViewmodel();
 
 // Pending mid-match loadout switch (applied immediately on respawn or within spawn grace window)
 let pendingLoadoutIndex=-1;
@@ -477,9 +478,22 @@ function afterDraw(cb){
   frameId=setTimeout(poll,5);
 }
 
+let _lastMenuRenderAt=0;
+function isOpaqueModalOpen(){
+  return Boolean(
+    (typeof armoryPanelEl!=='undefined'&&armoryPanelEl&&armoryPanelEl.style.display!=='none')||
+    (typeof loadoutsPanelEl!=='undefined'&&loadoutsPanelEl&&loadoutsPanelEl.style.display!=='none')||
+    (typeof serversPanelEl!=='undefined'&&serversPanelEl&&serversPanelEl.style.display!=='none')||
+    (typeof courseBrowserPanelEl!=='undefined'&&courseBrowserPanelEl&&courseBrowserPanelEl.style.display!=='none')||
+    (typeof dailyHubEl!=='undefined'&&dailyHubEl&&dailyHubEl.style.display!=='none')||
+    (typeof settingsPanelEl!=='undefined'&&settingsPanelEl&&settingsPanelEl.style.display!=='none')
+  );
+}
+
 function frame(now){
   const rawDtMs=now-last;
   const dt=Math.min(rawDtMs/1000,.1);last=now;
+  const activePlay=locked||(inLevel&&overlay.style.display==='none');
   if(fpsCounterEl&&(!window.activeSettings||window.activeSettings.showFps!==false)){
     if(_fpsWindowStart===0)_fpsWindowStart=now;
     _fpsAccumFrames++;
@@ -501,7 +515,6 @@ function frame(now){
       _fpsWindowStart=now;
     }
   }
-  const activePlay=locked||(inLevel&&overlay.style.display==='none');
   const worldNow=typeof getSyncedWorldTimeSec==='function'?getSyncedWorldTimeSec(now):now*0.001;
   if(activePlay){
     acc+=dt;
@@ -516,13 +529,19 @@ function frame(now){
     if(inLevel&&typeof updateLevelDynamics==='function')updateLevelDynamics(worldNow,true);
   }
   render(dt);
-  renderer.render(scene,camera);
-  const kcPlaying=Boolean(window.KillcamSystem&&typeof window.KillcamSystem.isActive==='function'&&window.KillcamSystem.isActive());
-  if(inLevel&&!pauseWorldViewActive){
-    if(kcPlaying&&typeof window.KillcamSystem.renderKillerViewmodel==='function'){
-      window.KillcamSystem.renderKillerViewmodel(renderer);
-    }else if(!kcPlaying){
-      ViewmodelSystem.render(renderer);
+  const skipBgRender=!activePlay&&isOpaqueModalOpen();
+  const isLowMenu=!activePlay&&((window.__velocityGfxProfile&&window.__velocityGfxProfile.resolved==='low')||isLowEndGpu||isSoftwareGl);
+  const shouldRenderScene=!skipBgRender&&(!isLowMenu||(now-_lastMenuRenderAt)>=66);
+  if(shouldRenderScene){
+    if(!activePlay)_lastMenuRenderAt=now;
+    renderer.render(scene,camera);
+    const kcPlaying=Boolean(window.KillcamSystem&&typeof window.KillcamSystem.isActive==='function'&&window.KillcamSystem.isActive());
+    if(inLevel&&!pauseWorldViewActive){
+      if(kcPlaying&&typeof window.KillcamSystem.renderKillerViewmodel==='function'){
+        window.KillcamSystem.renderKillerViewmodel(renderer);
+      }else if(!kcPlaying){
+        ViewmodelSystem.render(renderer);
+      }
     }
   }
   if(isSoftwareGl)afterDraw(frame);
@@ -660,6 +679,14 @@ function activateLoadedLevel(built,displayName,opts){
   if(built.targets&&built.targets.length>0){
     CombatSystem.setupTargets(built.targetMode||'gauntlet',built.targets,built.rangeMeta||null);
   }
+  if(o.menuBackdrop){
+    if(typeof NetcodeSystem.setArenaLevelData==='function')NetcodeSystem.setArenaLevelData(null);
+    resetPlayer();
+    toast.style.opacity=0;
+    lastSunSnapX=NaN;
+    if(renderer&&renderer.shadowMap&&renderer.shadowMap.enabled)renderer.shadowMap.needsUpdate=true;
+    return;
+  }
   if(built.isArena){
     if(typeof CombatSystem.resetMatchStreaks==='function')CombatSystem.resetMatchStreaks();
     const arenaSpawns=built.arenaSpawns||built.spawns||[];
@@ -687,7 +714,9 @@ function activateLoadedLevel(built,displayName,opts){
   if(window.TdmHud&&typeof window.TdmHud.closeLoadoutPicker==='function'){
     window.TdmHud.closeLoadoutPicker();
   }
-  syncInventoryCosmeticsToViewmodel();
+  if(!_vmCosmeticsSynced||!o.menuBackdrop){
+    syncInventoryCosmeticsToViewmodel();
+  }
   resetPlayer();
   ViewmodelSystem.triggerDraw();
   renderArenaHudStatic();

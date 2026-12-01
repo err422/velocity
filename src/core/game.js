@@ -30,14 +30,14 @@ const renderer = new THREE.WebGLRenderer({
   antialias: !isSoftwareGl && !isLowEndGpu,
   powerPreference: 'high-performance'
 });
-renderer.setPixelRatio(isSoftwareGl ? 1 : (isLowEndGpu ? Math.min(devicePixelRatio, 0.85) : Math.min(devicePixelRatio, 1.0)));
+renderer.setPixelRatio(isSoftwareGl ? 1 : (isLowEndGpu ? Math.min(devicePixelRatio, 0.75) : Math.min(devicePixelRatio, 1.0)));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled = !isSoftwareGl && !isLowEndGpu;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.shadowMap.autoUpdate = false;
 renderer.shadowMap.needsUpdate = true;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMapping = isLowEndGpu ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 document.body.appendChild(renderer.domElement);
 
@@ -45,13 +45,14 @@ const GRAPHICS_PROFILES = Object.freeze({
   low: Object.freeze({
     id: 'low',
     label: 'PERFORMANCE (LOW)',
-    maxDpr: 0.85,
+    maxDpr: 0.75,
     shadows: false,
     shadowInterval: 0.5,
     shadowSnap: 8,
     dynamicLights: false,
-    far: 650,
-    maxAnisotropy: 2
+    far: 520,
+    maxAnisotropy: 1,
+    useLambert: true
   }),
   medium: Object.freeze({
     id: 'medium',
@@ -62,7 +63,8 @@ const GRAPHICS_PROFILES = Object.freeze({
     shadowSnap: 6,
     dynamicLights: true,
     far: 850,
-    maxAnisotropy: 4
+    maxAnisotropy: 4,
+    useLambert: false
   }),
   high: Object.freeze({
     id: 'high',
@@ -73,7 +75,8 @@ const GRAPHICS_PROFILES = Object.freeze({
     shadowSnap: 3,
     dynamicLights: true,
     far: 950,
-    maxAnisotropy: 8
+    maxAnisotropy: 8,
+    useLambert: false
   })
 });
 
@@ -97,9 +100,10 @@ function applyGraphicsSettings(settings, targetGroup) {
   const resolved = resolveGraphicsPreset(preset);
   const prof = GRAPHICS_PROFILES[resolved] || GRAPHICS_PROFILES.medium;
   const dpr = typeof devicePixelRatio === 'number' && devicePixelRatio > 0 ? devicePixelRatio : 1;
-  const effDpr = isSoftwareGl ? 1 : (resolved === 'low' ? Math.min(dpr, prof.maxDpr) : Math.min(dpr, prof.maxDpr));
+  const effDpr = isSoftwareGl ? 1 : Math.min(dpr, prof.maxDpr);
   renderer.setPixelRatio(effDpr);
   renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = resolved === 'low' ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping;
   const enableShadows = !isSoftwareGl && prof.shadows;
   renderer.shadowMap.enabled = enableShadows;
   if (typeof sun !== 'undefined' && sun) sun.castShadow = enableShadows;
@@ -377,18 +381,18 @@ const SURF_THEME_SPECS = {
     accentHex: 0xc9523b, accentEmissive: 0x5c2015, lipHex: 0xdc9a42, lipEmissive: 0x694212
   },
   mirage: {
-    name: 'Moroccan Desert Citadel',
-    bgHex: 0xa2cce8,
-    fogDensity: 0.0010,
-    hemiSky: 0xe2f2ff,
-    hemiGround: 0xc4a278,
-    hemiInt: 1.4,
-    sunColor: 0xfff0d4,
-    sunInt: 2.35,
-    rampTex: { bg0:'#cfb692', bg1:'#dec6a3', bg2:'#bfa581', grain:'rgba(255,244,224,0.06)', grid:'rgba(110,85,55,0.14)', chevron:'rgba(58,136,184,0.42)', rail:'rgba(214,126,64,0.42)' },
-    rampColor: 0xe8d5b8, rampRough: 0.88, rampMetal: 0.04, rampOpacity: 1,
-    deckColor: 0xd4bb98, darkColor: 0x6b5644, underColor: 0x524234,
-    accentHex: 0x347ca8, accentEmissive: 0x123952, lipHex: 0xd66b3a, lipEmissive: 0x662c12
+    name: 'Moonlit Arab Bazaar',
+    bgHex: 0x0b1224,
+    fogDensity: 0.0020,
+    hemiSky: 0x7398d4,
+    hemiGround: 0x5c3b24,
+    hemiInt: 1.52,
+    sunColor: 0xc4dcff,
+    sunInt: 1.58,
+    rampTex: { bg0:'#7a6956', bg1:'#8e7a64', bg2:'#685847', grain:'rgba(255,222,175,0.06)', grid:'rgba(32,48,74,0.22)', chevron:'rgba(255,190,85,0.55)', rail:'rgba(50,152,186,0.52)' },
+    rampColor: 0xd4c0a4, rampRough: 0.88, rampMetal: 0.05, rampOpacity: 1,
+    deckColor: 0x9c8870, darkColor: 0x3b332d, underColor: 0x26211e,
+    accentHex: 0x2a8fb0, accentEmissive: 0x0e465c, lipHex: 0xffb347, lipEmissive: 0x8a4810
   },
   shoothouse: {
     name: 'Proving Ground Daylight',

@@ -1,5 +1,5 @@
-// Call of Duty-inspired TDM 5v5 Score Bar, Live UAV Minimap Radar,
-// Mid-Match Loadout Switcher (L), and Final Kill + Post-Match Career XP Banner.
+// Call of Duty-inspired TDM 5v5 Score Bar, Mid-Match Loadout Switcher (L),
+// and Final Kill + Post-Match Career XP Banner.
 (function (root) {
   'use strict';
 

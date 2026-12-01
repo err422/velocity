@@ -147,7 +147,14 @@ async function testConnection(allowRetry = true) {
     return false;
   }
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    let timeoutId = null;
+    await Promise.race([
+      getDocFromServer(doc(db, 'test', 'connection')),
+      new Promise((_, reject) => {
+        timeoutId = setTimeout(() => reject(new Error('client is offline (connection probe timeout)')), 4000);
+      })
+    ]);
+    if (timeoutId) clearTimeout(timeoutId);
     isOnline = true;
     return true;
   } catch (error) {
@@ -224,7 +231,10 @@ async function initFirebase() {
       });
     }
 
-    await testConnection();
+    // Do not block startup/auth/account loads on a round-trip testConnection probe!
+    // Optimistically mark online when the browser has connectivity and verify in the background.
+    isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+    testConnection().catch(() => {});
   } catch (err) {
     initError = err instanceof Error ? err.message : String(err);
     isOnline = false;
@@ -610,12 +620,20 @@ async function loadUserInventory() {
   const uid = currentUser.uid;
   const invPath = `userInventory/${uid}`;
   const invRef = doc(db, 'userInventory', uid);
-  let snap;
-  try {
-    snap = await getDoc(invRef);
-    isOnline = true;
-  } catch (error) {
-    if (isOfflineError(error)) {
+  const kq = query(collection(db, 'userInventory', uid, 'knives'), where('uid', '==', uid), limit(500));
+  const gq = query(collection(db, 'userInventory', uid, 'gloves'), where('uid', '==', uid), limit(500));
+  const wq = query(collection(db, 'userInventory', uid, 'weapons'), where('uid', '==', uid), limit(500));
+
+  // Fetch parent inventory doc + all 3 item subcollections concurrently (1 round-trip instead of 4!)
+  const [invRes, knivesRes, glovesRes, weaponsRes] = await Promise.all([
+    getDoc(invRef).then((s) => ({ ok: true, snap: s })).catch((error) => ({ ok: false, error })),
+    getDocs(kq).then((s) => ({ ok: true, snap: s })).catch((error) => ({ ok: false, error })),
+    getDocs(gq).then((s) => ({ ok: true, snap: s })).catch((error) => ({ ok: false, error })),
+    getDocs(wq).then((s) => ({ ok: true, snap: s })).catch((error) => ({ ok: false, error }))
+  ]);
+
+  if (!invRes.ok) {
+    if (isOfflineError(invRes.error)) {
       isOnline = false;
       return {
         inventory: null,
@@ -627,8 +645,10 @@ async function loadUserInventory() {
         partial: false
       };
     }
-    handleFirestoreError(error, OperationType.GET, invPath);
+    handleFirestoreError(invRes.error, OperationType.GET, invPath);
   }
+  const snap = invRes.snap;
+  isOnline = true;
   if (!snap || !snap.exists()) {
     return {
       inventory: null,
@@ -644,32 +664,29 @@ async function loadUserInventory() {
 
   let knivesSnap = null;
   let knivesLoaded = false;
-  try {
-    const q = query(collection(db, 'userInventory', uid, 'knives'), where('uid', '==', uid), limit(500));
-    knivesSnap = await getDocs(q);
+  if (knivesRes.ok) {
+    knivesSnap = knivesRes.snap;
     knivesLoaded = true;
-  } catch (error) {
-    console.warn('Cloud knives inventory could not be loaded; preserving local knives:', error);
+  } else {
+    console.warn('Cloud knives inventory could not be loaded; preserving local knives:', knivesRes.error);
   }
 
   let glovesSnap = null;
   let glovesLoaded = false;
-  try {
-    const gq = query(collection(db, 'userInventory', uid, 'gloves'), where('uid', '==', uid), limit(500));
-    glovesSnap = await getDocs(gq);
+  if (glovesRes.ok) {
+    glovesSnap = glovesRes.snap;
     glovesLoaded = true;
-  } catch (error) {
-    console.warn('Cloud gloves inventory could not be loaded; preserving local gloves:', error);
+  } else {
+    console.warn('Cloud gloves inventory could not be loaded; preserving local gloves:', glovesRes.error);
   }
 
   let weaponsSnap = null;
   let weaponsLoaded = false;
-  try {
-    const wq = query(collection(db, 'userInventory', uid, 'weapons'), where('uid', '==', uid), limit(500));
-    weaponsSnap = await getDocs(wq);
+  if (weaponsRes.ok) {
+    weaponsSnap = weaponsRes.snap;
     weaponsLoaded = true;
-  } catch (error) {
-    console.warn('Cloud weapons inventory could not be loaded; preserving local weapons:', error);
+  } else {
+    console.warn('Cloud weapons inventory could not be loaded; preserving local weapons:', weaponsRes.error);
   }
 
   const knives = [];

@@ -1127,6 +1127,76 @@
       ctx.fillRect(0, size * 0.76, size, 12 * s);
       ctx.fillStyle = 'rgba(220,234,248,0.22)';
       ctx.fillRect(0, size * 0.86, size, size * 0.14);
+    } else if (pattern === 'zellige') {
+      // Moroccan cobalt & turquoise star-and-cross zellige mosaic tilework
+      const cell = 64 * s;
+      ctx.fillStyle = rgbStr(base.r * 0.72, base.g * 0.72, base.b * 0.78);
+      ctx.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y += cell) {
+        for (let x = 0; x < size; x += cell) {
+          const cx = x + cell * 0.5;
+          const cy = y + cell * 0.5;
+          const d = (rng() - 0.5) * 18;
+          // Outer glazed ceramic square
+          ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d);
+          ctx.fillRect(x + 3 * s, y + 3 * s, cell - 6 * s, cell - 6 * s);
+          // 8-point geometric star diamond medallion
+          ctx.fillStyle = rgbStr(acc.r + d * 0.6, acc.g + d * 0.6, acc.b + d * 0.6);
+          ctx.beginPath();
+          ctx.moveTo(cx, y + 8 * s);
+          ctx.lineTo(x + cell - 8 * s, cy);
+          ctx.lineTo(cx, y + cell - 8 * s);
+          ctx.lineTo(x + 8 * s, cy);
+          ctx.closePath();
+          ctx.fill();
+          // Cream ceramic center star dot
+          ctx.fillStyle = 'rgba(246,236,214,0.82)';
+          ctx.fillRect(cx - 5 * s, cy - 5 * s, 10 * s, 10 * s);
+        }
+      }
+      ctx.strokeStyle = 'rgba(232,222,202,0.42)';
+      ctx.lineWidth = Math.max(1, 2 * s);
+      for (let i = 0; i <= size; i += cell) {
+        ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, size); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(size, i); ctx.stroke();
+      }
+    } else if (pattern === 'bazaar_fabric') {
+      // Woven Moroccan souk tapestry & striped canopy cloth
+      const stripe = 32 * s;
+      for (let y = 0; y < size; y += stripe) {
+        const idx = Math.round(y / stripe);
+        const isAcc = idx % 3 === 0;
+        const d = (rng() - 0.5) * 14;
+        ctx.fillStyle = isAcc
+          ? rgbStr(acc.r + d, acc.g + d, acc.b + d)
+          : rgbStr(base.r + d, base.g + d, base.b + d);
+        ctx.fillRect(0, y, size, stripe);
+        if (idx % 3 === 1) {
+          ctx.fillStyle = 'rgba(255,216,138,0.34)';
+          ctx.fillRect(0, y + stripe * 0.42, size, 4 * s);
+        }
+      }
+      // Subtle woven thread grain
+      ctx.fillStyle = 'rgba(18,12,10,0.12)';
+      for (let x = 0; x < size; x += 8 * s) ctx.fillRect(x, 0, 2 * s, size);
+    } else if (pattern === 'arab_cobble') {
+      // Moonlit desert limestone courtyard flagstones with worn warm sand grout
+      const rowH = 64 * s;
+      const colW = 96 * s;
+      ctx.fillStyle = rgbStr(base.r * 0.58, base.g * 0.56, base.b * 0.52);
+      ctx.fillRect(0, 0, size, size);
+      for (let r = 0; r * rowH < size; r++) {
+        const y = r * rowH;
+        const off = (r % 2) * (colW * 0.5);
+        for (let x = -colW; x < size + colW; x += colW) {
+          const d = (rng() - 0.5) * 20;
+          ctx.fillStyle = rgbStr(base.r + d, base.g + d * 0.95, base.b + d * 0.9);
+          ctx.fillRect(x + off + 3 * s, y + 3 * s, colW - 6 * s, rowH - 6 * s);
+        }
+      }
+      // Subtle turquoise/amber courtyard border inlay band
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.22);
+      ctx.fillRect(0, size * 0.48, size, 8 * s);
     }
 
     const tex = new T.CanvasTexture(c);
@@ -1141,6 +1211,10 @@
     return tex;
   }
 
+  function isLowEndMode() {
+    return isSoftGl() || (typeof isLowEndGpu !== 'undefined' && isLowEndGpu) || (typeof window !== 'undefined' && window.__velocityGfxProfile && window.__velocityGfxProfile.resolved === 'low');
+  }
+
   function getMat(pattern, baseHex, opts) {
     const T = getTHREE();
     const o = opts || {};
@@ -1149,16 +1223,15 @@
     const tileSize = o.tileSize != null ? o.tileSize : 6;
     const accentHex = o.accentHex != null ? o.accentHex : baseHex;
     const seed = o.seed || 1;
+    const useLambert = Boolean(isLowEndMode() && T && typeof T.MeshLambertMaterial === 'function');
     const emKey = o.emissive != null ? `${o.emissive}:${o.emissiveIntensity != null ? o.emissiveIntensity : 0.7}` : '0';
-    const key = `${pattern}:${baseHex}:${accentHex}:${roughness.toFixed(2)}:${metalness.toFixed(2)}:${tileSize}:${o.opacity || 1}:${seed}:${emKey}`;
+    const key = `${useLambert ? 'L' : 'S'}:${pattern}:${baseHex}:${accentHex}:${roughness.toFixed(2)}:${metalness.toFixed(2)}:${tileSize}:${o.opacity || 1}:${seed}:${emKey}`;
     if (_matCache.has(key)) return _matCache.get(key);
 
     const tex = (pattern && pattern !== 'solid') ? buildValorantTexture(pattern, baseHex, accentHex, seed) : null;
-    const matCfg = {
-      color: tex ? 0xffffff : baseHex,
-      roughness,
-      metalness
-    };
+    const matCfg = useLambert
+      ? { color: tex ? 0xffffff : baseHex }
+      : { color: tex ? 0xffffff : baseHex, roughness, metalness };
     if (tex) matCfg.map = tex;
     if (o.opacity != null && o.opacity < 0.99) {
       matCfg.transparent = true;
@@ -1174,7 +1247,7 @@
       _matCache.set(key, stub);
       return stub;
     }
-    const mat = new T.MeshStandardMaterial(matCfg);
+    const mat = useLambert ? new T.MeshLambertMaterial(matCfg) : new T.MeshStandardMaterial(matCfg);
     mat.userData = mat.userData || {};
     if (tex) mat.userData.tileSize = tileSize;
     _matCache.set(key, mat);
@@ -1193,16 +1266,75 @@
     const sunColor = s.sun || '#fff4d2';
     const isNight = !!s.night;
     const isSplitSunset = !!s.splitSunset;
+    const isStarryDesert = !!s.starryDesertNight;
 
     let mat;
     if (hasCanvas2D()) {
       const c = document.createElement('canvas');
-      c.width = isSplitSunset ? 1024 : 512;
-      c.height = isSplitSunset ? 512 : 256;
+      c.width = (isSplitSunset || isStarryDesert) ? 1024 : 512;
+      c.height = (isSplitSunset || isStarryDesert) ? 512 : 256;
       const ctx = c.getContext('2d');
       const W = c.width, H = c.height;
 
-      if (isSplitSunset) {
+      if (isStarryDesert) {
+        // Deep moonlit Arabian night sky: indigo zenith -> sapphire dusk -> warm amber-dusted medina horizon
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0.0, '#070b1a');
+        grad.addColorStop(0.24, '#0f1834');
+        grad.addColorStop(0.42, '#1d284a');
+        grad.addColorStop(0.50, '#362d46');
+        grad.addColorStop(0.56, '#28202c');
+        grad.addColorStop(1.0, '#12101a');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 260 crisp desert stars across the upper dome (bright clear desert air!)
+        const sRng = seededRng(54321);
+        for (let i = 0; i < 260; i++) {
+          const sx = sRng() * W;
+          const sy = (0.02 + sRng() * 0.42) * H;
+          const alt = Math.max(0, 1 - sy / (0.45 * H));
+          const alpha = alt * (0.35 + sRng() * 0.65);
+          const rad = 0.6 + sRng() * 1.45;
+          ctx.fillStyle = i % 7 === 0
+            ? `rgba(255,226,184,${alpha.toFixed(2)})`
+            : `rgba(220,236,255,${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Subtle high moonlit desert cloud wisps
+        for (let i = 0; i < 18; i++) {
+          const cx = ((i * 97 + 44) % (W - 60)) + 30;
+          const cy = H * (0.24 + (i % 5) * 0.04);
+          const cw = 68 + (i % 4) * 34;
+          const ch = 7 + (i % 3) * 5;
+          ctx.fillStyle = 'rgba(130,162,216,0.11)';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Soft warm amber medina bounce glow along the horizon ring
+        const horGlow = ctx.createLinearGradient(0, H * 0.44, 0, H * 0.56);
+        horGlow.addColorStop(0.0, 'rgba(255,168,86,0)');
+        horGlow.addColorStop(0.55, 'rgba(240,148,74,0.16)');
+        horGlow.addColorStop(1.0, 'rgba(20,16,24,0)');
+        ctx.fillStyle = horGlow;
+        ctx.fillRect(0, H * 0.44, W, H * 0.12);
+
+        // Radiant silver-ivory full desert moon high over the northern minarets
+        const mx = W * 0.72, my = H * 0.21;
+        const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 92);
+        mg.addColorStop(0.0, '#fffcf2');
+        mg.addColorStop(0.16, 'rgba(232,242,255,0.92)');
+        mg.addColorStop(0.38, 'rgba(156,196,248,0.34)');
+        mg.addColorStop(0.75, 'rgba(84,122,188,0.10)');
+        mg.addColorStop(1.0, 'rgba(18,28,58,0)');
+        ctx.fillStyle = mg;
+        ctx.fillRect(mx - 96, my - 96, 192, 192);
+      } else if (isSplitSunset) {
         // Directional Alpine Split Sunset (South/SW +Z = warm golden-peach alpenglow; North/NE -Z = deep starry twilight!)
         // In Three.js SphereGeometry: u=0.25 -> +Z (South Ski Lodge), u=0.75 -> -Z (North Radar Base), seamless at u=0/1!
         const stripW = 4;
@@ -1346,14 +1478,17 @@
       const safeW = Math.max(0.25, w || 4);
       const safeH = Math.max(0.25, h || 2);
       const aspect = Math.max(0.5, Math.min(12.0, safeW / safeH));
-      let ch = 256;
+      const lowEnd = isLowEndMode();
+      let ch = lowEnd ? 128 : 256;
+      const maxCw = lowEnd ? 1024 : 2048;
+      const minCw = lowEnd ? 128 : 256;
       let cw = Math.round(ch * aspect);
-      if (cw > 2048) {
-        cw = 2048;
-        ch = Math.max(128, Math.round(cw / aspect));
-      } else if (cw < 256) {
-        cw = 256;
-        ch = Math.min(512, Math.round(cw / aspect));
+      if (cw > maxCw) {
+        cw = maxCw;
+        ch = Math.max(lowEnd ? 64 : 128, Math.round(cw / aspect));
+      } else if (cw < minCw) {
+        cw = minCw;
+        ch = Math.min(lowEnd ? 256 : 512, Math.round(cw / aspect));
       }
       const c = document.createElement('canvas');
       c.width = cw;
@@ -1414,18 +1549,28 @@
       }
       const tex = new T.CanvasTexture(c);
       tex.colorSpace = T.SRGBColorSpace;
-      tex.anisotropy = 4;
+      tex.anisotropy = lowEnd ? 1 : 4;
+      const useLambertSign = Boolean(lowEnd && typeof T.MeshLambertMaterial === 'function');
       if (isNeon) {
-        faceMat = new T.MeshStandardMaterial({
-          map: tex,
-          emissive: 0xffffff,
-          emissiveMap: tex,
-          emissiveIntensity: o.emissiveIntensity != null ? o.emissiveIntensity : 1.35,
-          roughness: 0.34,
-          metalness: 0.08
-        });
+        faceMat = useLambertSign
+          ? new T.MeshLambertMaterial({
+              map: tex,
+              emissive: 0xffffff,
+              emissiveMap: tex,
+              emissiveIntensity: o.emissiveIntensity != null ? o.emissiveIntensity : 1.35
+            })
+          : new T.MeshStandardMaterial({
+              map: tex,
+              emissive: 0xffffff,
+              emissiveMap: tex,
+              emissiveIntensity: o.emissiveIntensity != null ? o.emissiveIntensity : 1.35,
+              roughness: 0.34,
+              metalness: 0.08
+            });
       } else {
-        faceMat = new T.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0.08 });
+        faceMat = useLambertSign
+          ? new T.MeshLambertMaterial({ map: tex })
+          : new T.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0.08 });
       }
     } else {
       faceMat = getMat('solid', 0x21455c, { roughness: 0.72 });

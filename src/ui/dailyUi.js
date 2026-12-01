@@ -84,15 +84,29 @@ async function hydrateCloudInventoryForUser(user){
       }
     );
 
+    const prevInv=window.activeInventory;
+    const prevGlove=prevInv?KnivesSystem.getEquippedGlove(prevInv):null;
+    const prevKnife=prevInv?KnivesSystem.getEquippedKnife(prevInv):null;
+    const prevWepEq=prevInv&&prevInv.equippedWeapons?JSON.stringify(prevInv.equippedWeapons):'';
+
     const purgedDevCount=Number(merged.removedDevCount)||0;
     window.activeInventory=KnivesSystem.saveLocal(
       merged.inventory,
       undefined,
       purgedDevCount>0?{allowBackupReset:true}:undefined
     );
-    ViewmodelSystem.equipGlove(KnivesSystem.getEquippedGlove(window.activeInventory));
-    ViewmodelSystem.equipKnife(KnivesSystem.getEquippedKnife(window.activeInventory),false);
-    syncEquippedWeaponsToViewmodel();
+    const nextGlove=KnivesSystem.getEquippedGlove(window.activeInventory);
+    const nextKnife=KnivesSystem.getEquippedKnife(window.activeInventory);
+    const nextWepEq=window.activeInventory&&window.activeInventory.equippedWeapons?JSON.stringify(window.activeInventory.equippedWeapons):'';
+    if(!prevGlove||!nextGlove||prevGlove.id!==nextGlove.id||prevGlove.finishId!==nextGlove.finishId){
+      ViewmodelSystem.equipGlove(nextGlove);
+    }
+    if(!prevKnife||!nextKnife||prevKnife.id!==nextKnife.id||prevKnife.finishId!==nextKnife.finishId){
+      ViewmodelSystem.equipKnife(nextKnife,false);
+    }
+    if(prevWepEq!==nextWepEq){
+      syncEquippedWeaponsToViewmodel();
+    }
     updateArmoryBadges();
     if(armoryPanelEl.style.display!=='none'){
       if(activeArmoryTab==='cases')renderArmoryCases();
@@ -110,32 +124,27 @@ async function hydrateCloudInventoryForUser(user){
       }
     }
 
-    for(const k of merged.missingInCloud.knives){
-      try{
-        const r=await window.DailyBackend.saveCloudKnife(k,window.activeInventory);
-        if(!r||!r.saved)allCloudOpsOk=false;
-      }catch(err){
-        allCloudOpsOk=false;
-        console.warn('Cloud knife backfill failed:',k.id,err);
-      }
-    }
-    for(const g of merged.missingInCloud.gloves){
-      try{
-        const r=await window.DailyBackend.saveCloudGlove(g,window.activeInventory);
-        if(!r||!r.saved)allCloudOpsOk=false;
-      }catch(err){
-        allCloudOpsOk=false;
-        console.warn('Cloud glove backfill failed:',g.id,err);
-      }
-    }
-    for(const w of merged.missingInCloud.weapons){
-      try{
-        const r=await window.DailyBackend.saveCloudWeapon(w,window.activeInventory);
-        if(!r||!r.saved)allCloudOpsOk=false;
-      }catch(err){
-        allCloudOpsOk=false;
-        console.warn('Cloud weapon backfill failed:',w.id,err);
-      }
+    const backfillTasks=[];
+    for(const k of merged.missingInCloud.knives)backfillTasks.push({kind:'knife',item:k});
+    for(const g of merged.missingInCloud.gloves)backfillTasks.push({kind:'glove',item:g});
+    for(const w of merged.missingInCloud.weapons)backfillTasks.push({kind:'weapon',item:w});
+
+    const BACKFILL_BATCH_SIZE=10;
+    for(let i=0;i<backfillTasks.length;i+=BACKFILL_BATCH_SIZE){
+      const batch=backfillTasks.slice(i,i+BACKFILL_BATCH_SIZE);
+      await Promise.all(batch.map(async(task)=>{
+        try{
+          const r=task.kind==='weapon'
+            ?await window.DailyBackend.saveCloudWeapon(task.item,window.activeInventory)
+            :task.kind==='glove'
+              ?await window.DailyBackend.saveCloudGlove(task.item,window.activeInventory)
+              :await window.DailyBackend.saveCloudKnife(task.item,window.activeInventory);
+          if(!r||!r.saved)allCloudOpsOk=false;
+        }catch(err){
+          allCloudOpsOk=false;
+          console.warn(`Cloud ${task.kind} backfill failed:`,task.item&&task.item.id,err);
+        }
+      }));
     }
 
     // Reconcile any locally-sold items or leaked dev_* sandbox items in fast concurrent batches
@@ -289,11 +298,29 @@ async function hydrateCloudLoadoutsForUser(user){
       updateLoadoutsSyncLabel('LOCAL FALLBACK');
       return;
     }
+    const prevActiveLoadoutSig=(()=>{
+      try{
+        const cur=window.activeLoadouts;
+        const idx=cur?cur.activeIndex:0;
+        const slot=cur&&cur.loadouts?cur.loadouts[idx]:null;
+        return JSON.stringify({idx,slot});
+      }catch(_){return '';}
+    })();
     const localDirty=typeof LoadoutsSystem.isLocalDirty==='function'&&LoadoutsSystem.isLocalDirty();
     const mergedState=LoadoutsSystem.mergeLoadoutStates(window.activeLoadouts,cloudDoc,{localDirty});
     window.activeLoadouts=LoadoutsSystem.saveLocal(mergedState,undefined,{markDirty:localDirty});
     selectedLoadoutIdx=window.activeLoadouts.activeIndex;
-    applyActiveLoadoutToRuntime({keepSlot:true});
+    const nextActiveLoadoutSig=(()=>{
+      try{
+        const cur=window.activeLoadouts;
+        const idx=cur?cur.activeIndex:0;
+        const slot=cur&&cur.loadouts?cur.loadouts[idx]:null;
+        return JSON.stringify({idx,slot});
+      }catch(_){return '';}
+    })();
+    if(nextActiveLoadoutSig!==prevActiveLoadoutSig){
+      applyActiveLoadoutToRuntime({keepSlot:true});
+    }
     renderQuickLoadoutStrips();
     if(loadoutsPanelEl&&loadoutsPanelEl.style.display!=='none'){
       if(gunsmithMode)renderGunsmith();

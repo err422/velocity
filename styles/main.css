@@ -6870,7 +6870,6 @@
   min-width: min(560px, calc(100vw - 24px));
 }
 .tdm-top-bar.hidden,
-.uav-radar-wrap.hidden,
 .tdm-loadout-modal.hidden,
 .tdm-loadout-toast.hidden,
 .tdm-final-kill-banner.hidden,
@@ -6974,49 +6973,7 @@
   color: #38bdf8;
 }
 
-/* 2. Top-Left UAV Minimap Radar */
-.uav-radar-wrap {
-  position: fixed;
-  top: 52px;
-  left: 18px;
-  z-index: 21;
-  width: 176px;
-  padding: 5px 4px 4px;
-  border: 1px solid rgba(56, 189, 248, .32);
-  border-radius: 5px;
-  background: rgba(7, 13, 22, .90);
-  box-shadow: 0 10px 26px rgba(0, 0, 0, .52);
-  pointer-events: none;
-  font-variant-numeric: tabular-nums;
-}
-.uav-radar-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 0 4px 4px;
-  font-family: var(--font-display);
-  font-size: 9px;
-  font-weight: 800;
-  letter-spacing: .14em;
-}
-.uav-radar-title {
-  color: #94a3b8;
-}
-.uav-radar-status {
-  color: #38bdf8;
-}
-.uav-radar-status.sweep {
-  color: #34d399;
-}
-#uavRadarCanvas {
-  display: block;
-  width: 168px;
-  height: 168px;
-  border-radius: 3px;
-  border: 1px solid rgba(148, 163, 184, .18);
-}
-
-/* 3. Mid-Match Loadout Switcher Modal (L) */
+/* 2. Mid-Match Loadout Switcher Modal (L) */
 .tdm-loadout-modal {
   position: fixed;
   inset: 0;
@@ -7630,8 +7587,6 @@
 
 @media (max-width: 820px) {
   .tdm-top-bar { min-width: calc(100vw - 16px); padding: 5px 8px 9px; gap: 6px; }
-  .uav-radar-wrap { width: 136px; top: 48px; left: 10px; }
-  #uavRadarCanvas { width: 128px; height: 128px; }
   .cr-hero-rank { grid-template-columns: 1fr; }
   .cr-prestige-box { padding-left: 0; border-left: 0; padding-top: 10px; border-top: 1px solid rgba(148, 163, 184, .18); }
   .cr-kpi-grid { grid-template-columns: repeat(2, 1fr); }

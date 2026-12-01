@@ -3,7 +3,7 @@
 // rendered in stylized Valorant high-readability matte PBR materials with detailed interiors,
 // natural Titanfall wallrun/grapple architecture, zero jump pads/void gimmicks, and full horizon worlds.
 //
-// 1. MIRAGE CITADEL (arena_mirage)     — 196m x 184m Sun-Baked Desert Bazaar & Citadel
+// 1. MIRAGE CITADEL (arena_mirage)     — 185m x 165m Moonlit Night Arab Bazaar & Stepped Citadel
 // 2. SHOOT HOUSE    (arena_shoothouse) — 164m x 134m Tactical Military Killhouse
 // 3. HIGHRISE       (arena_highrise)   — 204m x 152m Skyscraper Rooftop Construction & Crane
 // 4. TERMINAL       (arena_terminal)   — 208m x 166m Modern Airport Concourse & Parked Airliner
@@ -26,6 +26,15 @@
     return null;
   }
 
+  function getMirageProps() {
+    if (root.MirageProps) return root.MirageProps;
+    if (typeof MirageProps !== 'undefined') return MirageProps;
+    if (typeof require === 'function') {
+      try { return require('./mirageProps.js'); } catch (_) {}
+    }
+    return null;
+  }
+
   function getBuilder(opts, themeId) {
     const o = opts || {};
     if (typeof createWorldBuilder === 'function') {
@@ -40,236 +49,589 @@
   }
 
   // =========================================================================
-  // MAP 3: MIRAGE CITADEL (arena_mirage) — 196m x 184m Desert Bazaar & Citadel
+  // MAP 3: MIRAGE CITADEL (arena_mirage) — 185m x 165m Night Arab Bazaar & Stepped Citadel
   // =========================================================================
   function buildArenaMirage(opts) {
     const wb = getBuilder(opts, 'mirage');
     const art = getArt();
+    const mp = getMirageProps();
 
     if (wb && art) {
-      art.addSkyDome(wb.group, {
-        top: '#2a72bf', mid: '#7cbbe8', horizon: '#f2e0c4', ground: '#c7a47a', sun: '#fff4cf'
-      });
+      // Deep moonlit indigo starry desert night sky + dark moonlit dune horizon
+      art.addSkyDome(wb.group, { starryDesertNight: true });
+      art.addDesertHorizon(wb, 146, 0x262234, 0x161422);
 
-      const stoneFloor = art.getMat('sandstone', 0xd8c3a0, { roughness: 0.90, tileSize: 8 });
-      const plasterWarm = art.getMat('stucco', 0xe5d3b5, { roughness: 0.86, tileSize: 6 });
-      const plasterOchre = art.getMat('stucco', 0xd4a973, { roughness: 0.86, tileSize: 6 });
-      const brickTerra = art.getMat('brick', 0xb86646, { roughness: 0.86, tileSize: 4 });
-      const cobaltTrim = art.getMat('solid', 0x32739e, { roughness: 0.72, metalness: 0.1 });
-      const woodMat = art.getMat('wood', 0x8a6443, { roughness: 0.86, tileSize: 4 });
-      const darkStone = art.getMat('sandstone', 0x8f775c, { roughness: 0.88, tileSize: 6 });
+      // Shared cached Night Arab Bazaar material palette (auto-Lambert on Chromebook/Low preset!)
+      const mats = {
+        sandstoneWall: art.getMat('sandstone', 0xc9ae89, { roughness: 0.88, tileSize: 6 }),
+        plasterWarm: art.getMat('stucco', 0xd8bfa0, { roughness: 0.86, tileSize: 6 }),
+        plasterOchre: art.getMat('stucco', 0xc29362, { roughness: 0.86, tileSize: 6 }),
+        cobbleFloor: art.getMat('arab_cobble', 0x9b8c7d, { roughness: 0.88, tileSize: 7 }),
+        darkStone: art.getMat('sandstone', 0x625852, { roughness: 0.88, tileSize: 5 }),
+        brickTerra: art.getMat('brick', 0x9c553b, { roughness: 0.86, tileSize: 4 }),
+        woodDark: art.getMat('wood', 0x5c3e28, { roughness: 0.86, tileSize: 4 }),
+        woodWarm: art.getMat('wood', 0x875c3a, { roughness: 0.84, tileSize: 4 }),
+        zelligeCobalt: art.getMat('zellige', 0x276ea8, { roughness: 0.62, metalness: 0.14, tileSize: 3 }),
+        zelligeTurquoise: art.getMat('zellige', 0x22999e, { roughness: 0.58, metalness: 0.15, tileSize: 3 }),
+        fabricCrimson: art.getMat('bazaar_fabric', 0xa6342e, { roughness: 0.90, tileSize: 4 }),
+        fabricSaffron: art.getMat('bazaar_fabric', 0xcf8c2b, { roughness: 0.90, tileSize: 4 }),
+        fabricCobalt: art.getMat('bazaar_fabric', 0x2a5687, { roughness: 0.90, tileSize: 4 }),
+        brass: art.getMat('solid', 0xc89a4a, { roughness: 0.36, metalness: 0.65 }),
+        lanternGlow: art.getMat('solid', 0xffd27a, { roughness: 0.25, emissive: 0xffa834, emissiveIntensity: 1.6 }),
+        windowWarm: art.getMat('solid', 0xffbb66, { roughness: 0.3, emissive: 0xff9430, emissiveIntensity: 1.25 }),
+        waterGlow: art.getMat('solid', 0x25a9b8, { roughness: 0.18, metalness: 0.2, emissive: 0x0e6e82, emissiveIntensity: 0.92 }),
+        glassDark: art.getMat('solid', 0x162436, { roughness: 0.18, metalness: 0.65 }),
+        palmLeaf: art.getMat('solid', 0x29563c, { roughness: 0.86 })
+      };
 
-      art.addDesertHorizon(wb, 136, 0xd8b88c, 0xb88b60);
+      // =======================================================================
+      // 1. THREE STEPPED TERRACE SLABS (185m x 165m: x = -92.5..+92.5, z = -82.5..+82.5)
+      //    Tier 1 (y=0.0): South Medina Gatehouse (z = +42..+82.5)
+      //    Tier 2 (y=2.4): Central Spice Bazaar (z = -44..+26)
+      //    Tier 3 (y=5.0): North Citadel Keep (z = -82.5..-54)
+      // =======================================================================
 
-      // Main 196m x 184m sandstone compound slab (x: -98..+98, z: -92..+92)
-      wb.addBox(0, -0.5, 0, 196, 1.0, 184, stoneFloor, true);
+      // --- TIER 1: South Medina Gatehouse & Lower Souk Plaza (y = 0.0, z = +42..+82.5) ---
+      wb.addBox(0, -0.5, 62.25, 185.0, 1.0, 40.5, mats.cobbleFloor, true);
 
-      // Perimeter fortified citadel walls (E/W trimmed so 4 corners NEVER Z-fight!)
-      wb.addBox(0, 4.2, -91.5, 196, 8.4, 1.2, plasterWarm, true);
-      wb.addBox(0, 4.2, 91.5, 196, 8.4, 1.2, plasterWarm, true);
-      wb.addBox(-97.5, 4.2, 0, 1.2, 8.4, 181.6, plasterWarm, true);
-      wb.addBox(97.5, 4.2, 0, 1.2, 8.4, 181.6, plasterWarm, true);
+      // --- TIER 1 -> TIER 2 TRANSITION (z = +42 -> +26, y = 0.0 -> 2.4, gentle 8.5 deg ramps) ---
+      wb.addRamp([-62.0, 0.0, 42.0], [-62.0, 2.4, 26.0], 14.0, mats.sandstoneWall, 0.9); // West Souk Avenue
+      wb.addRamp([0.0, 0.0, 42.0], [0.0, 2.4, 26.0], 20.0, mats.sandstoneWall, 0.9);     // Grand Medina Central Ramp
+      wb.addRamp([62.0, 0.0, 42.0], [62.0, 2.4, 26.0], 14.0, mats.sandstoneWall, 0.9);   // East Palace Approach
+      // Solid sandstone retaining terrace wings sealing cleanly between the 3 South ramps (top = 2.4)
+      wb.addBox(-80.75, 0.7, 34.0, 23.5, 3.4, 16.0, mats.sandstoneWall, true);
+      wb.addBox(-32.5, 0.7, 34.0, 45.0, 3.4, 16.0, mats.sandstoneWall, true);
+      wb.addBox(32.5, 0.7, 34.0, 45.0, 3.4, 16.0, mats.sandstoneWall, true);
+      wb.addBox(80.75, 0.7, 34.0, 23.5, 3.4, 16.0, mats.sandstoneWall, true);
+      // Carved waist-high sandstone terrace balustrades overlooking Lower Souk Plaza
+      wb.addBox(-32.5, 2.98, 41.6, 43.0, 1.16, 0.55, mats.plasterOchre, true);
+      wb.addBox(32.5, 2.98, 41.6, 43.0, 1.16, 0.55, mats.plasterOchre, true);
 
-      // Natural architectural wallrun shear walls on Mid & Outer flanks
-      art.addWallrunShearWall(wb, -30, 0, 18, 28, 5.2, 0, 0xd4c2a5, 0x32739e);
-      art.addWallrunShearWall(wb, 30, 0, -6, 28, 5.2, 0, 0xd4c2a5, 0xd66b3a);
+      // --- TIER 2: Central Bazaar Deck (y = 2.4, top = 2.4, sy = 1.0, cy = 1.9) ---
+      // Strictly non-overlapping partition around Sunken Aqueduct, 3 Exit Stairs, B-Apps Tunnel & Vent Drop!
+      // Band A (z = -44..-14) split around Sniper Arch Vent Drop (x = -12..-7, z = -25.4..-20.6)
+      wb.addBox(-52.25, 1.9, -29.0, 80.5, 1.0, 30.0, mats.cobbleFloor, true);
+      wb.addBox(42.75, 1.9, -29.0, 99.5, 1.0, 30.0, mats.cobbleFloor, true);
+      wb.addBox(-9.5, 1.9, -34.7, 5.0, 1.0, 18.6, mats.cobbleFloor, true);
+      wb.addBox(-9.5, 1.9, -17.3, 5.0, 1.0, 6.6, mats.cobbleFloor, true);
+      // Band B (z = -14..-4) flanking Sunken Aqueduct trench (x = -38..+42) & B-Apps Tunnel (x = -53.5..-47.5)
+      wb.addBox(-73.0, 1.9, -9.0, 39.0, 1.0, 10.0, mats.cobbleFloor, true);
+      wb.addBox(-46.25, 1.9, -9.0, 2.5, 1.0, 10.0, mats.cobbleFloor, true);
+      wb.addBox(-41.5, 1.9, -13.0, 7.0, 1.0, 2.0, mats.cobbleFloor, true);
+      wb.addBox(-41.5, 1.9, -5.0, 7.0, 1.0, 2.0, mats.cobbleFloor, true);
+      wb.addBox(45.5, 1.9, -13.0, 7.0, 1.0, 2.0, mats.cobbleFloor, true);
+      wb.addBox(45.5, 1.9, -5.0, 7.0, 1.0, 2.0, mats.cobbleFloor, true);
+      wb.addBox(70.75, 1.9, -9.0, 43.5, 1.0, 10.0, mats.cobbleFloor, true);
+      // Band C (z = -4..+3) flanking B-Apps Tunnel (x = -53.5..-47.5) & Aqueduct Center-South Stair (x = +9..+15, z = -4..+2.5)
+      wb.addBox(-73.0, 1.9, -0.5, 39.0, 1.0, 7.0, mats.cobbleFloor, true);
+      wb.addBox(-19.25, 1.9, -0.5, 56.5, 1.0, 7.0, mats.cobbleFloor, true);
+      wb.addBox(12.0, 1.9, 2.75, 6.0, 1.0, 0.5, mats.cobbleFloor, true);
+      wb.addBox(53.75, 1.9, -0.5, 77.5, 1.0, 7.0, mats.cobbleFloor, true);
+      // Band D (z = +3..+26) continuous South Bazaar deck
+      wb.addBox(0.0, 1.9, 14.5, 185.0, 1.0, 23.0, mats.cobbleFloor, true);
 
-      // -----------------------------------------------------------------------
-      // WEST LANE: 2-Story B-Apartments + B-Site Courtyard + Market Shop
-      // -----------------------------------------------------------------------
-      // Enterable 2-Story Apartments (parapetH: 0 on 1st floor so nothing stabs through 2nd floor!)
-      wb.addBuilding(-72, 0, 18, 28, 5.2, 46, {
-        wallMat: plasterWarm, floorMat: stoneFloor, roofMat: woodMat, trimMat: brickTerra,
+      // --- TIER 2 -> TIER 3 TRANSITION (z = -44 -> -54, y = 2.4 -> 5.0, smooth 14.5 deg ramps) ---
+      wb.addRamp([-56.0, 2.4, -44.0], [-56.0, 5.0, -54.0], 12.0, mats.sandstoneWall, 0.9); // West Market Ascent
+      wb.addRamp([0.0, 2.4, -44.0], [0.0, 5.0, -54.0], 16.0, mats.sandstoneWall, 0.9);     // Center Citadel Ramp
+      wb.addRamp([56.0, 2.4, -44.0], [56.0, 5.0, -54.0], 12.0, mats.sandstoneWall, 0.9);   // East A-Site Ascent
+      // Solid sandstone retaining terrace wings sealing between the 3 North ramps (top = 5.0)
+      wb.addBox(-77.25, 3.2, -49.0, 30.5, 3.6, 10.0, mats.sandstoneWall, true);
+      wb.addBox(-29.0, 3.2, -49.0, 42.0, 3.6, 10.0, mats.sandstoneWall, true);
+      wb.addBox(29.0, 3.2, -49.0, 42.0, 3.6, 10.0, mats.sandstoneWall, true);
+      wb.addBox(77.25, 3.2, -49.0, 30.5, 3.6, 10.0, mats.sandstoneWall, true);
+      // Carved sandstone balustrades overlooking Central Bazaar from Citadel terrace rim
+      wb.addBox(-29.0, 5.58, -44.3, 40.0, 1.16, 0.55, mats.zelligeCobalt, true);
+      wb.addBox(29.0, 5.58, -44.3, 40.0, 1.16, 0.55, mats.zelligeCobalt, true);
+
+      // --- TIER 3: North Citadel Keep Courtyard (y = 5.0, z = -82.5..-54.0) ---
+      wb.addBox(0, 4.5, -68.25, 185.0, 1.0, 28.5, mats.cobbleFloor, true);
+
+      // =======================================================================
+      // 2. FORTIFIED PERIMETER CITADEL WALLS (185m x 165m, Zero Corner Z-Fighting)
+      // =======================================================================
+      wb.addBox(0, 9.5, -82.0, 185.0, 10.2, 1.2, mats.sandstoneWall, true); // North Citadel Wall
+      wb.addBox(0, 4.6, 82.0, 185.0, 9.2, 1.2, mats.sandstoneWall, true);   // South Medina Wall
+      wb.addBox(-92.0, 6.8, 0, 1.2, 13.6, 162.8, mats.plasterWarm, true);   // West Medina Wall
+      wb.addBox(92.0, 6.8, 0, 1.2, 13.6, 162.8, mats.plasterWarm, true);    // East Medina Wall
+      // Decorative cobalt zellige perimeter cornice accent strips
+      wb.addBox(0, 13.2, -81.25, 182.0, 0.75, 0.25, mats.zelligeCobalt, false);
+      wb.addBox(-91.25, 10.8, 0, 0.25, 0.75, 160.0, mats.zelligeTurquoise, false);
+      wb.addBox(91.25, 10.8, 0, 0.25, 0.75, 160.0, mats.zelligeTurquoise, false);
+
+      // =======================================================================
+      // 3. ALL 5 SIGNATURE ARAB BAZAAR LANDMARKS & VAULTED CISTERN UNDERPASS
+      // =======================================================================
+      if (mp) {
+        mp.buildMedinaGatehouse(wb, mats);
+        mp.buildTwinMinarets(wb, mats);
+        mp.buildOctagonalFountain(wb, mats, 0, 2.4, 10.0);
+        mp.buildSunkenAqueduct(wb, mats);
+        mp.buildWoodenSkybridge(wb, mats);
+        mp.buildCisternUnderpass(wb, mats);
+      }
+
+      // =======================================================================
+      // 4. ALL 6 CLOSE-QUARTERS INDOOR SPACES & ELEVATED MID SNIPER FORTRESS ARCH
+      // =======================================================================
+
+      // --- SPACE 1: Two-Story B-Apartments & Carpet Weaver Loft (x = -66, z = +14, y = 2.4 & 7.6) ---
+      wb.addBuilding(-66, 2.4, 14, 24, 5.2, 34, {
+        wallMat: mats.plasterWarm, floorMat: mats.cobbleFloor, roofMat: mats.woodDark, trimMat: mats.brickTerra,
         parapetH: 0,
         doors: [
           { side: 'S', offset: 0, width: 5.0, height: 4.2 },
-          { side: 'E', offset: 8, width: 4.6, height: 4.0 },
+          { side: 'E', offset: -2, width: 4.8, height: 4.0 },
           { side: 'N', offset: 0, width: 5.0, height: 4.2 }
         ],
-        windows: [{ side: 'E', offset: -8, width: 5.6, sillH: 1.24, headH: 3.7 }]
+        windows: [{ side: 'E', offset: 8, width: 5.4, sillH: 1.24, headH: 3.7 }]
       });
-      // Apartments 2nd floor overlooking B-Site Courtyard!
-      wb.addBuilding(-72, 5.2, 10, 26, 5.0, 34, {
-        wallMat: plasterOchre, floorMat: woodMat, roofMat: brickTerra, trimMat: cobaltTrim,
+      wb.addBuilding(-66, 7.6, 12, 24, 4.8, 28, {
+        wallMat: mats.plasterOchre, floorMat: mats.woodDark, roofMat: mats.brickTerra, trimMat: mats.zelligeCobalt,
         doors: [
-          { side: 'N', offset: 0, width: 5.4, height: 4.0 }, // B-Apps Balcony Exit!
+          { side: 'N', offset: 0, width: 5.6, height: 4.0 },  // Out onto B-Apps Balcony overlooking B-Site!
+          { side: 'E', offset: -2, width: 4.8, height: 4.0 }, // Direct onto Wooden Mashrabiya Skybridge!
           { side: 'S', offset: 0, width: 4.8, height: 4.0 }
         ],
         windows: [
-          { side: 'N', offset: -7.5, width: 4.6, sillH: 1.24, headH: 3.6 },
-          { side: 'E', offset: -4, width: 5.4, sillH: 1.24, headH: 3.6 }
+          { side: 'N', offset: -7.5, width: 4.4, sillH: 1.24, headH: 3.5 },
+          { side: 'E', offset: 7.5, width: 4.6, sillH: 1.24, headH: 3.5 }
         ]
       });
-      // Wide smooth stairs into Apartments 2nd floor + B-Balcony cleanly outside 1st floor north face (z = -5.2)
-      wb.addStaircase(-72, 0.0, 48, -72, 5.2, 27.4, 4.6, stoneFloor);
-      wb.addBox(-72, 4.9, -11.4, 22, 0.58, 7.6, woodMat, true); // B-Apps Balcony deck
-      wb.addBox(-72, 5.2 + 0.63, -15.0, 12, 1.24, 0.4, cobaltTrim, true); // Balcony headglitch rail
-      wb.addStaircase(-82, 0.0, -24, -82, 5.2, -15.3, 4.2, stoneFloor);
+      // B-Apps South Staircase up to 2nd Floor + North Balcony Deck & B-Site Staircase
+      wb.addStaircase(-66, 2.4, 38.5, -66, 7.6, 26.2, 4.4, mats.sandstoneWall);
+      wb.addBox(-66, 7.36, -6.2, 20.0, 0.48, 8.2, mats.woodWarm, true);
+      wb.addBox(-66, 8.22, -10.1, 11.5, 1.24, 0.36, mats.zelligeTurquoise, true);
+      wb.addStaircase(-77, 2.4, -18.5, -77, 7.6, -10.3, 4.0, mats.sandstoneWall);
 
-      // B-Site Courtyard (x = -70, z = -40): Pillar arches, Van cover, Bench & Market Shop
-      art.addSignBoard(wb, -96.5, 4.4, -40, 7.5, 3.2, Math.PI * 0.5, '#2b5e82', '#f7f1e3', 'SITE B', 'BAZAAR');
-      wb.addBox(-66, 2.2, -40, 3.4, 4.4, 3.4, brickTerra, true); // B-Site central pillar
-      wb.addBox(-78, 0.64, -56, 7.6, 1.28, 2.2, darkStone, true); // Bench headglitch
-      art.addRetroSedan(wb, -56, -24, 0.35, 0x3b7a8c); // Iconic B-Van / Truck cover!
-      // Market Shop linking CT-Spawn to B-Site
-      wb.addBuilding(-42, 0, -56, 24, 5.2, 24, {
-        wallMat: plasterWarm, floorMat: stoneFloor, roofMat: darkStone, trimMat: cobaltTrim,
+      // --- SPACE 2: Covered Spice Hall & Market Shop Arcade (x = -46, z = -34, y = 2.4) ---
+      wb.addBuilding(-46, 2.4, -34, 22, 5.2, 22, {
+        wallMat: mats.plasterWarm, floorMat: mats.cobbleFloor, roofMat: mats.sandstoneWall, trimMat: mats.zelligeCobalt,
         doors: [
-          { side: 'W', offset: 2, width: 4.8, height: 4.0 },
-          { side: 'N', offset: 0, width: 4.8, height: 4.0 },
-          { side: 'E', offset: -2, width: 4.6, height: 4.0 }
+          { side: 'W', offset: 0, width: 5.0, height: 4.2 },
+          { side: 'N', offset: 0, width: 5.0, height: 4.2 },
+          { side: 'E', offset: 0, width: 4.8, height: 4.2 },
+          { side: 'S', offset: 0, width: 5.0, height: 4.2 }
         ],
-        windows: [{ side: 'W', offset: -6, width: 4.6, sillH: 1.24, headH: 3.6 }]
+        windows: [{ side: 'W', offset: -6.5, width: 4.2, sillH: 1.24, headH: 3.5 }]
       });
+      // Walkable exterior staircase up to playable Spice Hall Roof Terrace (y = 7.6)
+      wb.addStaircase(-59.2, 2.4, -22.5, -59.2, 7.6, -34.0, 3.8, mats.sandstoneWall);
+      // Elevated Sandstone Catwalk connecting Spice Hall Roof (x = -35, y = 7.6) -> Sniper Arch West (x = -15.8, y = 6.8)!
+      wb.addRamp([-35.0, 7.6, -29.0], [-15.8, 6.8, -29.0], 4.2, mats.sandstoneWall, 0.6);
+      wb.addBox(-25.4, 7.8, -31.2, 18.6, 1.0, 0.32, mats.plasterOchre, true);
+      wb.addBox(-25.4, 7.8, -26.8, 18.6, 1.0, 0.32, mats.plasterOchre, true);
 
-      // -----------------------------------------------------------------------
-      // CENTER LANE: Top Mid, Mid Boxes, Sniper's Nest Window, Catwalk & Connector
-      // -----------------------------------------------------------------------
-      // Top Mid stacked cover boxes (textbook Mirage mid duels!)
-      wb.addBox(-6, 0.64, 30, 5.6, 1.28, 3.2, woodMat, true);
-      wb.addBox(8, 1.35, 22, 4.2, 2.7, 4.2, woodMat, true);
-      wb.addBox(-14, 0.64, -4, 4.6, 1.28, 4.6, darkStone, true);
-      wb.addBox(12, 0.64, 2, 5.2, 1.28, 2.4, plasterOchre, true);
+      // --- SPACE 3: Elevated Fortress Arch Mid Sniper Window (x = 0, z = -28, y = 6.8) ---
+      // Monumental twin sandstone arch piers (open 19.3m wide ground archway underneath!)
+      wb.addBox(-14.2, 4.6, -27.8, 3.2, 4.4, 14.4, mats.darkStone, true);
+      wb.addBox(14.2, 4.6, -27.8, 3.2, 4.4, 14.4, mats.darkStone, true);
+      // Upper Sniper Chamber floor at y = 6.8 split cleanly around Flanking Vent Drop hole (x = -12..-7, z = -25.4..-20.6)!
+      wb.addBox(-13.9, 6.55, -27.8, 3.8, 0.5, 14.4, mats.sandstoneWall, true);
+      wb.addBox(-9.5, 6.55, -30.2, 5.0, 0.5, 9.6, mats.sandstoneWall, true);
+      wb.addBox(4.4, 6.55, -27.8, 22.8, 0.5, 14.4, mats.sandstoneWall, true);
+      // South Sniper Window wall (commanding view down Mid Spice Bazaar & Octagonal Fountain!)
+      wb.addBox(-10.65, 9.2, -20.8, 10.3, 4.8, 0.55, mats.plasterOchre, true); // West solid flank
+      wb.addBox(10.65, 9.2, -20.8, 10.3, 4.8, 0.55, mats.plasterOchre, true);  // East solid flank
+      wb.addBox(0.0, 7.42, -20.8, 11.0, 1.24, 0.55, mats.zelligeCobalt, true); // Sniper Window sill
+      wb.addBox(0.0, 11.05, -20.8, 11.0, 1.1, 0.55, mats.plasterOchre, true);  // Sniper Window lintel
+      // North Sniper Chamber wall with North Citadel ramp doorway (x = +7..+13)
+      wb.addBox(-4.4, 9.2, -34.8, 22.8, 4.8, 0.55, mats.plasterOchre, true);
+      wb.addBox(14.4, 9.2, -34.8, 2.8, 4.8, 0.55, mats.plasterOchre, true);
+      wb.addBox(10.0, 11.05, -34.8, 6.0, 1.1, 0.55, mats.plasterOchre, true);
+      // West & East Sniper Chamber walls with wide arched flank doorways (z = -31.2..-26.6)
+      wb.addBox(-15.55, 9.2, -23.6, 0.55, 4.8, 6.0, mats.plasterWarm, true);
+      wb.addBox(-15.55, 9.2, -33.1, 0.55, 4.8, 3.8, mats.plasterWarm, true);
+      wb.addBox(-15.55, 11.05, -28.9, 0.55, 1.1, 4.6, mats.plasterWarm, true);
+      wb.addBox(15.55, 9.2, -23.6, 0.55, 4.8, 6.0, mats.plasterWarm, true);
+      wb.addBox(15.55, 9.2, -33.1, 0.55, 4.8, 3.8, mats.plasterWarm, true);
+      wb.addBox(15.55, 11.05, -28.9, 0.55, 1.1, 4.6, mats.plasterWarm, true);
+      // Playable crenellated Fortress Arch roof deck (y = 11.6) + hanging arch lantern
+      wb.addBox(0.0, 11.82, -27.8, 32.0, 0.44, 14.8, mats.brickTerra, true);
+      wb.addBox(0.0, 12.6, -20.6, 31.6, 1.12, 0.45, mats.sandstoneWall, true);
+      wb.addBox(0.0, 12.6, -35.0, 31.6, 1.12, 0.45, mats.sandstoneWall, true);
+      wb.addBox(0.0, 6.05, -21.2, 1.4, 0.55, 1.4, mats.lanternGlow, false);
+      // Smooth ramps into Sniper Chamber from North Citadel Terrace (y = 5.0 -> 6.8) & East Mid (y = 2.4 -> 6.8)
+      wb.addRamp([10.0, 5.0, -44.0], [10.0, 6.8, -35.0], 5.2, mats.sandstoneWall, 0.7);
+      wb.addStaircase(23.5, 2.4, -29.0, 15.8, 6.8, -29.0, 4.0, mats.sandstoneWall);
 
-      // Elevated Mid Sniper's Nest Window House (inset foundation slightly so zero coplanar seam!)
-      wb.addBox(0, 2.09, -42, 23.6, 4.18, 17.6, darkStone, true);
-      wb.addBuilding(0, 4.2, -42, 24, 5.0, 18, {
-        wallMat: plasterOchre, floorMat: stoneFloor, roofMat: brickTerra, trimMat: cobaltTrim,
+      // --- SPACE 4: Tea House & Lantern Workshop in Connector (x = +34, z = -18, y = 2.4) ---
+      wb.addBuilding(34, 2.4, -18, 16, 5.0, 22, {
+        wallMat: mats.plasterWarm, floorMat: mats.cobbleFloor, roofMat: mats.woodWarm, trimMat: mats.zelligeTurquoise,
         doors: [
-          { side: 'N', offset: 0, width: 5.0, height: 4.0 },
-          { side: 'W', offset: 0, width: 4.6, height: 4.0 },
-          { side: 'E', offset: 0, width: 4.6, height: 4.0 }
+          { side: 'W', offset: 4, width: 4.8, height: 4.0 },
+          { side: 'E', offset: -4, width: 4.8, height: 4.0 },
+          { side: 'N', offset: 0, width: 4.6, height: 4.0 },
+          { side: 'S', offset: 0, width: 4.6, height: 4.0 }
         ],
-        windows: [{ side: 'S', offset: 0, width: 7.4, sillH: 1.24, headH: 3.7 }] // ICONIC MID SNIPER WINDOW!
-      });
-      wb.addStaircase(0, 0.0, -64, 0, 4.2, -51.1, 4.8, stoneFloor); // CT ramp up to Window
-      wb.addStaircase(-24, 0.0, -38, -12.1, 4.2, -42, 4.4, stoneFloor); // Short/Catwalk stair into Window
-
-      // Connector Building (x = +32, z = -22) linking Mid cleanly to A-Site!
-      wb.addBuilding(32, 0, -22, 16, 5.4, 30, {
-        wallMat: plasterWarm, floorMat: stoneFloor, roofMat: plasterOchre, trimMat: brickTerra,
-        doors: [
-          { side: 'W', offset: 6, width: 5.0, height: 4.2 },
-          { side: 'E', offset: -6, width: 5.0, height: 4.2 },
-          { side: 'N', offset: 0, width: 4.6, height: 4.2 },
-          { side: 'S', offset: 0, width: 4.6, height: 4.2 }
+        windows: [
+          { side: 'W', offset: -5, width: 4.4, sillH: 1.24, headH: 3.5 },
+          { side: 'E', offset: 5, width: 4.4, sillH: 1.24, headH: 3.5 }
         ]
       });
+      // Staircase up to playable Tea House Terrace Roof (y = 7.4) + Timber Bridge to Grand Palace Balcony (x = 56)!
+      wb.addStaircase(34, 2.4, 2.0, 34, 7.4, -7.0, 3.8, mats.woodWarm);
+      wb.addBox(49.0, 7.25, -7.2, 14.0, 0.42, 4.0, mats.woodDark, true);
 
-      // -----------------------------------------------------------------------
-      // EAST LANE: 2-Story Palace + A-Ramp + A-Site Plaza (Tetris, Triple, Ticket)
-      // -----------------------------------------------------------------------
-      // Enterable 2-Story Palace (parapetH: 0 on 1st floor!)
-      wb.addBuilding(74, 0, 24, 28, 5.2, 42, {
-        wallMat: plasterOchre, floorMat: stoneFloor, roofMat: woodMat, trimMat: brickTerra,
+      // --- SPACE 5: Grand Palace Marble Hall & Colonnade Balcony (x = +66, z = +14, y = 2.4 & 7.6) ---
+      wb.addBuilding(66, 2.4, 14, 24, 5.2, 34, {
+        wallMat: mats.plasterOchre, floorMat: mats.cobbleFloor, roofMat: mats.woodDark, trimMat: mats.brickTerra,
         parapetH: 0,
         doors: [
           { side: 'S', offset: 0, width: 5.0, height: 4.2 },
-          { side: 'W', offset: -8, width: 4.8, height: 4.0 },
+          { side: 'W', offset: -2, width: 4.8, height: 4.0 },
           { side: 'N', offset: 0, width: 5.0, height: 4.2 }
-        ]
+        ],
+        windows: [{ side: 'W', offset: 8, width: 5.4, sillH: 1.24, headH: 3.7 }]
       });
-      wb.addBuilding(74, 5.2, 18, 26, 5.0, 32, {
-        wallMat: plasterWarm, floorMat: woodMat, roofMat: brickTerra, trimMat: cobaltTrim,
+      wb.addBuilding(66, 7.6, 12, 24, 4.8, 28, {
+        wallMat: mats.plasterWarm, floorMat: mats.woodDark, roofMat: mats.brickTerra, trimMat: mats.zelligeCobalt,
         doors: [
-          { side: 'N', offset: 0, width: 6.4, height: 4.2 }, // Palace Balcony Exit over A-Site!
+          { side: 'N', offset: 0, width: 6.0, height: 4.0 },  // Palace Balcony over A-Site!
+          { side: 'W', offset: -2, width: 4.8, height: 4.0 }, // Direct onto Wooden Mashrabiya Skybridge!
           { side: 'S', offset: 0, width: 4.8, height: 4.0 }
         ],
-        windows: [{ side: 'W', offset: -4, width: 5.6, sillH: 1.24, headH: 3.6 }]
+        windows: [
+          { side: 'W', offset: 7.5, width: 4.8, sillH: 1.24, headH: 3.5 },
+          { side: 'N', offset: 7.5, width: 4.4, sillH: 1.24, headH: 3.5 }
+        ]
       });
-      wb.addStaircase(74, 0.0, 52, 74, 5.2, 34.4, 4.6, stoneFloor);
-      wb.addBox(74, 4.9, -2.2, 22, 0.58, 7.6, woodMat, true); // Palace Balcony cleanly outside 1st floor
-      wb.addStaircase(84, 0.0, -14, 84, 5.2, -6.1, 4.2, stoneFloor);
+      wb.addStaircase(66, 2.4, 38.5, 66, 7.6, 26.2, 4.4, mats.sandstoneWall);
+      wb.addBox(66, 7.36, -6.2, 20.0, 0.48, 8.2, mats.woodWarm, true);
+      wb.addBox(66, 8.22, -10.1, 11.5, 1.24, 0.36, mats.zelligeCobalt, true);
+      wb.addStaircase(77, 2.4, -18.5, 77, 7.6, -10.3, 4.0, mats.sandstoneWall);
 
-      // A-Site Plaza (x = +66, z = -34): Tetris blocks, Triple Stack crates, Firebox & Ticket Booth!
-      art.addSignBoard(wb, 96.3, 4.4, -36, 7.5, 3.2, -Math.PI * 0.5, '#b85432', '#f7f1e3', 'SITE A', 'CITADEL');
-      // Tetris stepped blocks (clean separation — zero side overlap!)
-      wb.addBox(54, 0.64, -14, 4.8, 1.28, 4.8, darkStone, true);
-      wb.addBox(58.3, 1.35, -14, 3.6, 2.7, 3.6, darkStone, true);
-      // Triple stack crates in center of A-Site (clean 2cm lift on top crate)
-      wb.addBox(64, 1.6, -36, 4.2, 3.2, 4.2, woodMat, true);
-      wb.addBox(68.4, 1.6, -36, 4.2, 3.2, 4.2, woodMat, true);
-      wb.addBox(66.2, 4.22, -36, 4.0, 2.0, 4.0, woodMat, true);
-      // Ticket Booth (CT-Side A-Site power spot!)
-      wb.addBuilding(52, 0, -64, 12, 4.6, 12, {
-        wallMat: cobaltTrim, trimMat: plasterWarm, roofMat: darkStone,
+      // --- SPACE 6: Citadel Guardhouse & Armory near North Bravo Spawn (x = 0, z = -66, y = 5.0) ---
+      wb.addBuilding(0, 5.0, -66, 30, 5.2, 16, {
+        wallMat: mats.sandstoneWall, floorMat: mats.cobbleFloor, roofMat: mats.darkStone, trimMat: mats.zelligeCobalt,
+        doors: [
+          { side: 'S', offset: 0, width: 5.6, height: 4.2 },
+          { side: 'N', offset: 0, width: 5.6, height: 4.2 },
+          { side: 'W', offset: 0, width: 4.6, height: 4.0 },
+          { side: 'E', offset: 0, width: 4.6, height: 4.0 }
+        ],
+        windows: [
+          { side: 'S', offset: -9.5, width: 4.6, sillH: 1.24, headH: 3.6 },
+          { side: 'S', offset: 9.5, width: 4.6, sillH: 1.24, headH: 3.6 }
+        ]
+      });
+      // Twin Citadel staircases rising onto playable Guardhouse Battlement Roof (y = 10.2)
+      wb.addStaircase(-19.5, 5.0, -56.5, -19.5, 10.2, -66.0, 3.8, mats.sandstoneWall);
+      wb.addStaircase(19.5, 5.0, -56.5, 19.5, 10.2, -66.0, 3.8, mats.sandstoneWall);
+
+      // =======================================================================
+      // 5. B-SITE SOUK SQUARE & A-SITE CITADEL COURT (Iconic Cover + Signage)
+      // =======================================================================
+      art.addSignBoard(wb, -90.8, 7.0, -28, 8.2, 3.2, Math.PI * 0.5, '#194d78', '#ffdfa8', 'SITE B', 'SOUK AL-NAJR');
+      art.addSignBoard(wb, 90.8, 7.0, -28, 8.2, 3.2, -Math.PI * 0.5, '#8c3326', '#ffdfa8', 'SITE A', 'CITADEL COURT');
+
+      // B-Site Square (x = -72, z = -28, y = 2.4): Zellige central pillar, Bench headglitch, B-Van
+      wb.addBox(-70, 4.7, -29, 3.2, 4.6, 3.2, mats.zelligeCobalt, true);
+      wb.addBox(-70, 7.2, -29, 3.6, 0.45, 3.6, mats.brass, false);
+      wb.addBox(-81, 3.04, -39, 7.4, 1.28, 2.0, mats.darkStone, true); // Classic Bench headglitch
+
+      // A-Site Plaza (x = +68, z = -28, y = 2.4): Tetris stepped blocks, Triple Stack crates, Ticket Gate
+      wb.addBox(53, 3.04, -14, 4.6, 1.28, 4.6, mats.darkStone, true);
+      wb.addBox(57.2, 3.75, -14, 3.6, 2.7, 3.6, mats.darkStone, true);
+      wb.addBox(66, 4.0, -29, 4.0, 3.2, 4.0, mats.woodWarm, true);
+      wb.addBox(70.2, 4.0, -29, 4.0, 3.2, 4.0, mats.woodWarm, true);
+      wb.addBox(68.1, 6.62, -29, 3.8, 2.0, 3.8, mats.woodDark, true);
+      // Cobalt Zellige Ticket Gate Booth on North-East A-Site rim
+      wb.addBuilding(76, 5.0, -60, 12, 4.6, 12, {
+        wallMat: mats.zelligeCobalt, trimMat: mats.plasterWarm, roofMat: mats.darkStone,
         doors: [{ side: 'N', offset: 0, width: 4.0, height: 3.6 }],
-        windows: [{ side: 'S', offset: 0, width: 5.2, sillH: 1.24, headH: 3.4 }, { side: 'E', offset: 0, width: 4.6, sillH: 1.24, headH: 3.4 }]
+        windows: [
+          { side: 'S', offset: 0, width: 5.0, sillH: 1.24, headH: 3.4 },
+          { side: 'W', offset: 0, width: 4.4, sillH: 1.24, headH: 3.4 }
+        ]
       });
 
-      // Spawn Protection Screens (South & North Bazaar Plazas)
-      wb.addBox(-16, 1.8, 68, 14, 3.6, 1.4, plasterWarm, true);
-      wb.addBox(18, 1.8, 68, 14, 3.6, 1.4, plasterWarm, true);
-      wb.addBox(-14, 1.8, -72, 14, 3.6, 1.4, plasterWarm, true);
-      wb.addBox(16, 1.8, -72, 14, 3.6, 1.4, plasterWarm, true);
+      // Spawn Protection Sandstone Screens in Tier 1 South & Tier 3 North Courtyards
+      wb.addBox(-15, 1.8, 60, 11.0, 3.6, 1.2, mats.plasterWarm, true);
+      wb.addBox(15, 1.8, 60, 11.0, 3.6, 1.2, mats.plasterWarm, true);
+      wb.addBox(-34, 6.8, -68, 12.0, 3.6, 1.2, mats.sandstoneWall, true);
+      wb.addBox(34, 6.8, -68, 12.0, 3.6, 1.2, mats.sandstoneWall, true);
 
-      // Outside-the-fence Moroccan Citadel Domes & Minarets!
-      if (root.THREE) {
-        const domeGeo = new root.THREE.SphereGeometry(14, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55);
-        for (const [dx, dz] of [[-120, -108], [122, -102], [0, -130], [-126, 98], [124, 104]]) {
-          wb.addBox(dx, 14, dz, 34, 28, 34, plasterWarm, false);
-          const dome = new root.THREE.Mesh(domeGeo, brickTerra);
-          dome.position.set(dx, 28, dz);
+      // =======================================================================
+      // 6. BAZAAR STALLS, VISUAL-ONLY CANOPIES, LANTERN GARLANDS & DESERT VEHICLES
+      // =======================================================================
+      const lanternRefs = [];
+      if (mp) {
+        // Interior CQB set dressing for all 5 above-ground indoor spaces
+        mp.buildInteriorProps(wb, mats);
+
+        // 10 Bustling Market Stalls (spice sacks, rolled carpets, baskets) lining the winding souk lanes
+        const stalls = [
+          [-24, 2.4, 19, 0.15, mats.fabricCrimson, 0],
+          [24, 2.4, 19, -0.15, mats.fabricSaffron, 1],
+          [-38, 2.4, 18, Math.PI * 0.45, mats.fabricCobalt, 1],
+          [38, 2.4, 18, -Math.PI * 0.45, mats.fabricCrimson, 0],
+          [-26, 2.4, 1, 0.0, mats.fabricSaffron, 0],
+          [26, 2.4, 1, 0.0, mats.fabricCobalt, 1],
+          [-78, 2.4, -22, Math.PI * 0.5, mats.fabricCrimson, 0],
+          [-34, 0.0, 56, 0.2, mats.fabricSaffron, 1],
+          [34, 0.0, 56, -0.2, mats.fabricCobalt, 0],
+          [-38, 5.0, -59, 0.0, mats.fabricCrimson, 1]
+        ];
+        for (const [sx, sy, sz, syaw, smat, svar] of stalls) {
+          mp.buildMarketStall(wb, mats, sx, sy, sz, syaw, smat, svar);
+        }
+
+        // 10 Visual-Only Draped Bazaar Canopies Overhead (collide: false — keeps combat & grapple crisp!)
+        const canopies = [
+          [-16, 8.2, 20, 12.0, 6.2, 0.08, mats.fabricCrimson],
+          [16, 8.2, 20, 12.0, 6.2, -0.08, mats.fabricSaffron],
+          [-34, 8.0, 14, 10.5, 5.8, Math.PI * 0.5, mats.fabricCobalt],
+          [34, 8.0, 14, 10.5, 5.8, Math.PI * 0.5, mats.fabricCrimson],
+          [-18, 7.9, 1, 11.0, 5.6, -0.06, mats.fabricSaffron],
+          [18, 7.9, 1, 11.0, 5.6, 0.06, mats.fabricCobalt],
+          [-68, 8.6, -24, 11.5, 5.5, 0.12, mats.fabricCrimson],
+          [66, 8.6, -24, 11.5, 5.5, -0.12, mats.fabricSaffron],
+          [-22, 6.2, 52, 13.0, 5.5, 0.0, mats.fabricCobalt],
+          [22, 6.2, 52, 13.0, 5.5, 0.0, mats.fabricCrimson]
+        ];
+        for (const [cx, cy, cz, cw, cd, cyaw, cmat] of canopies) {
+          mp.buildDrapedCanopy(wb, mats, cx, cy, cz, cw, cd, cyaw, cmat);
+        }
+
+        // 8 Crisscross Glowing Brass Lantern Garlands illuminating the night bazaar alleys!
+        const garlands = [
+          [-50, 7.8, 22, -12, 8.2, 14, 5],
+          [12, 8.2, 14, 50, 7.8, 22, 5],
+          [-50, 7.8, 2, -14, 8.0, -2, 5],
+          [14, 8.0, -2, 50, 7.8, 2, 5],
+          [-84, 8.4, -36, -56, 8.4, -22, 5],
+          [54, 8.4, -22, 84, 8.4, -36, 5],
+          [-44, 6.6, 66, 44, 6.6, 66, 7],
+          [-48, 10.6, -58, 48, 10.6, -58, 7]
+        ];
+        for (const [x0, y0, z0, x1, y1, z1, cnt] of garlands) {
+          mp.buildLanternGarland(wb, mats, x0, y0, z0, x1, y1, z1, cnt, lanternRefs);
+        }
+
+        // 8 Terracotta Amphora, Brass Urn & Merchant Crate Cover Clusters
+        const amphorae = [
+          [-14, 2.4, 18, 0.3], [14, 2.4, 18, -0.4],
+          [-16, 2.4, -18, 0.8], [21, 2.4, -18, -0.5],
+          [-62, 2.4, -38, 0.2], [58, 2.4, -38, -0.3],
+          [-46, 0.0, 62, 0.6], [46, 0.0, 62, -0.6]
+        ];
+        for (const [ax, ay, az, ayaw] of amphorae) {
+          mp.buildAmphoraCluster(wb, mats, ax, ay, az, ayaw);
+        }
+
+        // 6 Carved Sandstone Palm Planters & Low Stone Benches
+        const planters = [
+          [-18, 0.0, 48, 0, true], [18, 0.0, 48, 0, true],
+          [-26, 2.4, 24, 0, false], [26, 2.4, 24, 0, false],
+          [-24, 5.0, -58, Math.PI, true], [24, 5.0, -58, Math.PI, true]
+        ];
+        for (const [px, py, pz, pyaw, bench] of planters) {
+          mp.buildSandstonePlanter(wb, mats, px, py, pz, pyaw, bench);
+        }
+
+        // 3 Parked Vintage Desert Delivery Vans & Flatbed Trucks (B-Van, A-Site Flatbed, South Souk Truck)
+        mp.buildVintageDesertTruck(wb, mats, -60, 2.4, -18, 0.35, mats.zelligeTurquoise, true); // Classic B-Van!
+        mp.buildVintageDesertTruck(wb, mats, 76, 2.4, -38, -0.42, mats.plasterOchre, false);     // A-Site Spice Flatbed
+        mp.buildVintageDesertTruck(wb, mats, -48, 0.0, 50, 1.15, mats.brickTerra, false);        // South Medina Delivery Truck
+      }
+
+      // =======================================================================
+      // 7. NATURAL SANDSTONE WALLRUN ARCHES & ROOFTOP/TOWER GRAPPLE RINGS
+      // =======================================================================
+      art.addWallrunShearWall(wb, -34, 2.4, 22, 22, 5.0, 0, 0xc9ae89, 0x22999e); // West Souk Sandstone Wallrun Arch
+      art.addWallrunShearWall(wb, 34, 2.4, 22, 22, 5.0, 0, 0xc9ae89, 0xcf8c2b);  // East Souk Sandstone Wallrun Arch
+      art.addWallrunShearWall(wb, -22, 2.4, -36, 18, 5.0, 0, 0xb8966f, 0x276ea8); // North-West Mid Shear Wall
+      art.addWallrunShearWall(wb, 22, 2.4, -36, 18, 5.0, 0, 0xb8966f, 0xa6342e);  // North-East Mid Shear Wall
+
+      if (typeof wb.addRing === 'function') {
+        wb.addRing(0, 12.2, 10.0, 1.55, 0xffc85a, 0);     // Wooden Skybridge Central Mashrabiya Grapple Ring
+        wb.addRing(0, 13.4, -20.5, 1.55, 0x38d9e0, 0);    // Mid Sniper Fortress Parapet Grapple Ring
+        wb.addRing(-66, 12.8, -6.0, 1.45, 0xffc85a, 0);   // B-Apartments Balcony Eave Grapple Ring
+        wb.addRing(66, 12.8, -6.0, 1.45, 0x38d9e0, 0);    // Grand Palace Balcony Eave Grapple Ring
+      }
+
+      // =======================================================================
+      // 8. OUTSIDE-THE-WALL MOONLIT MEDINA SILHOUETTE DOMES & DISTANT SPIRES
+      // =======================================================================
+      if (root.THREE && wb.group) {
+        const T = root.THREE;
+        const domeGeo = new T.SphereGeometry(13, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.56);
+        for (const [dx, dz] of [[-124, -104], [124, -102], [0, -124], [-126, 94], [126, 96]]) {
+          wb.addBox(dx, 13, dz, 32, 26, 32, mats.darkStone, false);
+          const dome = new T.Mesh(domeGeo, mats.brickTerra);
+          dome.position.set(dx, 26, dz);
+          dome.matrixAutoUpdate = false;
+          dome.updateMatrix();
           wb.group.add(dome);
+        }
+
+        // =====================================================================
+        // 9. NIGHT BAZAAR LIGHTING (6 Warm Amber SpotLights — Auto-Off on Low!)
+        // =====================================================================
+        const spotSpecs = [
+          [0, 14.5, 68, 0, 0.0, 74, 0xffb14a, 2.2, 34],       // Medina Gatehouse Portal
+          [0, 15.5, 10, 0, 2.4, 10, 0xffc266, 2.4, 38],       // Mid Octagonal Fountain & Spice Bazaar
+          [-68, 15.0, -26, -68, 2.4, -26, 0xffaa44, 2.1, 34], // B-Site Souk Square
+          [66, 15.0, -28, 66, 2.4, -28, 0xffb454, 2.1, 34],   // A-Site Citadel Court
+          [34, 12.5, -18, 34, 2.4, -18, 0xff9a38, 1.9, 28],   // Tea House & Lantern Workshop
+          [0, 17.5, -58, 0, 5.0, -66, 0xffb85c, 2.2, 36]      // North Citadel Guardhouse Courtyard
+        ];
+        for (const [lx, ly, lz, tx, ty, tz, col, inten, dist] of spotSpecs) {
+          const sp = new T.SpotLight(col, inten, dist, Math.PI * 0.42, 0.65, 1.4);
+          sp.position.set(lx, ly, lz);
+          sp.target.position.set(tx, ty, tz);
+          sp.castShadow = false;
+          wb.group.add(sp);
+          wb.group.add(sp.target);
+        }
+
+        // =====================================================================
+        // 10. RISING GOLDEN INCENSE EMBERS & GENTLE SWAYING LANTERN PULSE
+        //     (Single THREE.Points draw call + throttled updater -> 60 FPS Chromebook!)
+        // =====================================================================
+        if (typeof T.BufferGeometry === 'function' && typeof T.Points === 'function') {
+          const isLow = typeof root.getGraphicsQuality === 'function' && root.getGraphicsQuality() === 'low';
+          const emberCount = isLow ? 90 : 210;
+          const posArr = new Float32Array(emberCount * 3);
+          const seedArr = new Float32Array(emberCount * 2);
+          for (let i = 0; i < emberCount; i++) {
+            // Deterministic pseudo-random spread concentrated around bazaar alleys & mid fountain
+            const s1 = Math.sin(i * 12.9898) * 43758.5453;
+            const s2 = Math.sin(i * 78.233 + 1.7) * 43758.5453;
+            const s3 = Math.sin(i * 39.425 + 4.1) * 43758.5453;
+            const u = s1 - Math.floor(s1);
+            const v = s2 - Math.floor(s2);
+            const w = s3 - Math.floor(s3);
+            posArr[i * 3] = (u - 0.5) * 150.0;
+            posArr[i * 3 + 1] = 2.0 + w * 14.0;
+            posArr[i * 3 + 2] = (v - 0.5) * 130.0;
+            seedArr[i * 2] = 0.55 + (i % 7) * 0.14; // rise speed (m/s)
+            seedArr[i * 2 + 1] = i * 0.73;          // drift phase
+          }
+          const emberGeo = new T.BufferGeometry();
+          const posAttr = new T.BufferAttribute(posArr, 3);
+          if (typeof posAttr.setUsage === 'function' && T.DynamicDrawUsage !== undefined) {
+            posAttr.setUsage(T.DynamicDrawUsage);
+          }
+          emberGeo.setAttribute('position', posAttr);
+          const emberMat = new T.PointsMaterial({
+            color: 0xffc66b,
+            size: 0.38,
+            transparent: true,
+            opacity: 0.78,
+            depthWrite: false
+          });
+          const emberPoints = new T.Points(emberGeo, emberMat);
+          emberPoints.frustumCulled = false;
+          wb.group.add(emberPoints);
+
+          if (typeof wb.addDynamicUpdater === 'function') {
+            let lastTime = 0;
+            let accum = 0;
+            wb.addDynamicUpdater((t) => {
+              const dt = lastTime > 0 ? Math.min(0.1, Math.max(0, t - lastTime)) : 0.033;
+              lastTime = t;
+              accum += dt;
+              const stepInterval = isLow ? 0.05 : 0.033;
+              if (accum < stepInterval) return;
+              const step = accum;
+              accum = 0;
+
+              // Gently breathing warm bazaar lantern glow
+              if (mats.lanternGlow && typeof mats.lanternGlow.emissiveIntensity === 'number') {
+                mats.lanternGlow.emissiveIntensity = 1.52 + Math.sin(t * 2.4) * 0.16;
+              }
+              // Rising golden incense embers with soft desert breeze sway
+              for (let i = 0; i < emberCount; i++) {
+                const idx = i * 3;
+                const spd = seedArr[i * 2];
+                const ph = seedArr[i * 2 + 1];
+                let ny = posArr[idx + 1] + spd * step;
+                if (ny > 17.5) ny = 2.2;
+                posArr[idx + 1] = ny;
+                posArr[idx] += Math.sin(t * 1.1 + ph) * 0.25 * step;
+              }
+              posAttr.needsUpdate = true;
+            });
+          }
         }
       }
     }
 
+    // =========================================================================
+    // 11. SPAWNS, MULTI-TIER BOT GRAPH, RADAR ZONES & CAMERA WAYPOINTS
+    // =========================================================================
+    // Team Alpha: South Medina Gatehouse Courtyard (Tier 1, y = 0.1, facing North)
     const teamASpawns = [
-      { x: -12, y: 0.1, z: 80, yaw: Math.PI }, { x: 0, y: 0.1, z: 82, yaw: Math.PI },
-      { x: 12, y: 0.1, z: 80, yaw: Math.PI }, { x: -34, y: 0.1, z: 78, yaw: Math.PI },
-      { x: 34, y: 0.1, z: 78, yaw: Math.PI }, { x: -58, y: 0.1, z: 76, yaw: Math.PI },
-      { x: 58, y: 0.1, z: 76, yaw: Math.PI }, { x: -24, y: 0.1, z: 84, yaw: Math.PI },
-      { x: 24, y: 0.1, z: 84, yaw: Math.PI }, { x: -46, y: 0.1, z: 82, yaw: Math.PI },
-      { x: 46, y: 0.1, z: 82, yaw: Math.PI }, { x: 0, y: 0.1, z: 74, yaw: Math.PI }
+      { x: -12, y: 0.1, z: 72, yaw: Math.PI }, { x: 0, y: 0.1, z: 70, yaw: Math.PI },
+      { x: 12, y: 0.1, z: 72, yaw: Math.PI }, { x: -32, y: 0.1, z: 70, yaw: Math.PI },
+      { x: 32, y: 0.1, z: 70, yaw: Math.PI }, { x: -56, y: 0.1, z: 68, yaw: Math.PI },
+      { x: 56, y: 0.1, z: 68, yaw: Math.PI }, { x: -22, y: 0.1, z: 74, yaw: Math.PI },
+      { x: 22, y: 0.1, z: 74, yaw: Math.PI }, { x: -44, y: 0.1, z: 74, yaw: Math.PI },
+      { x: 44, y: 0.1, z: 74, yaw: Math.PI }, { x: 0, y: 0.1, z: 64, yaw: Math.PI }
     ];
+    // Team Bravo: North Citadel Keep Courtyard (Tier 3, y = 5.1, facing South)
     const teamBSpawns = [
-      { x: -12, y: 0.1, z: -80, yaw: 0 }, { x: 0, y: 0.1, z: -82, yaw: 0 },
-      { x: 12, y: 0.1, z: -80, yaw: 0 }, { x: -34, y: 0.1, z: -78, yaw: 0 },
-      { x: 34, y: 0.1, z: -78, yaw: 0 }, { x: -58, y: 0.1, z: -78, yaw: 0 },
-      { x: 58, y: 0.1, z: -78, yaw: 0 }, { x: -24, y: 0.1, z: -84, yaw: 0 },
-      { x: 24, y: 0.1, z: -84, yaw: 0 }, { x: -46, y: 0.1, z: -82, yaw: 0 },
-      { x: 46, y: 0.1, z: -82, yaw: 0 }, { x: 0, y: 0.1, z: -74, yaw: 0 }
+      { x: -12, y: 5.1, z: -76, yaw: 0 }, { x: 0, y: 5.1, z: -78, yaw: 0 },
+      { x: 12, y: 5.1, z: -76, yaw: 0 }, { x: -32, y: 5.1, z: -74, yaw: 0 },
+      { x: 32, y: 5.1, z: -74, yaw: 0 }, { x: -56, y: 5.1, z: -72, yaw: 0 },
+      { x: 56, y: 5.1, z: -72, yaw: 0 }, { x: -24, y: 5.1, z: -78, yaw: 0 },
+      { x: 24, y: 5.1, z: -78, yaw: 0 }, { x: -44, y: 5.1, z: -76, yaw: 0 },
+      { x: 44, y: 5.1, z: -76, yaw: 0 }, { x: 0, y: 5.1, z: -56, yaw: 0 }
     ];
     const ffaSpawns = [
       teamASpawns[1], teamBSpawns[1],
-      { x: -72, y: 0.2, z: -42, yaw: -Math.PI * 0.5 },
-      { x: 72, y: 0.2, z: -34, yaw: Math.PI * 0.5 },
-      { x: -72, y: 5.3, z: 12, yaw: Math.PI },
-      { x: 74, y: 5.3, z: 16, yaw: Math.PI },
-      { x: 0, y: 4.3, z: -42, yaw: 0 },
-      { x: 0, y: 0.1, z: 12, yaw: Math.PI },
-      { x: -42, y: 0.2, z: -56, yaw: 0.4 },
-      { x: 32, y: 0.2, z: -22, yaw: -0.4 },
-      teamASpawns[5], teamBSpawns[6]
+      { x: -72, y: 2.5, z: -28, yaw: -Math.PI * 0.5 }, // B-Site Souk
+      { x: 68, y: 2.5, z: -28, yaw: Math.PI * 0.5 },   // A-Site Citadel Court
+      { x: -66, y: 7.7, z: 12, yaw: Math.PI },         // B-Apps 2nd Floor Loft
+      { x: 66, y: 7.7, z: 12, yaw: Math.PI },          // Grand Palace 2nd Floor
+      { x: 0, y: 6.9, z: -28, yaw: 0 },                // Mid Sniper Fortress Arch
+      { x: 0, y: 2.5, z: 22, yaw: Math.PI },           // Mid Spice Bazaar South
+      { x: -46, y: 2.5, z: -34, yaw: 0.4 },            // Covered Spice Hall
+      { x: 34, y: 2.5, z: -18, yaw: -0.4 },            // Tea House & Lantern Workshop
+      { x: -32, y: -2.3, z: -21, yaw: Math.PI * 0.5 }, // Subterranean Cistern Underpass
+      { x: 0, y: 7.7, z: 10, yaw: 0 }                  // Wooden Mashrabiya Skybridge
     ];
     const botNodes = [
-      { x: 0, y: 0.1, z: 74 }, { x: -58, y: 0.1, z: 62 }, { x: 58, y: 0.1, z: 62 },
-      { x: -72, y: 0.2, z: 18 }, { x: -72, y: 5.3, z: 10 }, { x: -70, y: 0.1, z: -38 },
-      { x: -42, y: 0.2, z: -56 }, { x: 0, y: 0.1, z: 24 }, { x: 0, y: 0.1, z: -8 },
-      { x: 0, y: 4.3, z: -42 }, { x: 32, y: 0.2, z: -22 }, { x: 74, y: 0.2, z: 24 },
-      { x: 74, y: 5.3, z: 18 }, { x: 66, y: 0.1, z: -34 }, { x: 0, y: 0.1, z: -74 }
+      // Tier 1 South Medina Gatehouse
+      { x: 0, y: 0.1, z: 68 }, { x: -56, y: 0.1, z: 58 }, { x: 56, y: 0.1, z: 58 },
+      { x: 0, y: 1.2, z: 34 }, { x: -62, y: 1.2, z: 34 }, { x: 62, y: 1.2, z: 34 },
+      // Tier 2 Spice Bazaar, B-Site, A-Site, 6 CQB Interiors
+      { x: 0, y: 2.5, z: 20 }, { x: -12, y: 2.5, z: 10 }, { x: 12, y: 2.5, z: 10 },
+      { x: -66, y: 2.5, z: 14 }, { x: -66, y: 7.7, z: 12 }, { x: -66, y: 7.7, z: -6 },
+      { x: -72, y: 2.5, z: -28 }, { x: -46, y: 2.5, z: -34 }, { x: -46, y: 7.7, z: -34 },
+      { x: 34, y: 2.5, z: -18 }, { x: 34, y: 7.5, z: -18 },
+      { x: 66, y: 2.5, z: 14 }, { x: 66, y: 7.7, z: 12 }, { x: 66, y: 7.7, z: -6 },
+      { x: 68, y: 2.5, z: -28 },
+      // Sunken Aqueduct & Vaulted Subterranean Cistern Underpass
+      { x: 0, y: 0.1, z: -9 }, { x: -26, y: 0.1, z: -9 }, { x: -32, y: -2.3, z: -21 },
+      { x: -14, y: -2.3, z: -21 }, { x: -50.5, y: 0.0, z: -7 },
+      // Elevated Sniper Fortress Arch & Wooden Skybridge
+      { x: 0, y: 6.9, z: -28 }, { x: 0, y: 7.7, z: 10 },
+      // Tier 3 North Citadel Keep & Guardhouse
+      { x: 0, y: 5.1, z: -56 }, { x: 0, y: 5.1, z: -66 }, { x: -56, y: 5.1, z: -62 }, { x: 56, y: 5.1, z: -62 }
     ];
 
     const radarZones = [
-      { x: -72, z: 18, w: 28, d: 46, color: 'rgba(212, 169, 115, 0.34)' }, // B-Apartments
-      { x: -42, z: -56, w: 26, d: 24, color: 'rgba(184, 102, 70, 0.34)' }, // Market Shop
-      { x: 0, z: -42, w: 26, d: 20, color: 'rgba(50, 115, 158, 0.36)' }, // Sniper Nest Window
-      { x: 32, z: -22, w: 18, d: 26, color: 'rgba(212, 169, 115, 0.30)' }, // Connector
-      { x: 74, z: 22, w: 26, d: 44, color: 'rgba(184, 102, 70, 0.36)' }, // A-Palace
-      { x: 58, z: -36, w: 24, d: 24, color: 'rgba(148, 163, 184, 0.24)' } // A-Site Courtyard
+      { x: -66, z: 14, w: 24, d: 34, color: 'rgba(194, 147, 98, 0.36)' },  // B-Apartments & Weaver Loft
+      { x: -46, z: -34, w: 22, d: 22, color: 'rgba(156, 85, 59, 0.36)' },  // Covered Spice Hall
+      { x: 0, z: -28, w: 30, d: 15, color: 'rgba(39, 110, 168, 0.42)' },   // Mid Sniper Fortress Arch
+      { x: 0, z: -9, w: 80, d: 10, color: 'rgba(34, 153, 158, 0.34)' },    // Sunken Ruined Aqueduct
+      { x: 34, z: -18, w: 16, d: 22, color: 'rgba(207, 140, 43, 0.36)' },  // Tea House & Lantern Workshop
+      { x: 66, z: 14, w: 24, d: 34, color: 'rgba(194, 147, 98, 0.36)' },   // Grand Palace & Balcony
+      { x: 0, z: -66, w: 30, d: 16, color: 'rgba(98, 88, 82, 0.42)' }      // Citadel Guardhouse & Armory
     ];
 
     return {
       id: 'arena_mirage', theme: 'mirage', isArena: true, course: null,
-      bound: 106, killY: -14, voidHazard: false,
+      bound: 100, killY: -14, voidHazard: false,
       spawn: makeV3(teamASpawns[0].x, teamASpawns[0].y, teamASpawns[0].z),
       yaw: teamASpawns[0].yaw,
       spawns: ffaSpawns, arenaSpawns: ffaSpawns, teamASpawns, teamBSpawns,
       tdmSpawns: { alpha: teamASpawns, bravo: teamBSpawns },
       radarZones, botNodes,
-      minimapBounds: { minX: -98, maxX: 98, minZ: -92, maxZ: 92 },
-      previewWaypoints: [[-82, 34, 76], [82, 30, 72], [82, 34, -76], [-82, 30, -72]]
+      minimapBounds: { minX: -92.5, maxX: 92.5, minZ: -82.5, maxZ: 82.5 },
+      previewWaypoints: [[-74, 30, 68], [74, 28, 66], [76, 32, -68], [-76, 30, -66]]
     };
   }
 
@@ -1935,8 +2297,13 @@
       // Roof-aware 1-draw-call falling diagonal nighttime rainstorm (pours outdoors, on rooftops, & through skylights/breach; never rains through solid ceilings!)
       let rainPosAttr = null;
       let rainDrops = null;
+      const isLowPerfTerm = Boolean(
+        (typeof isLowEndGpu !== 'undefined' && isLowEndGpu) ||
+        (typeof isSoftwareGl !== 'undefined' && isSoftwareGl) ||
+        (typeof window !== 'undefined' && window.__velocityGfxProfile && window.__velocityGfxProfile.resolved === 'low')
+      );
       if (T && wb.group && !wb.isPreview) {
-        const dropCount = 460;
+        const dropCount = isLowPerfTerm ? 160 : 460;
         const positions = new Float32Array(dropCount * 2 * 3);
         rainDrops = [];
         let rSeed = 73915;
@@ -2003,8 +2370,11 @@
         ? wb.addDynamicUpdater
         : (typeof wb.addUpdater === 'function' ? wb.addUpdater : null);
       if (registerUpdater && !wb.isPreview) {
+        let lastRainUploadT = -999;
+        const rainMinStep = isLowPerfTerm ? 0.05 : 0.033;
         const updateTerminalAtmosphere = (tSec) => {
-          if (rainPosAttr && rainDrops) {
+          if (rainPosAttr && rainDrops && Math.abs(tSec - lastRainUploadT) >= rainMinStep) {
+            lastRainUploadT = tSec;
             const arr = rainPosAttr.array;
             const windX = 0.14;
             const windZ = 0.05;
@@ -2666,8 +3036,13 @@
       // Roof-aware 1-draw-call gentle high-altitude alpine snowfall (never snows through solid building roofs or tunnels!)
       let snowPosAttr = null;
       let snowFlakes = null;
+      const isLowPerfSum = Boolean(
+        (typeof isLowEndGpu !== 'undefined' && isLowEndGpu) ||
+        (typeof isSoftwareGl !== 'undefined' && isSoftwareGl) ||
+        (typeof window !== 'undefined' && window.__velocityGfxProfile && window.__velocityGfxProfile.resolved === 'low')
+      );
       if (T && wb.group && !wb.isPreview && typeof T.Points === 'function' && typeof T.PointsMaterial === 'function') {
-        const flakeCount = 520;
+        const flakeCount = isLowPerfSum ? 200 : 520;
         const positions = new Float32Array(flakeCount * 3);
         snowFlakes = [];
         let sSeed = 91827;
@@ -2718,6 +3093,8 @@
       }
 
       const moveSolid = typeof wb.updateMovingSolid === 'function' ? wb.updateMovingSolid : null;
+      let lastSnowUploadT = -999;
+      const snowMinStep = isLowPerfSum ? 0.05 : 0.033;
       const updateSummitDynamic = (tSec, resetDelta) => {
         // 1. Live twin counter-weighted cliffside gondola cable cars
         if (moveSolid) {
@@ -2738,8 +3115,9 @@
             moveSolid(car.trolley, x, y + 4.92, z, true);
           }
         }
-        // 2. Zero-allocation drifting alpine snowfall
-        if (snowPosAttr && snowFlakes) {
+        // 2. Zero-allocation drifting alpine snowfall (throttled to ~20-30Hz instead of 120Hz!)
+        if (snowPosAttr && snowFlakes && (resetDelta || Math.abs(tSec - lastSnowUploadT) >= snowMinStep)) {
+          lastSnowUploadT = tSec;
           const arr = snowPosAttr.array;
           let ptr = 0;
           for (let i = 0; i < snowFlakes.length; i++) {
@@ -3461,7 +3839,12 @@
       // Lightweight 1-draw-call Wet Work slanted storm rain curtain (two tiled 14m bands for seamless wrap)
       let rainMesh = null;
       if (typeof THREE !== 'undefined' && THREE && wb.group && !wb.isPreview) {
-        const dropCount = 320;
+        const isLowPerfCargo = Boolean(
+          (typeof isLowEndGpu !== 'undefined' && isLowEndGpu) ||
+          (typeof isSoftwareGl !== 'undefined' && isSoftwareGl) ||
+          (typeof window !== 'undefined' && window.__velocityGfxProfile && window.__velocityGfxProfile.resolved === 'low')
+        );
+        const dropCount = isLowPerfCargo ? 140 : 320;
         const positions = new Float32Array(dropCount * 2 * 2 * 3);
         let seed = 48291;
         const rnd = () => {
@@ -3653,13 +4036,13 @@
       id: 'arena_mirage',
       name: 'Mirage Citadel',
       shortName: 'MIRAGE CITADEL',
-      archetype: 'Desert Bazaar · Classic CS 3-Lane',
-      pacing: 'Large / Tactical 3-Lane',
+      archetype: 'Night Arab Bazaar · Stepped Citadel',
+      pacing: 'Large / Multi-Tier Medina',
       pacingKey: 'mid',
       theme: 'mirage',
-      tagline: '2-story Apartments & Palace, elevated Mid Sniper Window, Connector & sunlit A/B plazas.',
-      description: 'Inspired by Dust2 and Mirage at full VELOCITY tactical scale. Control the elevated Mid Sniper Window, split A-Site from Palace and Connector, or breach B-Site from the 2-story Apartments balcony.',
-      features: ['2-Story Apartments', 'Mid Sniper Window', 'Palace & Connector', '3-Lane CS Flow'],
+      tagline: 'Moonlit 3-tier Arab bazaar with lantern-lit souk lanes, turquoise zellige fountain, wooden skybridge, ruined aqueduct & vaulted cistern.',
+      description: 'Expansive moonlit desert medina rising across three stepped terraces from the Medina Gatehouse to the twin-minaret Citadel Keep. Battle beneath draped bazaar canopies, hold the elevated Fortress Sniper Arch with its flanking cistern vent drop, cross the overhead Mashrabiya skybridge, or flank through the vaulted subterranean bathhouse.',
+      features: ['Night Arab Bazaar', 'Cistern & Vent Drop', 'Mashrabiya Skybridge', 'Stepped 3-Tier Medina'],
       voidHazard: false,
       build: buildArenaMirage
     },
