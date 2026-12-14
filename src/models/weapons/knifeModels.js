@@ -195,6 +195,13 @@
       fuller.rotation.z = -0.04;
       group.add(fuller);
 
+      // Machined dorsal thumb jimping notches ahead of finger ring
+      for (let j = 0; j < 5; j++) {
+        const jimp = new THREE.Mesh(new THREE.BoxGeometry(0.0024, 0.0032, 0.0064), accentSteelMat);
+        jimp.position.set(0.032 + j * 0.0048, 0.0205 + j * 0.0006, 0);
+        group.add(jimp);
+      }
+
       // Diagonal paracord / grip tape wrap with chamfered ridges
       for (let i = 0; i < 8; i++) {
         const tx = -0.112 + i * 0.0108;
@@ -283,11 +290,13 @@
       tangBlock.position.set(0.003, -0.0095, 0);
       bladePivot.add(tangBlock);
 
-      // Tang horn / zen kicker stop pin
-      const tangPin = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0024, 0.015, 6), accentSteelMat);
-      tangPin.rotation.x = Math.PI / 2;
-      tangPin.position.set(0.011, -0.0095, 0);
-      bladePivot.add(tangPin);
+      // Dual precision tang-pin + zen-kicker stop pins (accurate balisong lockup hardware)
+      for (const [px, py] of [[0.011, -0.0055], [0.011, -0.0135]]) {
+        const tangPin = new THREE.Mesh(new THREE.CylinderGeometry(0.0022, 0.0022, 0.0165, 8), accentSteelMat);
+        tangPin.rotation.x = Math.PI / 2;
+        tangPin.position.set(px, py, 0);
+        bladePivot.add(tangPin);
+      }
 
       // Authentic curved CS2 Balisong clip-point blade with bold spine hump & hollow grind ridge
       const bladeStations = [
@@ -426,10 +435,25 @@
         inlay.position.set(rx, 0, 0);
         group.add(inlay);
       }
+      // Machined Torx handle scale bolts + dorsal spine jimping + lanyard ring pommel
+      for (const bx of [-0.044, 0.0, 0.040]) {
+        const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0028, 0.0028, 0.0235, 6), accentSteelMat);
+        bolt.rotation.x = Math.PI / 2;
+        bolt.position.set(bx, 0.001, 0);
+        group.add(bolt);
+      }
+      for (let j = 0; j < 4; j++) {
+        const jimp = new THREE.Mesh(new THREE.BoxGeometry(0.0024, 0.0032, 0.0066), accentSteelMat);
+        jimp.position.set(0.072 + j * 0.0048, 0.0205, 0);
+        group.add(jimp);
+      }
 
       const pommel = new THREE.Mesh(new THREE.BoxGeometry(0.017, 0.031, 0.021), accentSteelMat);
       pommel.position.set(-0.071, -0.001, 0);
       group.add(pommel);
+      const lanyard = new THREE.Mesh(new THREE.TorusGeometry(0.0062, 0.0018, 6, 12), darkSteelMat);
+      lanyard.position.set(-0.082, -0.001, 0);
+      group.add(lanyard);
     }
 
     if (item && item.statTrak && typeof createStatTrakModule === 'function') {

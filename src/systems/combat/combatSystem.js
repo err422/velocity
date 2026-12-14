@@ -954,7 +954,16 @@
       bot.respawnTimer = 2.4;
       bot.chronoTier = 0;
       bot.grapplePoint = null;
-      if (bot.visual && bot.visual.group) bot.visual.group.visible = false;
+      if (bot.visual && VI && typeof VI.triggerAvatarDeath === 'function') {
+        VI.triggerAvatarDeath(bot.visual, {
+          avatarYaw: bot.yaw,
+          hitDirX: o.hitDirX,
+          hitDirZ: o.hitDirZ,
+          isHeadshot: Boolean(o.isHeadshot)
+        });
+      } else if (bot.visual && bot.visual.group) {
+        bot.visual.group.visible = false;
+      }
       updateAvatarChronoVisual(bot.visual, 0, 0);
       updateAvatarGrappleVisual(bot.visual, null, null);
       warmupKills += 1;
@@ -1719,7 +1728,16 @@
             bot.respawnTimer = 2.4;
             bot.chronoTier = 0;
             bot.grapplePoint = null;
-            bot.visual.group.visible = false;
+            if (bot.visual && VI && typeof VI.triggerAvatarDeath === 'function') {
+              VI.triggerAvatarDeath(bot.visual, {
+                avatarYaw: bot.yaw,
+                hitDirX: dir ? dir.x : undefined,
+                hitDirZ: dir ? dir.z : undefined,
+                isHeadshot: false
+              });
+            } else if (bot.visual && bot.visual.group) {
+              bot.visual.group.visible = false;
+            }
             updateAvatarChronoVisual(bot.visual, 0, 0);
             updateAvatarGrappleVisual(bot.visual, null, null);
             warmupKills += 1;
@@ -1836,7 +1854,14 @@
             bot.respawnTimer = 2.4;
             bot.chronoTier = 0;
             bot.grapplePoint = null;
-            bot.visual.group.visible = false;
+            if (bot.visual && VI && typeof VI.triggerAvatarDeath === 'function') {
+              VI.triggerAvatarDeath(bot.visual, {
+                avatarYaw: bot.yaw,
+                isHeadshot: ud.hitbox === 'head'
+              });
+            } else if (bot.visual && bot.visual.group) {
+              bot.visual.group.visible = false;
+            }
             updateAvatarChronoVisual(bot.visual, 0, 0);
             updateAvatarGrappleVisual(bot.visual, null, null);
             warmupKills += 1;
@@ -2117,7 +2142,16 @@
                 bot.respawnTimer = 2.4;
                 bot.chronoTier = 0;
                 bot.grapplePoint = null;
-                bot.visual.group.visible = false;
+                if (bot.visual && VI && typeof VI.triggerAvatarDeath === 'function') {
+                  VI.triggerAvatarDeath(bot.visual, {
+                    avatarYaw: bot.yaw,
+                    hitDirX: bx - ax,
+                    hitDirZ: bz - az,
+                    isHeadshot: false
+                  });
+                } else if (bot.visual && bot.visual.group) {
+                  bot.visual.group.visible = false;
+                }
                 updateAvatarChronoVisual(bot.visual, 0, 0);
                 updateAvatarGrappleVisual(bot.visual, null, null);
                 warmupKills += 1;
@@ -2529,7 +2563,16 @@
             bot.respawnTimer = 2.4;
             bot.chronoTier = 0;
             bot.grapplePoint = null;
-            bot.visual.group.visible = false;
+            if (bot.visual && VI && typeof VI.triggerAvatarDeath === 'function') {
+              VI.triggerAvatarDeath(bot.visual, {
+                avatarYaw: bot.yaw,
+                hitDirX: bot.pos.x - pos.x,
+                hitDirZ: bot.pos.z - pos.z,
+                isHeadshot: false
+              });
+            } else if (bot.visual && bot.visual.group) {
+              bot.visual.group.visible = false;
+            }
             updateAvatarChronoVisual(bot.visual, 0, 0);
             updateAvatarGrappleVisual(bot.visual, null, null);
             warmupKills += 1;
@@ -2927,6 +2970,7 @@
       const visual = createAvatarMesh({
         name: botName,
         accentColor: profile.color,
+        teamRole: 'enemy',
         isBot: true,
         weaponId: profile.weapon,
         camoId: wCos.camoId,
@@ -3276,18 +3320,19 @@
     if (!avatarGroup || !uid) return null;
     let entry = remoteAvatars.get(uid);
     if (!entry) {
-      const palette = [0xff5277, 0x56e8ff, 0xffbd42, 0x9b6bff];
-      const botPalette = getBotArchetypes().map((p) => p.color);
       const isBot = Boolean(info && info.isBot);
       const botType = info && Number.isFinite(info.botType) ? info.botType : 0;
-      const teamColor = info && info.team === 'alpha' ? 0x38bdf8 : (info && info.team === 'bravo' ? 0xff5a3c : null);
-      const color = teamColor || (isBot ? botPalette[botType % botPalette.length] : palette[remoteAvatars.size % palette.length]);
+      const localTeamInit = getLocalTeam();
+      const isAllyInit = Boolean(localTeamInit && info && info.team && info.team === localTeamInit);
+      const teamRole = isAllyInit ? 'ally' : 'enemy';
+      const color = isAllyInit ? 0x38bdf8 : 0xff4d4d;
       const initWeaponId = (info && info.slot) || (isBot ? getBotArchetypes()[botType % getBotArchetypes().length].weapon : 'rifle');
       const initCamoId = (info && info.camoId) || 'factory';
       const initAttachments = (info && info.attachments) || null;
       const visual = createAvatarMesh({
         name: (info && info.name) || 'PLAYER',
         accentColor: color,
+        teamRole,
         isBot,
         weaponId: initWeaponId,
         camoId: initCamoId,
@@ -3345,23 +3390,40 @@
         const ratio = entry.hp / 100;
         entry.visual.hpFill.scale.x = Math.max(0.001, ratio);
         entry.visual.hpFill.position.x = -(1 - ratio) * 0.455;
+        const localTeam = getLocalTeam();
+        const isAllyEntry = Boolean(localTeam && entry.team && entry.team === localTeam);
         entry.visual.hpFill.material.color.setHex(
-          (entry.armor || 0) > 0 ? 0x38b6ff : (ratio > 0.5 ? 0x62f58a : ratio > 0.25 ? 0xffc857 : 0xff4d6d)
+          isAllyEntry
+            ? 0x38bdf8
+            : ((entry.armor || 0) > 0 ? 0xff7849 : (ratio > 0.5 ? 0xff4d4d : ratio > 0.25 ? 0xff9f43 : 0xff2e4c))
         );
       }
       if (typeof info.alive === 'boolean') {
+        const wasAliveEntry = entry.alive;
         entry.alive = info.alive;
-        entry.visual.group.visible = entry.alive;
         if (!entry.alive) {
           entry.chronoTier = 0;
           entry.grapplePoint = null;
           updateAvatarChronoVisual(entry.visual, 0, 0);
           updateAvatarGrappleVisual(entry.visual, null, null);
+          if (wasAliveEntry && VI && typeof VI.triggerAvatarDeath === 'function') {
+            VI.triggerAvatarDeath(entry.visual, { avatarYaw: entry.yaw });
+          } else if (!entry.visual.deathState || !entry.visual.deathState.active) {
+            entry.visual.group.visible = false;
+          }
+        } else {
+          if (!wasAliveEntry && VI && typeof VI.resetAvatarDeath === 'function') {
+            VI.resetAvatarDeath(entry.visual);
+          }
+          entry.visual.group.visible = true;
         }
       }
       let weaponNeedsRemount = false;
       if (typeof info.slot === 'string' && info.slot) {
-        if (entry.activeSlot !== info.slot) weaponNeedsRemount = true;
+        if (entry.activeSlot !== info.slot) {
+          weaponNeedsRemount = true;
+          entry.swapAnimTimer = 0.36;
+        }
         entry.activeSlot = info.slot;
         entry.visual.gunBar.visible = info.slot !== 'knife' && info.slot !== 'melee';
       }
@@ -3526,7 +3588,16 @@
               bot.respawnTimer = 2.4;
               bot.chronoTier = 0;
               bot.grapplePoint = null;
-              bot.visual.group.visible = false;
+              if (bot.visual && VI && typeof VI.triggerAvatarDeath === 'function') {
+                VI.triggerAvatarDeath(bot.visual, {
+                  avatarYaw: bot.yaw,
+                  hitDirX: dir ? dir.x : undefined,
+                  hitDirZ: dir ? dir.z : undefined,
+                  isHeadshot: isCrit
+                });
+              } else if (bot.visual && bot.visual.group) {
+                bot.visual.group.visible = false;
+              }
               updateAvatarChronoVisual(bot.visual, 0, 0);
               updateAvatarGrappleVisual(bot.visual, null, null);
               slashRes.killed = true;
@@ -3967,7 +4038,12 @@
     // Resolve aggregated Warmup Bot hits (routes through 2-plate Armor when enabled!)
     for (const entry of botDmgMap.values()) {
       const { bot, dmg, isHead, point, dist } = entry;
-      const dmgRes = applyWarmupBotDamage(bot, dmg, { armorPen: build ? build.armorPen : 1.0 });
+      const dmgRes = applyWarmupBotDamage(bot, dmg, {
+        armorPen: build ? build.armorPen : 1.0,
+        hitDirX: forwardDir ? forwardDir.x : undefined,
+        hitDirZ: forwardDir ? forwardDir.z : undefined,
+        isHeadshot: isHead
+      });
       result.hitKind = 'bot';
       result.hitId = bot.name;
       result.isHeadshot = result.isHeadshot || isHead;
@@ -4218,7 +4294,11 @@
             bot.hp = 0;
             bot.alive = false;
             bot.respawnTimer = 4.5;
-            bot.visual.group.visible = false;
+            if (bot.visual && VI && typeof VI.triggerAvatarDeath === 'function') {
+              VI.triggerAvatarDeath(bot.visual, { avatarYaw: bot.yaw, duration: 2.0 });
+            } else if (bot.visual && bot.visual.group) {
+              bot.visual.group.visible = false;
+            }
             warmupKills += 1;
             if (onWarmupKillCb) onWarmupKillCb({ botName: bot.name, slot: 'nuke', weaponId: 'nuke', isHeadshot: false, totalKills: warmupKills });
           }
@@ -4385,6 +4465,15 @@
         wasEmpty: state.reloadWasEmpty
       });
     }
+    if (root.ViewmodelSystem && typeof root.ViewmodelSystem.setAmmoState === 'function') {
+      const curAmmo = Number(state.ammo[state.activeSlot]) || 0;
+      const curMag = activeBuild ? (Number(activeBuild.magSize) || 30) : 30;
+      root.ViewmodelSystem.setAmmoState(curAmmo, curMag);
+    }
+    if (root.ViewmodelSystem && typeof root.ViewmodelSystem.setTeamTint === 'function') {
+      const isTdmTint = Boolean(playerState && playerState.mode === 'tdm_5v5');
+      root.ViewmodelSystem.setTeamTint(isTdmTint ? 'ally' : 'neutral');
+    }
 
     // Update pooled tracers
     if (fxPool) fxPool.update(dt);
@@ -4422,6 +4511,9 @@
       for (let i = 0; i < warmupBots.length; i++) {
         const bot = warmupBots[i];
         if (!bot.alive) {
+          if (bot.visual && VI && typeof VI.stepAvatarDeath === 'function') {
+            VI.stepAvatarDeath(bot.visual, dt);
+          }
           bot.respawnTimer -= dt;
           if (bot.respawnTimer <= 0 && warmupSpawns.length > 0) {
             let spawn = warmupSpawns[Math.floor(Math.random() * warmupSpawns.length)];
@@ -4445,6 +4537,9 @@
             bot.armor = isArmorEnabled() ? 100 : 0;
             bot.maxArmor = 100;
             bot.alive = true;
+            if (bot.visual && VI && typeof VI.resetAvatarDeath === 'function') {
+              VI.resetAvatarDeath(bot.visual);
+            }
             bot.visual.hpFill.scale.x = 1;
             bot.visual.hpFill.position.x = 0;
             bot.visual.hpFill.material.color.setHex(bot.armor > 0 ? 0x38b6ff : 0x62f58a);
@@ -4502,8 +4597,14 @@
     const isTdmNow = Boolean(playerState && playerState.mode === 'tdm_5v5');
     const localTeamNow = isTdmNow ? ((playerState && playerState.localTeam) || getLocalTeam()) : '';
     const lerpK = Math.min(1, dt * 16);
-    for (const [, av] of remoteAvatars) {
-      if (!av.alive) continue;
+    for (const [uid, av] of remoteAvatars) {
+      if (!av.alive) {
+        if (av.visual && VI && typeof VI.stepAvatarDeath === 'function') {
+          VI.stepAvatarDeath(av.visual, dt);
+        }
+        continue;
+      }
+      const prevX = av.pos.x, prevY = av.pos.y, prevZ = av.pos.z;
       av.pos.lerp(av.targetPos, lerpK);
       av.visual.group.position.copy(av.pos);
       let dyaw = av.targetYaw - av.yaw;
@@ -4511,16 +4612,58 @@
       while (dyaw < -Math.PI) dyaw += Math.PI * 2;
       av.yaw += dyaw * lerpK;
       av.visual.group.rotation.y = av.yaw;
+      if (av.swapAnimTimer > 0) av.swapAnimTimer = Math.max(0, av.swapAnimTimer - dt);
+      if (av.recoilKick > 0) av.recoilKick = Math.max(0, av.recoilKick - dt * 6.5);
+      // Drive multi-joint procedural operator animation for remote players (skip if local host bot AI already animated this frame)
+      const isHostSimulatedBot = Boolean(playerState && playerState.isHost && playerState.phase === 'live' && arenaBotAi.has(uid));
+      if (!isHostSimulatedBot && av.visual.operatorRoot && VI && typeof VI.updateOperatorAnimation === 'function') {
+        const invDt = dt > 0.0005 ? (1 / dt) : 60;
+        const vx = (av.pos.x - prevX) * invDt;
+        const vy = (av.pos.y - prevY) * invDt;
+        const vz = (av.pos.z - prevZ) * invDt;
+        const spH = Math.hypot(vx, vz);
+        const fx = -Math.sin(av.yaw), fz = -Math.cos(av.yaw);
+        const rx = -fz, rz = fx;
+        const latVel = vx * rx + vz * rz;
+        VI.updateOperatorAnimation(av.visual.operatorRoot, {
+          speedH: spH,
+          velY: vy,
+          grounded: Math.abs(vy) < 1.2 && av.posture !== 'airborne',
+          sliding: av.posture === 'sliding',
+          wallrun: false,
+          wallSide: 0,
+          crouching: av.posture === 'crouching',
+          posture: av.posture || 'standing',
+          dropshot: false,
+          strafeVel: latVel,
+          aimPitch: av.pitch || 0,
+          adsWeight: av.adsWeight || 0,
+          recoilKick: av.recoilKick || 0,
+          reloadProgress: 0,
+          swapProgress: av.swapAnimTimer > 0 ? Math.min(1, 1 - av.swapAnimTimer / 0.36) : 0,
+          meleeProgress: 0,
+          weaponId: av.activeSlot || 'rifle',
+          deflecting: false
+        }, dt);
+      }
       if (playerPos) {
         av.visual.hpBg.lookAt(playerPos.x, av.pos.y + 2.16, playerPos.z);
-        av.visual.hpFill.lookAt(playerPos.x, av.pos.y + 2.16, playerPos.z);
       }
+      const isAlly = Boolean(isTdmNow && localTeamNow && av.team && av.team === localTeamNow);
       if (VI.updateAvatarTeamVisuals) {
-        const isAlly = Boolean(isTdmNow && localTeamNow && av.team && av.team === localTeamNow);
         VI.updateAvatarTeamVisuals(av.visual, {
           team: isTdmNow ? av.team : '',
-          isAlly
+          isAlly,
+          name: av.name
         });
+      }
+      if (av.visual.hpFill && av.visual.hpFill.material && av.visual.hpFill.material.color) {
+        const hpRatio = Math.max(0, Math.min(1, (av.hp || 0) / 100));
+        av.visual.hpFill.material.color.setHex(
+          isAlly
+            ? 0x38bdf8
+            : ((av.armor || 0) > 0 ? 0xff7849 : (hpRatio > 0.5 ? 0xff4d4d : hpRatio > 0.25 ? 0xff9f43 : 0xff2e4c))
+        );
       }
       av.visual.hpBg.visible = true;
       av.visual.hpFill.visible = true;

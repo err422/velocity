@@ -94,7 +94,9 @@
       akimboSideToggle: 0,
       minigunSpinSpeed: 0,
       minigunSpinAngle: 0,
-      drumAngle: 0
+      drumAngle: 0,
+      liveAmmo: -1,
+      magSize: -1
     };
 
     const animState = {
@@ -126,6 +128,42 @@
       eqMeshId: ''
     };
 
+    // Zero-GC MW19 spring & handling motion state
+    const handling = {
+      recZ: 0, recZVel: 0,
+      recPitch: 0, recPitchVel: 0,
+      recRoll: 0, recRollVel: 0,
+      recYaw: 0, recYawVel: 0,
+      triggerPull: 0,
+      jumpY: 0, jumpYVel: 0,
+      wasGrounded: true,
+      prevVelY: 0,
+      strafeRoll: 0,
+      tacSprintW: 0,
+      slideCantW: 0,
+      wallBraceW: 0,
+      wallSideSign: 1,
+      breathClock: 0,
+      inspectBlend: 1,
+      inspectCanceling: false,
+      teamTint: 'ally'
+    };
+
+    function stepSpring(val, vel, stiffness, damping, dt) {
+      const accel = -stiffness * val - damping * vel;
+      const nextVel = vel + accel * dt;
+      const nextVal = val + nextVel * dt;
+      return [nextVal, nextVel];
+    }
+
+    function cancelInspectSmooth() {
+      if (weaponAnim.inspectT < 1 || animState.inspectT < 1) {
+        handling.inspectCanceling = true;
+      }
+      weaponAnim.spinBonus = 0;
+      animState.spinBonus = 0;
+    }
+
     let bobPhase = 0;
     let swayX = 0, swayY = 0;
     let bankRoll = 0, crouchDip = 0;
@@ -156,6 +194,7 @@
 
       rig = buildHandsRig();
       rig.applyGlove(currentGlove, mainRenderer);
+      if (typeof rig.setTeamTint === 'function') rig.setTeamTint(handling.teamTint);
       vmScene.add(rig.rootRig);
       applyOffsetToRig();
 
@@ -301,6 +340,18 @@
       matchKillStreak = Math.max(0, Math.floor(Number(streak) || 0));
     }
 
+    function setAmmoState(ammo, magSize) {
+      weaponAnim.liveAmmo = Number.isFinite(ammo) ? Math.max(0, Math.floor(ammo)) : -1;
+      weaponAnim.magSize = Number.isFinite(magSize) ? Math.max(1, Math.floor(magSize)) : -1;
+    }
+
+    function setTeamTint(role) {
+      handling.teamTint = role === 'enemy' ? 'enemy' : 'ally';
+      if (rig && typeof rig.setTeamTint === 'function') {
+        rig.setTeamTint(handling.teamTint);
+      }
+    }
+
     function setShellReloadState(st) {
       if (!st || !st.active) {
         weaponAnim.shellReloadWeapon = '';
@@ -386,32 +437,43 @@
       const isFan = Boolean(opts && opts.fanFire);
       if (s === 'knife') {
         weaponAnim.slashT = 0;
+        cancelInspectSmooth();
         CaseAudio.spinWhoosh(1.22);
         return;
       }
-      weaponAnim.inspectT = 1;
-      weaponAnim.spinBonus = 0;
+      cancelInspectSmooth();
       const adsDamp = 1 - adsProgress * 0.48;
-      weaponAnim.recoilKick = (
-        s === 'sawedoff' || s === 'rpg' || s === 'railcannon' ? 0.112
-        : s === 'awp' || s === 'scout' || s === 'leverslug' ? 0.088
-        : s === 'shotgun' || s === 'grenadelauncher' ? 0.082
-        : s === 'revolver' ? (isFan ? 0.056 : 0.078)
-        : s === 'deagle' || s === 'scar' || s === 'dmr' ? 0.056
-        : s === 'smg' || s === 'mp7' || s === 'g18' || s === 'minigun' ? 0.020
+      const kickAmp = (
+        s === 'sawedoff' || s === 'rpg' || s === 'railcannon' ? 0.105
+        : s === 'awp' || s === 'scout' || s === 'leverslug' ? 0.084
+        : s === 'shotgun' || s === 'grenadelauncher' ? 0.078
+        : s === 'revolver' ? (isFan ? 0.054 : 0.074)
+        : s === 'deagle' || s === 'scar' || s === 'dmr' ? 0.052
+        : s === 'smg' || s === 'mp7' || s === 'g18' || s === 'minigun' ? 0.022
         : s === 'pistol' || s === 'usps' || s === 'akimbo' ? 0.026
-        : 0.030
+        : 0.032
       ) * adsDamp;
-      weaponAnim.recoilPitch = (
-        s === 'sawedoff' || s === 'rpg' || s === 'railcannon' ? 0.32
-        : s === 'awp' || s === 'scout' || s === 'leverslug' ? 0.24
-        : s === 'shotgun' || s === 'grenadelauncher' ? 0.23
-        : s === 'revolver' ? (isFan ? 0.20 : 0.30)
-        : s === 'deagle' || s === 'scar' || s === 'dmr' ? 0.19
+      const pitchAmp = (
+        s === 'sawedoff' || s === 'rpg' || s === 'railcannon' ? 0.28
+        : s === 'awp' || s === 'scout' || s === 'leverslug' ? 0.22
+        : s === 'shotgun' || s === 'grenadelauncher' ? 0.21
+        : s === 'revolver' ? (isFan ? 0.18 : 0.27)
+        : s === 'deagle' || s === 'scar' || s === 'dmr' ? 0.17
         : s === 'smg' || s === 'mp7' || s === 'g18' || s === 'minigun' ? 0.048
-        : s === 'pistol' || s === 'usps' || s === 'akimbo' ? 0.085
+        : s === 'pistol' || s === 'usps' || s === 'akimbo' ? 0.082
         : 0.072
       ) * adsDamp;
+
+      // MW19 snappy second-order spring impulse + wrist rattle + trigger finger squeeze!
+      weaponAnim.recoilKick = kickAmp;
+      weaponAnim.recoilPitch = pitchAmp;
+      handling.recZVel += kickAmp * 16.5;
+      handling.recPitchVel += pitchAmp * 15.0;
+      const rattleSign = (Math.random() < 0.5 ? -1 : 1);
+      handling.recRollVel += rattleSign * (0.65 + pitchAmp * 3.8) * adsDamp;
+      handling.recYawVel += (Math.random() - 0.5) * (0.55 + pitchAmp * 2.2) * adsDamp;
+      handling.triggerPull = 1.0;
+
       weaponAnim.slideKick = 1.0;
       weaponAnim.hammerKick = s === 'revolver' ? 0.0 : 1.0;
       weaponAnim.flashTimer = 0.052;
@@ -451,8 +513,10 @@
     function triggerReload(duration, opts) {
       if (activeSlot === 'knife') return;
       const options = opts && typeof opts === 'object' ? opts : {};
+      cancelInspectSmooth();
       weaponAnim.inspectT = 1;
-      weaponAnim.spinBonus = 0;
+      handling.inspectCanceling = false;
+      handling.inspectBlend = 1;
       weaponAnim.reloadT = 0;
       weaponAnim.reloadCueMask = 0;
       weaponAnim.boltT = 1;
@@ -481,7 +545,11 @@
     }
 
     function setAdsState(active, durationSec, isScopedOptic) {
-      adsActive = Boolean(active) && activeSlot !== 'knife';
+      const nextAds = Boolean(active) && activeSlot !== 'knife';
+      if (nextAds && !adsActive) {
+        cancelInspectSmooth();
+      }
+      adsActive = nextAds;
       adsScopedOptic = Boolean(isScopedOptic);
       if (!adsActive) {
         isScoped = false;
@@ -533,12 +601,17 @@
         const wt = activeSlot;
 
         // Protect an active 1/100 Mythic showstopper inspect from accidental early cancel
-        if (!forceTier && weaponAnim.inspectT < 0.55 && weaponAnim.inspectTier === 'mythic') {
-          return { tier: 'mythic', layer: weaponAnim.inspectLayer, weaponType: wt, mythicName: wt === 'revolver' ? 'High Noon Showstopper' : 'Butterfingers Save', continued: true };
+        const mythicLabel = wt === 'revolver'
+          ? 'High Noon Showstopper'
+          : (wt === 'deagle' || wt === 'pistol' || wt === 'usps' || wt === 'g18' || wt === 'akimbo')
+            ? 'Trigger-Guard Virtuoso'
+            : 'Tier-1 Speed Check';
+        if (!forceTier && weaponAnim.inspectT < 0.55 && weaponAnim.inspectTier === 'mythic' && !handling.inspectCanceling) {
+          return { tier: 'mythic', layer: weaponAnim.inspectLayer, weaponType: wt, mythicName: mythicLabel, continued: true };
         }
 
         // Classic CS2 Deagle & R-88 Revolver F-spam chaining during active Trigger-Finger Spin!
-        if (!forceTier && (wt === 'deagle' || wt === 'revolver') && weaponAnim.inspectT < 0.86 && weaponAnim.inspectLayer === 'signature') {
+        if (!forceTier && (wt === 'deagle' || wt === 'revolver') && weaponAnim.inspectT < 0.86 && weaponAnim.inspectLayer === 'signature' && !handling.inspectCanceling) {
           weaponAnim.spinBonus = Math.min(weaponAnim.spinBonus + Math.PI * 2, Math.PI * 10);
           weaponAnim.inspectT = Math.min(weaponAnim.inspectT, 0.24);
           weaponAnim.inspectCueMask &= ~14;
@@ -546,11 +619,10 @@
           return { tier: 'uncommon', layer: 'signature', weaponType: wt, chained: true };
         }
 
-        // 3-Layer Inspect Choreography + Rare Easter Eggs:
-        // Pressing F naturally cycles Layer 1 (Universal Showcase) -> Layer 2 (Group Mechanical Check) -> Layer 3 (Signature Per-Weapon Trick)
-        // with rare ~1/25 Easter Egg & ~1/100 Mythic Showstopper rolls!
+        // Grounded MW19 Tactical Primary ('group') -> Smooth Showcase ('showcase') -> Weapon-Specific Signature ('signature')
+        // plus rare polished human-doable variants ('easter' ~1/20, 'mythic' ~1/50)!
         let wTier = 'normal';
-        let wLayer = 'showcase';
+        let wLayer = 'group';
         if (forceTier === 'mythic') {
           wTier = 'mythic';
           wLayer = 'mythic';
@@ -568,20 +640,22 @@
           wLayer = 'showcase';
         } else {
           const r = Math.random();
-          if (r < 0.01) {
+          if (r < 0.02) {
             wTier = 'mythic';
             wLayer = 'mythic';
-          } else if (r < 0.05) {
+          } else if (r < 0.07) {
             wTier = 'uncommon';
             wLayer = 'easter';
           } else {
-            const cycle = ['showcase', 'group', 'signature'];
+            const cycle = ['group', 'showcase', 'signature'];
             wLayer = cycle[weaponAnim.inspectCycleIndex % 3];
             weaponAnim.inspectCycleIndex = (weaponAnim.inspectCycleIndex + 1) % 3;
             wTier = wLayer === 'signature' ? 'uncommon' : 'normal';
           }
         }
 
+        handling.inspectCanceling = false;
+        handling.inspectBlend = 1;
         weaponAnim.inspectT = 0;
         weaponAnim.inspectTier = wTier;
         weaponAnim.inspectLayer = wLayer;
@@ -595,7 +669,7 @@
           tier: wTier,
           layer: wLayer,
           weaponType: wt,
-          mythicName: wLayer === 'mythic' ? (wt === 'revolver' ? 'High Noon Showstopper' : 'Butterfingers Save!') : (wLayer === 'easter' ? 'Tactical Showoff' : '')
+          mythicName: wLayer === 'mythic' ? mythicLabel : (wLayer === 'easter' ? 'Tactical Precision Drill' : '')
         };
       }
 
@@ -939,10 +1013,25 @@
       };
     }
 
-    function updateWeaponViewmodel(dt, bobX, bobY, isSurf) {
+    function updateWeaponViewmodel(dt, bobX, bobY, isSurf, playerState) {
       const wt = activeSlot;
       const mesh = currentWeaponMeshes[wt];
       if (!mesh) return;
+
+      // Second-order MW19 recoil springs (punchy kick + snappy spring recovery + wrist rattle)
+      const [nRecZ, nRecZVel] = stepSpring(handling.recZ, handling.recZVel, 240, 22, dt);
+      handling.recZ = Math.max(-0.02, Math.min(0.14, nRecZ));
+      handling.recZVel = nRecZVel;
+      const [nRecP, nRecPVel] = stepSpring(handling.recPitch, handling.recPitchVel, 210, 21, dt);
+      handling.recPitch = Math.max(-0.06, Math.min(0.42, nRecP));
+      handling.recPitchVel = nRecPVel;
+      const [nRecR, nRecRVel] = stepSpring(handling.recRoll, handling.recRollVel, 260, 18, dt);
+      handling.recRoll = Math.max(-0.18, Math.min(0.18, nRecR));
+      handling.recRollVel = nRecRVel;
+      const [nRecY, nRecYVel] = stepSpring(handling.recYaw, handling.recYawVel, 230, 19, dt);
+      handling.recYaw = Math.max(-0.12, Math.min(0.12, nRecY));
+      handling.recYawVel = nRecYVel;
+      handling.triggerPull = Math.max(0, handling.triggerPull - dt * 11.5);
 
       weaponAnim.recoilKick = Math.max(0, weaponAnim.recoilKick - dt * 0.34);
       weaponAnim.recoilPitch = Math.max(0, weaponAnim.recoilPitch - dt * 1.15);
@@ -982,12 +1071,57 @@
         if (rig && rig.rootRig) rig.rootRig.visible = true;
       }
 
-      if (adsProgress > 0.05) {
-        weaponAnim.inspectT = 1;
+      // Smooth spring cancel of inspect on ADS, sprint, fire, or reload (zero pop!)
+      if (adsProgress > 0.04 || handling.tacSprintW > 0.22) {
+        cancelInspectSmooth();
+      }
+      if (handling.inspectCanceling) {
+        handling.inspectBlend = Math.max(0, handling.inspectBlend - dt * 9.5);
+        if (handling.inspectBlend <= 0.01) {
+          weaponAnim.inspectT = 1;
+          handling.inspectCanceling = false;
+          handling.inspectBlend = 1;
+        }
+      } else if (weaponAnim.inspectT >= 1) {
+        handling.inspectBlend = 1;
       }
 
-      evaluateWeaponChoreography(wt, weaponAnim, _weaponOut, true);
+      const inspectScale = handling.inspectCanceling ? handling.inspectBlend : 1;
+
+      evaluateWeaponChoreography(wt, weaponAnim, _weaponOut, !handling.inspectCanceling);
+      if (inspectScale < 0.999) {
+        _weaponOut.rx *= inspectScale;
+        _weaponOut.ry *= inspectScale;
+        _weaponOut.rz *= inspectScale;
+        _weaponOut.rRotX *= inspectScale;
+        _weaponOut.rRotY *= inspectScale;
+        _weaponOut.rRotZ *= inspectScale;
+        _weaponOut.wPosX *= inspectScale;
+        _weaponOut.wPosY *= inspectScale;
+        _weaponOut.wPosZ *= inspectScale;
+        _weaponOut.wRotX *= inspectScale;
+        _weaponOut.wRotY *= inspectScale;
+        _weaponOut.wRotZ *= inspectScale;
+        _weaponOut.spinAngle *= inspectScale;
+        _weaponOut.leftTargetBlend *= inspectScale;
+        _weaponOut.leftLock = THREE.MathUtils.lerp(1, _weaponOut.leftLock, inspectScale);
+        _weaponOut.boltPull *= inspectScale;
+        _weaponOut.boltLift *= inspectScale;
+        _weaponOut.slideBack *= inspectScale;
+        _weaponOut.pumpPull *= inspectScale;
+        _weaponOut.leverAngle *= inspectScale;
+        _weaponOut.magDropY *= inspectScale;
+        _weaponOut.magTiltX *= inspectScale;
+        _weaponOut.breechAngle *= inspectScale;
+        _weaponOut.craneOpen *= inspectScale;
+      }
       evaluateWeaponReloadAndAction(wt, weaponAnim, _weaponOut, true);
+
+      // Drive physical right index trigger-finger squeeze on fire!
+      if (_weaponOut.rPose) {
+        _weaponOut.rPose.triggerPull = Math.max(_weaponOut.rPose.triggerPull || 0, handling.triggerPull);
+      }
+      _weaponOut.triggerPull = Math.max(_weaponOut.triggerPull || 0, handling.triggerPull);
 
       // Attach live Katana / Akimbo / Scorestreak FX fields to _weaponOut
       _weaponOut.katanaTrailOpacity = 0;
@@ -1002,6 +1136,7 @@
       const reloadArc = weaponAnim.reloadT < 1 ? Math.sin(weaponAnim.reloadT * Math.PI) : 0;
       const boltArc = (wt === 'awp' || wt === 'scout' || wt === 'shotgun' || wt === 'leverslug') && weaponAnim.boltT < 1 ? Math.sin(weaponAnim.boltT * Math.PI) : 0;
       const motionDamp = 1 - adsEase;
+      const busyAction = weaponAnim.reloadT < 1 || weaponAnim.inspectT < 1 || weaponAnim.boltT < 1 || weaponAnim.shellReloadPhase !== 'none' || weaponAnim.revolverReloadPhase !== 'none' || handling.recZ > 0.008;
 
       _weaponOut.wPosX *= motionDamp;
       _weaponOut.wPosY *= motionDamp;
@@ -1009,21 +1144,112 @@
 
       const isPistol = wt === 'deagle' || wt === 'pistol' || wt === 'revolver' || wt === 'g18' || wt === 'usps';
       const isLong = wt === 'awp' || wt === 'dmr' || wt === 'scout' || wt === 'railcannon' || wt === 'rpg';
-      const hipRx = wt === 'minigun' ? 0.175 : wt === 'akimbo' ? 0.135 : wt === 'katana' ? 0.165 : wt === 'revolver' ? 0.132 : isPistol ? 0.138 : isLong ? 0.168 : (wt === 'smg' || wt === 'mp7') ? 0.148 : 0.162;
-      const hipRy = wt === 'minigun' ? -0.225 : wt === 'akimbo' ? -0.145 : wt === 'katana' ? -0.170 : wt === 'revolver' ? -0.148 : isPistol ? -0.152 : isLong ? -0.172 : (wt === 'smg' || wt === 'mp7') ? -0.158 : -0.166;
-      const hipRz = wt === 'minigun' ? -0.220 : wt === 'akimbo' ? -0.320 : wt === 'katana' ? -0.245 : wt === 'revolver' ? -0.305 : isPistol ? -0.320 : isLong ? -0.252 : (wt === 'smg' || wt === 'mp7') ? -0.285 : -0.268;
+      // Modern MW19 mid-extended viewmodel framing clearly showing sculpted wrists, cuffs, and left-wrist GPS watch
+      const hipRx = wt === 'minigun' ? 0.175 : wt === 'akimbo' ? 0.135 : wt === 'katana' ? 0.165 : wt === 'revolver' ? 0.132 : isPistol ? 0.136 : isLong ? 0.166 : (wt === 'smg' || wt === 'mp7') ? 0.146 : 0.160;
+      const hipRy = wt === 'minigun' ? -0.225 : wt === 'akimbo' ? -0.145 : wt === 'katana' ? -0.170 : wt === 'revolver' ? -0.146 : isPistol ? -0.150 : isLong ? -0.168 : (wt === 'smg' || wt === 'mp7') ? -0.156 : -0.162;
+      const hipRz = wt === 'minigun' ? -0.220 : wt === 'akimbo' ? -0.320 : wt === 'katana' ? -0.245 : wt === 'revolver' ? -0.308 : isPistol ? -0.324 : isLong ? -0.256 : (wt === 'smg' || wt === 'mp7') ? -0.288 : -0.274;
 
       const adsRz = isPistol ? -0.245 : (wt === 'smg' || wt === 'mp7') ? -0.205 : -0.190;
       applyWeaponSocketTransform(mesh, wt, _weaponOut);
       const adsPivot = solveAdsPivotPosition(mesh, adsRz);
 
-      let rx = THREE.MathUtils.lerp(hipRx, adsPivot.x, adsEase) + (bobX * 0.85 + swayX) * motionDamp + _weaponOut.rx * motionDamp;
-      let ry = THREE.MathUtils.lerp(hipRy, adsPivot.y, adsEase) + (-bobY * 0.85 + swayY) * motionDamp + crouchDip * motionDamp - drawDip + _weaponOut.ry * motionDamp;
-      let rz = THREE.MathUtils.lerp(hipRz, adsRz, adsEase) + weaponAnim.recoilKick + _weaponOut.rz * motionDamp;
+      // Subtle ADS breathing wave
+      const breathX = Math.sin(handling.breathClock * 1.45) * 0.0012 * adsEase;
+      const breathY = Math.cos(handling.breathClock * 2.10) * 0.0016 * adsEase;
 
-      let rRotX = THREE.MathUtils.lerp(0.03, 0.0, adsEase) + swayY * 1.1 * motionDamp + weaponAnim.recoilPitch - drawDip * 1.35 + _weaponOut.rRotX * motionDamp;
-      let rRotY = THREE.MathUtils.lerp(isPistol ? 0.06 : 0.05, 0.0, adsEase) + swayX * 1.3 * motionDamp + _weaponOut.rRotY * motionDamp;
-      let rRotZ = RIGHT_HAND_GRIP_ROLL - bankRoll * 0.85 * motionDamp + _weaponOut.rRotZ * motionDamp;
+      // One-Handed Upright Tactical Sprint (rear grip straight up on right edge, left hand dropped off-screen!)
+      // Dual Akimbo keeps both pistols pumping in alternating stride at the left & right edges.
+      const tacW = handling.tacSprintW * motionDamp * (1 - handling.slideCantW);
+      const isAkimbo = wt === 'akimbo';
+      const sprintCycle = bobPhase * 1.18;
+      // Crisp athletic pump with double-beat footfall bounce and subtle wrist tilt
+      const pumpUp = Math.sin(sprintCycle * 2.0) * 0.0085 + Math.sin(sprintCycle) * 0.0095;
+      const pumpLat = Math.cos(sprintCycle) * 0.0105;
+      const pumpFwd = Math.sin(sprintCycle) * 0.0125;
+      const wristPitch = Math.sin(sprintCycle) * 0.085;
+      const wristRoll = Math.cos(sprintCycle) * 0.072;
+      const wristYaw = -Math.cos(sprintCycle) * 0.038;
+
+      let tacRx = 0, tacRy = 0, tacRz = 0, tacRotX = 0, tacRotY = 0, tacRotZ = 0;
+      if (isAkimbo) {
+        // Dual Akimbo: widen outward to edges and pump in alternating stride
+        tacRx = tacW * 0.048 + pumpLat * 0.72 * tacW;
+        tacRy = tacW * -0.022 + pumpUp * 1.15 * tacW;
+        tacRz = tacW * -0.014 + pumpFwd * 1.15 * tacW;
+        tacRotX = tacW * 0.24 + wristPitch * 1.15 * tacW;
+        tacRotY = tacW * -0.05 + wristYaw * 0.72 * tacW;
+        tacRotZ = tacW * -0.14 + wristRoll * 0.85 * tacW;
+      } else {
+        // One-handed upright carry tucked on the right side (rear grip held vertically, muzzle straight up)
+        // Katana is already mounted vertically through the fist, so its sprint tucks cleanly to the right edge with a sleek swept-up blade angle
+        const uprightRx = wt === 'minigun' ? 0.078 : wt === 'katana' ? 0.095 : isLong ? 0.098 : isPistol ? 0.078 : 0.088;
+        const uprightRy = wt === 'minigun' ? -0.032 : wt === 'katana' ? -0.042 : isLong ? -0.042 : isPistol ? -0.012 : -0.028;
+        const uprightRz = wt === 'katana' ? -0.045 : isPistol ? -0.068 : isLong ? -0.135 : -0.112;
+        const uprightPitch = wt === 'katana' ? 0.14 : wt === 'minigun' ? 0.96 : isPistol ? 1.14 : isLong ? 1.24 : 1.22;
+        const uprightYaw = wt === 'katana' ? -0.22 : isLong ? 0.24 : isPistol ? 0.20 : 0.22;
+        const uprightRoll = wt === 'katana' ? -0.34 : isLong ? -0.14 : isPistol ? -0.10 : -0.12;
+
+        tacRx = tacW * uprightRx + pumpLat * tacW;
+        tacRy = tacW * uprightRy + pumpUp * tacW;
+        tacRz = tacW * uprightRz + pumpFwd * tacW;
+        tacRotX = tacW * uprightPitch + wristPitch * tacW;
+        tacRotY = tacW * uprightYaw + wristYaw * tacW;
+        tacRotZ = tacW * uprightRoll + wristRoll * tacW;
+
+        // Drop left support hand cleanly off-screen for an unobstructed center sightline
+        if (tacW > 0.001) {
+          const dropW = smoothstep(0.0, 0.72, tacW);
+          _weaponOut.leftLock = Math.min(_weaponOut.leftLock, 1 - dropW);
+          _weaponOut.leftFreeX = -0.34;
+          _weaponOut.leftFreeY = -0.58 - pumpUp * 1.35 * tacW;
+          _weaponOut.leftFreeZ = -0.10 + pumpFwd * 1.15 * tacW;
+          _weaponOut.leftFreeRotX = -0.55;
+          _weaponOut.leftFreeRotY = 0.25;
+          _weaponOut.leftFreeRotZ = 0.45;
+        }
+      }
+
+      // Pass alternating sprint pump state for Dual Akimbo left pistol
+      _weaponOut.akimboSprintW = isAkimbo ? tacW : 0;
+      _weaponOut.akimboSprintPhase = sprintCycle;
+
+      // Dynamic Slide Weapon Cant (~34° sideways cant + low tactical drop)
+      const slideW = (weaponAnim.reloadT < 1 || weaponAnim.inspectT < 1) ? 0 : handling.slideCantW * motionDamp;
+      const slideRx = -0.036 * slideW;
+      const slideRy = -0.032 * slideW;
+      const slideRotZ = 0.58 * slideW;
+      const slideRotY = 0.14 * slideW;
+
+      // Wallrun Bank Angle with support-hand brace feel
+      const wallW = handling.wallBraceW * motionDamp;
+      const wallRotZ = -handling.wallSideSign * 0.22 * wallW;
+      const wallRx = -handling.wallSideSign * 0.018 * wallW;
+
+      // Dampen generic walk bob during sprint so the crisp athletic pump owns the rhythm cleanly
+      const walkBobDamp = 1 - tacW * 0.72;
+
+      let rx = THREE.MathUtils.lerp(hipRx, adsPivot.x, adsEase)
+        + (bobX * 0.85 * walkBobDamp + swayX) * motionDamp + breathX + tacRx + slideRx + wallRx
+        + _weaponOut.rx * motionDamp;
+      let ry = THREE.MathUtils.lerp(hipRy, adsPivot.y, adsEase)
+        + (-bobY * 0.85 * walkBobDamp + swayY + handling.jumpY) * motionDamp + breathY
+        + crouchDip * motionDamp - drawDip + tacRy + slideRy
+        + _weaponOut.ry * motionDamp;
+      let rz = THREE.MathUtils.lerp(hipRz, adsRz, adsEase)
+        + Math.max(weaponAnim.recoilKick * 0.4, handling.recZ) + tacRz
+        + _weaponOut.rz * motionDamp;
+
+      let rRotX = THREE.MathUtils.lerp(0.03, 0.0, adsEase)
+        + swayY * 1.15 * motionDamp + Math.max(weaponAnim.recoilPitch * 0.35, handling.recPitch)
+        - drawDip * 1.35 + handling.jumpY * 2.1 * motionDamp + tacRotX
+        + _weaponOut.rRotX * motionDamp;
+      let rRotY = THREE.MathUtils.lerp(isPistol ? 0.06 : 0.05, 0.0, adsEase)
+        + swayX * 1.35 * motionDamp + handling.recYaw + tacRotY + slideRotY
+        + _weaponOut.rRotY * motionDamp;
+      let rRotZ = RIGHT_HAND_GRIP_ROLL
+        - bankRoll * 0.85 * motionDamp + handling.strafeRoll * motionDamp
+        + handling.recRoll + tacRotZ + slideRotZ + wallRotZ
+        + _weaponOut.rRotZ * motionDamp;
 
       if (isSurf) {
         ry += 0.012 * motionDamp;
@@ -1075,7 +1301,7 @@
     let chronoGyroWeight = 0;
 
     function update(dt, playerState, sharedAdsProgress, chronoWeight) {
-      if (!rig || !currentItem) return;
+      if (!rig || (activeSlot === 'knife' && !currentItem)) return;
       if (typeof VI.updateDynamicSkinMaterials === 'function') {
         VI.updateDynamicSkinMaterials(dt, matchKillStreak);
       }
@@ -1085,25 +1311,77 @@
       chronoGyroWeight = Number.isFinite(chronoWeight) ? Math.max(0, Math.min(1, chronoWeight)) : 0;
       const damp = Math.min(1, dt * 11);
 
+      handling.breathClock += dt;
       swayX += (0 - swayX) * Math.min(1, dt * 10);
       swayY += (0 - swayY) * Math.min(1, dt * 10);
 
       const sp = playerState ? Math.hypot(playerState.vel.x, playerState.vel.z) : 0;
       const isGround = !!(playerState && playerState.grounded);
       const isSurf = !!(playerState && (playerState.surfing || playerState.surfGrace > 0.04));
+      const isSliding = !!(playerState && (playerState.sliding || (playerState.low && sp > 8.5)));
+      const isWallrun = !!(playerState && (playerState.wallrun || playerState.wallRunning));
+      const velY = playerState && playerState.vel ? (Number(playerState.vel.y) || 0) : 0;
+
+      // Weighty jump launch impulse, mid-air float lag, and crisp landing dip inertia!
+      if (!isGround && handling.wasGrounded && velY > 2.5) {
+        handling.jumpYVel += 0.28; // Slight upward weapon lag lift on jump push-off
+      } else if (isGround && !handling.wasGrounded) {
+        const impact = Math.min(1.0, Math.abs(handling.prevVelY) / 14.0);
+        handling.jumpYVel -= 0.42 + impact * 0.55; // Weighty landing dip inertia!
+      }
+      handling.wasGrounded = isGround;
+      handling.prevVelY = velY;
+
+      const airFloatTarget = !isGround ? Math.max(-0.022, Math.min(0.020, -velY * 0.0022)) : 0;
+      const [nJumpY, nJumpYVel] = stepSpring(handling.jumpY - airFloatTarget, handling.jumpYVel, 155, 16.5, dt);
+      handling.jumpY = Math.max(-0.055, Math.min(0.042, nJumpY + airFloatTarget));
+      handling.jumpYVel = nJumpYVel;
+
+      // Smooth lateral strafe tilt relative to camera yaw
+      let targetStrafeRoll = 0;
+      if (playerState && playerState.vel && Number.isFinite(playerState.yaw)) {
+        const cosY = Math.cos(playerState.yaw);
+        const sinY = Math.sin(playerState.yaw);
+        const rightSpeed = playerState.vel.x * cosY + playerState.vel.z * sinY;
+        targetStrafeRoll = Math.max(-0.075, Math.min(0.075, -rightSpeed * 0.0055));
+      }
+      handling.strafeRoll += (targetStrafeRoll - handling.strafeRoll) * Math.min(1, dt * 10);
+
+      // One-Handed Upright Sprint, Dynamic Slide Cant, and Wallrun Brace envelopes (snappy smooth cancel on fire/ADS/reload!)
+      const sprintBlocked = weaponAnim.reloadT < 1 || weaponAnim.boltT < 1
+        || weaponAnim.shellReloadPhase !== 'none' || weaponAnim.revolverReloadPhase !== 'none'
+        || handling.recZ > 0.008 || adsProgress > 0.04;
+      const wantTacSprint = isGround && !isSliding && !adsActive && !sprintBlocked && sp > 10.6;
+      const tacRate = wantTacSprint ? 9.5 : 17.5;
+      handling.tacSprintW += ((wantTacSprint ? 1 : 0) - handling.tacSprintW) * Math.min(1, dt * tacRate);
+      handling.slideCantW += ((isSliding ? 1 : 0) - handling.slideCantW) * Math.min(1, dt * 12.0);
+      handling.wallBraceW += ((isWallrun ? 1 : 0) - handling.wallBraceW) * Math.min(1, dt * 10.0);
+      if (isWallrun && playerState) {
+        if (Number.isFinite(playerState.wallSide) && playerState.wallSide !== 0) {
+          handling.wallSideSign = playerState.wallSide > 0 ? 1 : -1;
+        } else if (playerState.wallN && Number.isFinite(playerState.yaw)) {
+          const rX = Math.cos(playerState.yaw);
+          const rZ = -Math.sin(playerState.yaw);
+          const nDotR = (playerState.wallN.x || 0) * rX + (playerState.wallN.z || 0) * rZ;
+          if (Math.abs(nDotR) > 0.05) handling.wallSideSign = nDotR > 0 ? -1 : 1;
+        } else if (Math.abs(playerState.roll || 0) > 0.01) {
+          handling.wallSideSign = playerState.roll > 0 ? 1 : -1;
+        }
+      }
+
       const targetBank = playerState ? (playerState.roll || 0) * 1.45 : 0;
       const targetDip = playerState && playerState.low ? -0.028 : 0;
 
       bankRoll += (targetBank - bankRoll) * damp;
       crouchDip += (targetDip - crouchDip) * damp;
-      bobPhase += dt * (isGround && sp > 2 ? Math.min(11, 5 + sp * 0.22) : 1.65);
+      bobPhase += dt * (isGround && sp > 2 ? Math.min(12.5, 5 + sp * 0.24) : 1.65);
 
-      const bobAmp = isGround && sp > 2 ? Math.min(0.013, sp * 0.00065) : 0.0028;
+      const bobAmp = isGround && sp > 2 ? Math.min(0.0135, sp * 0.00068) : 0.0028;
       const bobX = Math.cos(bobPhase) * bobAmp;
       const bobY = Math.abs(Math.sin(bobPhase)) * bobAmp * 1.15;
 
       if (activeSlot !== 'knife') {
-        updateWeaponViewmodel(dt, bobX, bobY, isSurf);
+        updateWeaponViewmodel(dt, bobX, bobY, isSurf, playerState);
         applyEquipAndPlateOverlay(dt, bobX, bobY);
         return;
       }
@@ -1123,14 +1401,14 @@
       const slashArc = weaponAnim.slashT < 1 ? Math.sin(weaponAnim.slashT * Math.PI) : 0;
 
       let rx = _animOut.rx + bobX + swayX - slashArc * 0.14;
-      let ry = _animOut.ry - bobY + swayY + crouchDip - slashArc * 0.04;
+      let ry = _animOut.ry - bobY + swayY + crouchDip + handling.jumpY - slashArc * 0.04;
       const rz = _animOut.rz - slashArc * 0.09;
       let rRotX = _animOut.rRotX + swayY * 1.3 - slashArc * 0.55;
       const rRotY = _animOut.rRotY + swayX * 1.6 + slashArc * 0.65;
-      let rRotZ = _animOut.rRotZ - bankRoll + slashArc * 0.72;
+      let rRotZ = _animOut.rRotZ - bankRoll + handling.strafeRoll + slashArc * 0.72;
 
       const lx = _animOut.lx - bobX * 0.55 + swayX * 0.65;
-      const ly = _animOut.ly - bobY * 0.45 + swayY * 0.65 + crouchDip;
+      const ly = _animOut.ly - bobY * 0.45 + swayY * 0.65 + crouchDip + handling.jumpY * 0.7;
       const lz = _animOut.lz;
       const lRotX = _animOut.lRotX;
       const lRotY = _animOut.lRotY;
@@ -1185,6 +1463,8 @@
       triggerReload,
       setRevolverState,
       setShellReloadState,
+      setAmmoState,
+      setTeamTint,
       updateStatTrakDisplay,
       setKatanaState,
       triggerKatanaSlash,
@@ -1197,6 +1477,7 @@
       applySettings,
       triggerDraw,
       triggerInspect,
+      cancelInspectSmooth,
       triggerPlateInsert,
       cancelPlateInsert,
       triggerEquipmentAnim,
@@ -1208,7 +1489,7 @@
       getCurrentGlove: () => currentGlove,
       getCurrentWeaponItem: (wt) => currentWeaponItems[wt || activeSlot] || null,
       getInspectState: () => ({
-        active: animState.inspectT < 1 || weaponAnim.inspectT < 1,
+        active: !handling.inspectCanceling && (animState.inspectT < 1 || weaponAnim.inspectT < 1),
         tier: activeSlot === 'knife' ? animState.inspectTier : weaponAnim.inspectTier,
         progress: activeSlot === 'knife' ? animState.inspectT : weaponAnim.inspectT
       }),
@@ -1982,14 +2263,21 @@
               soloPivot.rotation.z = Math.sin(t * Math.PI) * 0.42;
               if (soloKnifeMesh.userData.boltGroup && soloKnifeMesh.userData.boltRestPos) {
                 const bArc = bell(t, 0.20, 0.80);
-                soloKnifeMesh.userData.boltGroup.position.z = soloKnifeMesh.userData.boltRestPos.z + bArc * 0.055;
-                if (currentWeapon.weaponType === 'awp') soloKnifeMesh.userData.boltGroup.rotation.z = bArc * 0.88;
+                if (currentWeapon.weaponType === 'leverslug') {
+                  soloKnifeMesh.userData.boltGroup.position.copy(soloKnifeMesh.userData.boltRestPos);
+                  soloKnifeMesh.userData.boltGroup.rotation.x = bArc * 0.72;
+                } else {
+                  soloKnifeMesh.userData.boltGroup.position.z = soloKnifeMesh.userData.boltRestPos.z + bArc * 0.048;
+                  if (currentWeapon.weaponType === 'awp' || currentWeapon.weaponType === 'scout') {
+                    soloKnifeMesh.userData.boltGroup.rotation.z = bArc * 0.88;
+                  }
+                }
               }
               if (soloKnifeMesh.userData.pumpGroup) {
                 const pArc = bell(t, 0.20, 0.80);
-                soloKnifeMesh.userData.pumpGroup.position.z = pArc * 0.072;
+                soloKnifeMesh.userData.pumpGroup.position.z = pArc * 0.068;
                 if (soloKnifeMesh.userData.breechBoltMesh && Number.isFinite(soloKnifeMesh.userData.breechBoltRestZ)) {
-                  soloKnifeMesh.userData.breechBoltMesh.position.z = soloKnifeMesh.userData.breechBoltRestZ + pArc * 0.056;
+                  soloKnifeMesh.userData.breechBoltMesh.position.z = soloKnifeMesh.userData.breechBoltRestZ + pArc * 0.052;
                 }
               }
             }
@@ -2012,7 +2300,8 @@
             soloKnifeMesh.userData.spinGroup.rotation.x = 0;
           }
           if (soloKnifeMesh && soloKnifeMesh.userData.boltGroup && soloKnifeMesh.userData.boltRestPos) {
-            soloKnifeMesh.userData.boltGroup.position.z = soloKnifeMesh.userData.boltRestPos.z;
+            soloKnifeMesh.userData.boltGroup.position.copy(soloKnifeMesh.userData.boltRestPos);
+            soloKnifeMesh.userData.boltGroup.rotation.x = 0;
             soloKnifeMesh.userData.boltGroup.rotation.z = 0;
           }
           if (soloKnifeMesh && soloKnifeMesh.userData.pumpGroup) {

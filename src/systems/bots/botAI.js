@@ -890,6 +890,8 @@
       magazine: primaryBuild.magSize,
       secondaryMagazine: secondaryBuild ? secondaryBuild.magSize : 0,
       reloadTimer: 0,
+      reloadDuration: primaryBuild.reloadSec || 1.7,
+      swapAnimTimer: 0,
       fireCooldown: 0.55 + (o.index || 0) * 0.14,
       burstRemaining: 0,
       burstShotIdx: 0,
@@ -976,6 +978,8 @@
     bot.magazine = bot.primaryBuild.magSize;
     bot.secondaryMagazine = bot.secondaryBuild ? bot.secondaryBuild.magSize : 0;
     bot.reloadTimer = 0;
+    bot.reloadDuration = (bot.primaryBuild && bot.primaryBuild.reloadSec) || 1.7;
+    bot.swapAnimTimer = 0;
     bot.fireCooldown = 0.65;
     bot.burstRemaining = 0;
     bot.burstShotIdx = 0;
@@ -1676,7 +1680,8 @@
 
     // Auto-reload when mag hits 0
     if (getActiveBotAmmo(bot) <= 0) {
-      bot.reloadTimer = build.reloadSec || 1.7;
+      bot.reloadDuration = build.reloadSec || 1.7;
+      bot.reloadTimer = bot.reloadDuration;
       bot.chronoActive = false;
       bot.chronoHoldTimer = 0;
     }
@@ -1766,6 +1771,7 @@
     if (bot.coverHoldTimer > 0) bot.coverHoldTimer = Math.max(0, bot.coverHoldTimer - clampedDt);
     if (bot.flickOvershootTimer > 0) bot.flickOvershootTimer = Math.max(0, bot.flickOvershootTimer - clampedDt);
     if (bot.recoilKick > 0) bot.recoilKick = Math.max(0, bot.recoilKick - clampedDt * 6.8);
+    if (bot.swapAnimTimer > 0) bot.swapAnimTimer = Math.max(0, bot.swapAnimTimer - clampedDt);
     bot.lastKnownAge += clampedDt;
 
     if (bot.reloadTimer > 0) {
@@ -1864,6 +1870,7 @@
 
     // 2. Smart Weapon Swap (Marksman AWP pulls Deagle inside 11.5m; Breacher pulls Deagle at > 25m)
     if (bot.secondaryBuild && bot.reloadTimer <= 0 && targetAlive) {
+      const prevSlot = bot.activeWeaponSlot;
       if (bot.profile.weapon === 'awp') {
         if (bot.activeWeaponSlot === 'primary' && dist < (bot.profile.swapCloseRange || 11.5)) {
           bot.activeWeaponSlot = 'secondary';
@@ -1879,6 +1886,17 @@
         } else if (bot.activeWeaponSlot === 'secondary' && dist < (bot.profile.swapCloseRange || 20)) {
           bot.activeWeaponSlot = 'primary';
           bot.fireCooldown = Math.max(bot.fireCooldown, 0.24);
+        }
+      }
+      if (bot.activeWeaponSlot !== prevSlot) {
+        bot.swapAnimTimer = 0.38;
+        const VI = root.VelocityInternal;
+        const swappedBuild = getActiveBotBuild(bot);
+        if (VI && typeof VI.mountArenaOperatorWeapon === 'function' && bot.visual && bot.visual.operatorRoot && swappedBuild) {
+          VI.mountArenaOperatorWeapon(bot.visual.operatorRoot, {
+            weaponId: swappedBuild.weaponId,
+            camoId: bot.camoId || 'factory'
+          });
         }
       }
     }
@@ -2350,48 +2368,77 @@
     const isDropshot = bot.dropshotTimer > 0 && bot.grounded;
     bot.posture = !bot.grounded ? 'airborne' : (bot.sliding ? 'sliding' : ((bot.low || isDropshot) ? 'crouching' : 'standing'));
 
-    // 7. Update 3D Avatar Pose, Crouch/Dropshot/Slide Drop, Strafe Lean, Stride, Weapon ADS/Recoil, Chrono Shell, & Visible Grapple Tether
+    // 7. Update 3D Avatar Pose via Multi-Joint Procedural Operator Animator (Zero squash-box scaling!)
     if (bot.visual && bot.visual.group) {
       const vg = bot.visual.group;
       vg.position.set(bot.pos.x, bot.pos.y, bot.pos.z);
       vg.rotation.y = bot.yaw;
 
-      // Crouch / Dropshot / Slide visual silhouette drop
-      const targetScaleY = (bot.low || isDropshot) ? (isDropshot ? 0.66 : 0.72) : 1.0;
-      vg.scale.y += (targetScaleY - vg.scale.y) * Math.min(1, clampedDt * 15);
-
-      // Wall-run, slide & lateral strafe lean
       const fx = -Math.sin(bot.yaw), fz = -Math.cos(bot.yaw);
       const rx = -fz, rz = fx;
       const latVel = bot.vel.x * rx + bot.vel.z * rz;
-      const strafeLeanTarget = clamp(-latVel * 0.011, -0.09, 0.09);
-      bot.strafeLean += (strafeLeanTarget - bot.strafeLean) * Math.min(1, clampedDt * 10);
-      const bankTarget = bot.wallrun ? 0.22 : (bot.sliding ? -0.18 : bot.strafeLean);
-      vg.rotation.z += (bankTarget - vg.rotation.z) * Math.min(1, clampedDt * 11);
-
-      // Leg stride animation (slows down visually during personal Chrono!)
       const spH = Math.hypot(bot.vel.x, bot.vel.z);
-      bot.strideClock += moveDt * Math.min(14, Math.max(2, spH * 0.9));
-      const strideAmp = bot.grounded && !bot.sliding ? Math.min(0.65, spH * 0.06) : 0.18;
-      if (bot.visual.legL && bot.visual.legR) {
-        bot.visual.legL.rotation.x = Math.sin(bot.strideClock) * strideAmp;
-        bot.visual.legR.rotation.x = -Math.sin(bot.strideClock) * strideAmp;
-      }
-      if (bot.visual.gunBar) {
-        bot.visual.gunBar.visible = true;
-        // Expressive weapon ADS raise + pitch tracking + crisp recoil kickback
-        const kick = bot.recoilKick || 0;
-        const ads = bot.adsWeight || 0;
-        bot.visual.gunBar.position.y = 1.24 + ads * 0.055 + kick * 0.018;
-        bot.visual.gunBar.position.z = 0.22 - kick * 0.055;
-        bot.visual.gunBar.rotation.x = clamp(-bot.pitch * 0.65, -0.45, 0.45) - kick * 0.14;
+      const VI = root.VelocityInternal;
+
+      if (bot.visual.operatorRoot && VI && typeof VI.updateOperatorAnimation === 'function') {
+        vg.scale.set(1, 1, 1);
+        vg.rotation.z = 0;
+        let wallSide = 0;
+        if (bot.wallrun && bot.wallNormal) {
+          const nDotR = (bot.wallNormal.x || 0) * rx + (bot.wallNormal.z || 0) * rz;
+          wallSide = nDotR >= 0 ? -1 : 1;
+        }
+        const relDur = Math.max(0.2, bot.reloadDuration || (activeBuild && activeBuild.reloadSec) || 1.7);
+        const reloadProgress = bot.reloadTimer > 0 ? clamp(1 - bot.reloadTimer / relDur, 0, 1) : 0;
+        const swapProgress = bot.swapAnimTimer > 0 ? clamp(1 - bot.swapAnimTimer / 0.38, 0, 1) : 0;
+        VI.updateOperatorAnimation(bot.visual.operatorRoot, {
+          speedH: spH,
+          velY: bot.vel.y || 0,
+          grounded: bot.grounded,
+          sliding: bot.sliding,
+          wallrun: bot.wallrun,
+          wallSide,
+          crouching: Boolean(bot.low && !bot.sliding),
+          posture: bot.posture,
+          dropshot: isDropshot,
+          strafeVel: latVel,
+          aimPitch: bot.pitch || 0,
+          adsWeight: bot.adsWeight || 0,
+          recoilKick: bot.recoilKick || 0,
+          reloadProgress,
+          swapProgress,
+          meleeProgress: 0,
+          weaponId: activeBuild ? activeBuild.weaponId : 'rifle',
+          deflecting: false
+        }, moveDt);
+      } else {
+        // Fallback for non-articulated avatars
+        const targetScaleY = (bot.low || isDropshot) ? (isDropshot ? 0.66 : 0.72) : 1.0;
+        vg.scale.y += (targetScaleY - vg.scale.y) * Math.min(1, clampedDt * 15);
+        const strafeLeanTarget = clamp(-latVel * 0.011, -0.09, 0.09);
+        bot.strafeLean += (strafeLeanTarget - bot.strafeLean) * Math.min(1, clampedDt * 10);
+        const bankTarget = bot.wallrun ? 0.22 : (bot.sliding ? -0.18 : bot.strafeLean);
+        vg.rotation.z += (bankTarget - vg.rotation.z) * Math.min(1, clampedDt * 11);
+        bot.strideClock += moveDt * Math.min(14, Math.max(2, spH * 0.9));
+        const strideAmp = bot.grounded && !bot.sliding ? Math.min(0.65, spH * 0.06) : 0.18;
+        if (bot.visual.legL && bot.visual.legR) {
+          bot.visual.legL.rotation.x = Math.sin(bot.strideClock) * strideAmp;
+          bot.visual.legR.rotation.x = -Math.sin(bot.strideClock) * strideAmp;
+        }
+        if (bot.visual.gunBar) {
+          bot.visual.gunBar.visible = true;
+          const kick = bot.recoilKick || 0;
+          const ads = bot.adsWeight || 0;
+          bot.visual.gunBar.position.y = 1.24 + ads * 0.055 + kick * 0.018;
+          bot.visual.gunBar.position.z = 0.22 - kick * 0.055;
+          bot.visual.gunBar.rotation.x = clamp(-bot.pitch * 0.65, -0.45, 0.45) - kick * 0.14;
+        }
       }
 
-      // Billboard HP bar toward local viewer
+      // Billboard HP bar toward local viewer (hpFill is parented inside hpBg!)
       const viewerPos = (ctx && ctx.viewerPos) || targetPos;
-      if (viewerPos && bot.visual.hpBg && bot.visual.hpFill) {
+      if (viewerPos && bot.visual.hpBg) {
         bot.visual.hpBg.lookAt(viewerPos.x, bot.pos.y + 2.16, viewerPos.z);
-        bot.visual.hpFill.lookAt(viewerPos.x, bot.pos.y + 2.16, viewerPos.z);
       }
 
       if (callbacks.updateChronoVisual) {

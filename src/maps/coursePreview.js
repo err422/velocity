@@ -132,7 +132,7 @@
       arena_nuketown:   { sky0: '#2f74c2', sky1: '#a2d2f0', main: '#5c9b8f', dark: '#394652', acc: '#dfb964', lip: '#c9523b' },
       arena_rust:       { sky0: '#7090ad', sky1: '#e0c69e', main: '#b6956a', dark: '#3f362f', acc: '#b83c32', lip: '#e5dfd2' },
       arena_mirage:     { sky0: '#2a72bf', sky1: '#ebd9bd', main: '#d8be98', dark: '#6b5644', acc: '#32739e', lip: '#c7623e' },
-      arena_shoothouse: { sky0: '#397ec4', sky1: '#dfd2bc', main: '#b8b0a2', dark: '#484d52', acc: '#d98c36', lip: '#5c6e58' },
+      arena_shoothouse: { sky0: '#0a1426', sky1: '#233146', main: '#7a756d', dark: '#242b34', acc: '#f29e38', lip: '#4f614c' },
       arena_highrise:   { sky0: '#245da0', sky1: '#c6ddf0', main: '#9aa6b2', dark: '#33404d', acc: '#e5a928', lip: '#2d7da8' },
       arena_terminal:   { sky0: '#3276bd', sky1: '#dce7f2', main: '#ebeef2', dark: '#465666', acc: '#2e7da8', lip: '#d64f3b' },
       arena_summit:     { sky0: '#162344', sky1: '#f0945e', main: '#d8cfc8', dark: '#354050', acc: '#e0682c', lip: '#68c8e8' },
@@ -178,13 +178,22 @@
       ctx.fillStyle = s.acc; ctx.fillRect(78, 48, 68, 5);
       ctx.fillStyle = s.lip; ctx.fillRect(14, 38, 50, 5); ctx.fillRect(160, 38, 50, 5);
     } else if (meta.id === 'arena_shoothouse') {
-      // Proving ground blast walls, 2-story Killhouse Office & Shipping Containers
-      ctx.fillStyle = '#c4b399'; ctx.fillRect(0, 90, 224, 36);
-      ctx.fillStyle = s.lip; ctx.fillRect(14, 62, 46, 32); // Junkyard container
-      ctx.fillStyle = s.acc; ctx.fillRect(164, 62, 46, 32); // Ochre container
-      ctx.fillStyle = s.main; ctx.fillRect(74, 38, 76, 56); // 2-Story Office
-      ctx.fillStyle = s.dark; ctx.fillRect(86, 48, 20, 14); ctx.fillRect(118, 48, 20, 14); // Twin sniper windows
-      ctx.fillStyle = '#b59163'; ctx.fillRect(96, 76, 32, 18); // Shanty arch
+      // Night-Ops floodlit desert killhouse: floodlight cones, 2-story Office twin windows, Junkyard containers & glowing targets
+      ctx.fillStyle = '#4e453a'; ctx.fillRect(0, 90, 224, 36);
+      // Warm stadium floodlight towers + translucent beam cones
+      ctx.fillStyle = 'rgba(255, 212, 132, 0.16)';
+      ctx.beginPath(); ctx.moveTo(30, 24); ctx.lineTo(6, 94); ctx.lineTo(68, 94); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(194, 24); ctx.lineTo(156, 94); ctx.lineTo(218, 94); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#2d343e'; ctx.fillRect(28, 22, 4, 70); ctx.fillRect(192, 22, 4, 70);
+      ctx.fillStyle = '#ffdf9e'; ctx.fillRect(22, 20, 16, 4); ctx.fillRect(186, 20, 16, 4);
+      // Angled Junkyard shipping containers & plywood Shanty flank
+      ctx.fillStyle = s.lip; ctx.fillRect(14, 62, 46, 32);
+      ctx.fillStyle = '#8f5228'; ctx.fillRect(164, 62, 46, 32);
+      // 2-Story Killhouse Office with glowing twin sniper windows
+      ctx.fillStyle = s.main; ctx.fillRect(74, 38, 76, 56);
+      ctx.fillStyle = '#ffcf78'; ctx.fillRect(86, 48, 20, 14); ctx.fillRect(118, 48, 20, 14);
+      ctx.fillStyle = '#9c784e'; ctx.fillRect(96, 76, 32, 18); // Center plywood breach arch
+      ctx.fillStyle = '#ff6a42'; ctx.fillRect(64, 84, 6, 8); ctx.fillRect(154, 84, 6, 8); // Glowing range targets
     } else if (meta.id === 'arena_highrise') {
       // 6 staggered graybox towers, overhead cyan/yellow grapple crane trusses & lower catch deck
       ctx.fillStyle = '#3b444f'; ctx.fillRect(54, 102, 116, 8); // Lower forgiving catch deck
@@ -542,7 +551,7 @@
       // Compute bounding box for Orbit mode (for arenas, center cleanly on playable core)
       if (meta.archetype) {
         _orbitCenter.set(0, meta.id === 'arena_rust' ? 11 : 7, 0);
-        targetDist = (meta.id === 'arena_nuketown' || meta.id === 'arena_rust' || meta.id === 'arena_shoothouse') ? 124 : 158;
+        targetDist = (meta.id === 'arena_nuketown' || meta.id === 'arena_rust') ? 124 : (meta.id === 'arena_shoothouse' ? 148 : 158);
       } else {
         _box.setFromObject(previewGroup);
         if (_box.isEmpty()) {

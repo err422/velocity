@@ -21,6 +21,25 @@
   const _wFreeQuat = new THREE.Quaternion();
   const _wFreeEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 
+  const _wTargetLocal = new THREE.Vector3();
+  const _wLeftPoseScratch = { index: 0.68, middle: 0.74, ring: 0.78, pinky: 0.76, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.68, hiltWrap: 0, shellPinch: 0, cClamp: 0, vertGrip: 0, angledGrip: 0, pistolSupport: 0, magPinch: 0, boltPinch: 0, triggerPull: 0 };
+
+  function makeRightPose(overrides) {
+    return Object.assign({
+      index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68,
+      indexRingHook: 0, indexPoint: 0, gunWrap: 0.90, hiltWrap: 0, shellPinch: 0,
+      cClamp: 0, vertGrip: 0, angledGrip: 0, pistolSupport: 0, magPinch: 0, boltPinch: 0, triggerPull: 0
+    }, overrides || {});
+  }
+
+  function makeLeftPose(overrides) {
+    return Object.assign({
+      index: 0.68, middle: 0.74, ring: 0.78, pinky: 0.76, thumb: 0.38,
+      indexRingHook: 0, indexPoint: 0, gunWrap: 0.68, hiltWrap: 0, shellPinch: 0,
+      cClamp: 0.88, vertGrip: 0, angledGrip: 0, pistolSupport: 0, magPinch: 0, boltPinch: 0, triggerPull: 0
+    }, overrides || {});
+  }
+
   const WEAPON_GRIP_SPECS = {
     rifle: {
       gripCenter: [0.0, -0.048, 0.052],
@@ -28,8 +47,8 @@
       supportAnchor: [0.0, -0.012, -0.245],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.46, 2.08],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.68, middle: 0.74, ring: 0.78, pinky: 0.76, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.68, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ cClamp: 0.92 })
     },
     smg: {
       gripCenter: [0.0, -0.048, 0.046],
@@ -37,8 +56,8 @@
       supportAnchor: [0.0, -0.030, -0.175],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.14, -0.42, 1.96],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.72, middle: 0.78, ring: 0.82, pinky: 0.80, thumb: 0.40, indexRingHook: 0, indexPoint: 0, gunWrap: 0.74, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ index: 0.72, middle: 0.78, ring: 0.82, pinky: 0.80, thumb: 0.40, gunWrap: 0.74, cClamp: 0.85 })
     },
     shotgun: {
       gripCenter: [0.0, -0.046, 0.072],
@@ -46,8 +65,8 @@
       supportAnchor: [0.0, -0.018, -0.295],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.48, 2.12],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.70, middle: 0.76, ring: 0.80, pinky: 0.78, thumb: 0.38, indexRingHook: 0, indexPoint: 0, gunWrap: 0.72, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ index: 0.70, middle: 0.76, ring: 0.80, pinky: 0.78, thumb: 0.38, gunWrap: 0.72, cClamp: 0.82 })
     },
     awp: {
       gripCenter: [0.0, -0.048, 0.058],
@@ -55,8 +74,8 @@
       supportAnchor: [0.0, -0.014, -0.280],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.48, 2.08],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.66, middle: 0.72, ring: 0.76, pinky: 0.74, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.66, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ index: 0.66, middle: 0.72, ring: 0.76, pinky: 0.74, gunWrap: 0.66, cClamp: 0.78 })
     },
     deagle: {
       gripCenter: [0.0, -0.050, 0.030],
@@ -64,8 +83,8 @@
       supportAnchor: [-0.015, -0.048, 0.022],
       leftPocket: [0.0, -0.027, -0.035],
       leftRelEuler: [0.06, -0.34, 1.48],
-      rightPose: { index: 0.44, middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, indexRingHook: 0, indexPoint: 0, gunWrap: 0.92, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, indexRingHook: 0, indexPoint: 0, gunWrap: 0.86, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose({ middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, gunWrap: 0.92 }),
+      leftPose: makeLeftPose({ index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, gunWrap: 0.86, cClamp: 0, pistolSupport: 0.94 })
     },
     revolver: {
       gripCenter: [0.0, -0.050, 0.040],
@@ -73,8 +92,8 @@
       supportAnchor: [-0.015, -0.048, 0.030],
       leftPocket: [0.0, -0.027, -0.035],
       leftRelEuler: [0.06, -0.34, 1.48],
-      rightPose: { index: 0.44, middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, indexRingHook: 0, indexPoint: 0, gunWrap: 0.92, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, indexRingHook: 0, indexPoint: 0, gunWrap: 0.86, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose({ middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, gunWrap: 0.92 }),
+      leftPose: makeLeftPose({ index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, gunWrap: 0.86, cClamp: 0, pistolSupport: 0.94 })
     },
     pistol: {
       gripCenter: [0.0, -0.048, 0.036],
@@ -82,8 +101,8 @@
       supportAnchor: [-0.014, -0.046, 0.028],
       leftPocket: [0.0, -0.027, -0.035],
       leftRelEuler: [0.06, -0.34, 1.48],
-      rightPose: { index: 0.44, middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, indexRingHook: 0, indexPoint: 0, gunWrap: 0.92, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, indexRingHook: 0, indexPoint: 0, gunWrap: 0.86, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose({ middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, gunWrap: 0.92 }),
+      leftPose: makeLeftPose({ index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, gunWrap: 0.86, cClamp: 0, pistolSupport: 0.94 })
     },
     famas: {
       gripCenter: [0.0, -0.052, 0.032],
@@ -91,8 +110,8 @@
       supportAnchor: [0.0, -0.008, -0.235],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.46, 2.06],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.68, middle: 0.74, ring: 0.78, pinky: 0.76, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.68, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ cClamp: 0.90 })
     },
     scar: {
       gripCenter: [0.0, -0.054, 0.052],
@@ -100,8 +119,8 @@
       supportAnchor: [0.0, 0.002, -0.245],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.46, 2.08],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.68, middle: 0.74, ring: 0.78, pinky: 0.76, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.68, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ cClamp: 0.92 })
     },
     honeybadger: {
       gripCenter: [0.0, -0.048, 0.052],
@@ -109,8 +128,8 @@
       supportAnchor: [0.0, 0.004, -0.240],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.46, 2.06],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.68, middle: 0.74, ring: 0.78, pinky: 0.76, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.68, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ cClamp: 0.94 })
     },
     mp7: {
       gripCenter: [0.0, -0.044, 0.032],
@@ -118,8 +137,8 @@
       supportAnchor: [0.0, -0.034, -0.185],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.14, -0.40, 1.88],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.90, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.74, middle: 0.80, ring: 0.84, pinky: 0.82, thumb: 0.42, indexRingHook: 0, indexPoint: 0, gunWrap: 0.78, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose({ gunWrap: 0.90 }),
+      leftPose: makeLeftPose({ index: 0.74, middle: 0.80, ring: 0.84, pinky: 0.82, thumb: 0.42, gunWrap: 0.78, cClamp: 0.30, vertGrip: 0.68 })
     },
     sawedoff: {
       gripCenter: [0.0, -0.034, 0.118],
@@ -127,8 +146,8 @@
       supportAnchor: [0.0, -0.004, -0.165],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.46, 2.08],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.70, middle: 0.76, ring: 0.80, pinky: 0.78, thumb: 0.38, indexRingHook: 0, indexPoint: 0, gunWrap: 0.72, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ index: 0.70, middle: 0.76, ring: 0.80, pinky: 0.78, thumb: 0.38, gunWrap: 0.72, cClamp: 0.76 })
     },
     leverslug: {
       gripCenter: [0.0, -0.022, 0.095],
@@ -136,8 +155,8 @@
       supportAnchor: [0.0, -0.002, -0.255],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.48, 2.10],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.68, middle: 0.74, ring: 0.78, pinky: 0.76, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.68, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ cClamp: 0.84 })
     },
     dmr: {
       gripCenter: [0.0, -0.048, 0.054],
@@ -145,8 +164,8 @@
       supportAnchor: [0.0, 0.002, -0.320],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.48, 2.08],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.66, middle: 0.72, ring: 0.76, pinky: 0.74, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.66, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ index: 0.66, middle: 0.72, ring: 0.76, pinky: 0.74, gunWrap: 0.66, cClamp: 0.88 })
     },
     scout: {
       gripCenter: [0.0, -0.044, 0.056],
@@ -154,8 +173,8 @@
       supportAnchor: [0.0, -0.006, -0.275],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.48, 2.08],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.66, middle: 0.72, ring: 0.76, pinky: 0.74, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.66, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ index: 0.66, middle: 0.72, ring: 0.76, pinky: 0.74, gunWrap: 0.66, cClamp: 0.80 })
     },
     g18: {
       gripCenter: [0.0, -0.046, 0.028],
@@ -163,8 +182,8 @@
       supportAnchor: [-0.014, -0.046, 0.024],
       leftPocket: [0.0, -0.027, -0.035],
       leftRelEuler: [0.06, -0.34, 1.48],
-      rightPose: { index: 0.44, middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, indexRingHook: 0, indexPoint: 0, gunWrap: 0.92, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, indexRingHook: 0, indexPoint: 0, gunWrap: 0.86, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose({ middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, gunWrap: 0.92 }),
+      leftPose: makeLeftPose({ index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, gunWrap: 0.86, cClamp: 0, pistolSupport: 0.94 })
     },
     usps: {
       gripCenter: [0.0, -0.052, 0.048],
@@ -172,8 +191,8 @@
       supportAnchor: [-0.014, -0.052, 0.044],
       leftPocket: [0.0, -0.027, -0.035],
       leftRelEuler: [0.06, -0.34, 1.48],
-      rightPose: { index: 0.44, middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, indexRingHook: 0, indexPoint: 0, gunWrap: 0.92, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, indexRingHook: 0, indexPoint: 0, gunWrap: 0.86, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose({ middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, gunWrap: 0.92 }),
+      leftPose: makeLeftPose({ index: 0.78, middle: 0.86, ring: 0.90, pinky: 0.90, thumb: 0.42, gunWrap: 0.86, cClamp: 0, pistolSupport: 0.94 })
     },
     akimbo: {
       gripCenter: [0.0, -0.046, 0.026],
@@ -181,18 +200,18 @@
       supportAnchor: [-0.27, -0.046, 0.026],
       leftPocket: [-0.003, -0.027, -0.035],
       leftRelEuler: [0.0, 0.0, 1.42],
-      rightPose: { index: 0.44, middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, indexRingHook: 0, indexPoint: 0, gunWrap: 0.92, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.44, middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, indexRingHook: 0, indexPoint: 0, gunWrap: 0.92, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose({ middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, gunWrap: 0.92 }),
+      leftPose: makeLeftPose({ index: 0.44, middle: 0.92, ring: 0.95, pinky: 0.95, thumb: 0.64, gunWrap: 0.92, cClamp: 0 })
     },
     katana: {
-      // Extended 0.27m tsuka: right hand directly behind tsuba, left hand firmly wrapping kashira pommel
-      gripCenter: [0.0, 0.0, 0.068],
-      rightPocket: [0.003, -0.024, -0.034],
-      supportAnchor: [0.0, -0.002, 0.192],
-      leftPocket: [0.002, -0.024, -0.032],
-      leftRelEuler: [0.06, -0.18, 1.52],
-      rightPose: { index: 0.95, middle: 0.96, ring: 0.97, pinky: 0.97, thumb: 0.82, indexRingHook: 0, indexPoint: 0, gunWrap: 0, hiltWrap: 1.0, shellPinch: 0 },
-      leftPose: { index: 0.95, middle: 0.96, ring: 0.97, pinky: 0.97, thumb: 0.80, indexRingHook: 0, indexPoint: 0, gunWrap: 0, hiltWrap: 1.0, shellPinch: 0 }
+      gripCenter: [0.0, 0.0, 0.062],
+      socketRotX: 1.40,
+      rightPocket: [0.002, -0.024, -0.036],
+      supportAnchor: [0.0, 0.0, 0.176],
+      leftPocket: [-0.002, -0.024, -0.036],
+      leftRelEuler: [-1.42, 1.48, 0.10],
+      rightPose: makeRightPose({ index: 0.95, middle: 0.96, ring: 0.97, pinky: 0.97, thumb: 0.82, gunWrap: 0, hiltWrap: 1.0 }),
+      leftPose: makeLeftPose({ index: 0.95, middle: 0.96, ring: 0.97, pinky: 0.97, thumb: 0.80, gunWrap: 0, hiltWrap: 1.0, cClamp: 0 })
     },
     rpg: {
       gripCenter: [0.0, -0.040, 0.032],
@@ -200,8 +219,8 @@
       supportAnchor: [0.0, -0.038, -0.220],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.10, -0.35, 1.80],
-      rightPose: { index: 0.48, middle: 0.92, ring: 0.94, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.90, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.80, middle: 0.86, ring: 0.88, pinky: 0.88, thumb: 0.50, indexRingHook: 0, indexPoint: 0, gunWrap: 0.84, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose({ index: 0.48, middle: 0.92, ring: 0.94, pinky: 0.94, gunWrap: 0.90 }),
+      leftPose: makeLeftPose({ index: 0.80, middle: 0.86, ring: 0.88, pinky: 0.88, thumb: 0.50, gunWrap: 0.84, cClamp: 0, vertGrip: 0.85 })
     },
     minigun: {
       gripCenter: [0.0, -0.048, 0.140],
@@ -209,8 +228,8 @@
       supportAnchor: [-0.074, -0.024, -0.155],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.18, -0.42, 1.92],
-      rightPose: { index: 0.60, middle: 0.92, ring: 0.94, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.92, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.82, middle: 0.86, ring: 0.88, pinky: 0.88, thumb: 0.52, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose({ index: 0.60, middle: 0.92, ring: 0.94, pinky: 0.94, gunWrap: 0.92 }),
+      leftPose: makeLeftPose({ index: 0.82, middle: 0.86, ring: 0.88, pinky: 0.88, thumb: 0.52, gunWrap: 0.88, cClamp: 0 })
     },
     railcannon: {
       gripCenter: [0.0, -0.048, 0.050],
@@ -218,8 +237,8 @@
       supportAnchor: [0.0, -0.006, -0.280],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.16, -0.46, 2.08],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.68, middle: 0.74, ring: 0.78, pinky: 0.76, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.68, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ cClamp: 0.88 })
     },
     grenadelauncher: {
       gripCenter: [0.0, -0.048, 0.055],
@@ -227,8 +246,8 @@
       supportAnchor: [0.0, -0.040, -0.300],
       leftPocket: [0.002, -0.024, -0.032],
       leftRelEuler: [0.12, -0.38, 1.85],
-      rightPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      leftPose: { index: 0.76, middle: 0.82, ring: 0.84, pinky: 0.84, thumb: 0.46, indexRingHook: 0, indexPoint: 0, gunWrap: 0.80, hiltWrap: 0, shellPinch: 0 }
+      rightPose: makeRightPose(),
+      leftPose: makeLeftPose({ index: 0.76, middle: 0.82, ring: 0.84, pinky: 0.84, thumb: 0.46, gunWrap: 0.80, cClamp: 0, vertGrip: 0.82 })
     }
   };
 
@@ -241,6 +260,8 @@
       spinAngle: 0,
       leftLock: 1,
       leftUseRawReload: false,
+      leftTargetMode: 'forend',
+      leftTargetBlend: 0,
       leftAnchorOffX: 0, leftAnchorOffY: 0, leftAnchorOffZ: 0,
       leftRelOffX: 0, leftRelOffY: 0, leftRelOffZ: 0,
       leftFreeX: -0.24, leftFreeY: -0.28, leftFreeZ: -0.34,
@@ -260,12 +281,16 @@
       triggerPull: 0,
       ammoVisibleCount: -1,
       cylinderIndex: 0,
+      liveAmmo: -1,
+      magSize: -1,
+      hasChamberedRound: true,
+      hasMagAmmo: true,
       slideBack: 0, hammerBack: 0,
       magDropY: 0, magTiltX: 0,
       breechAngle: 0, breechShellMode: 'seated', breechShellEject: 0, breechShellInsert0: 1, breechShellInsert1: 1,
       akimboTossT: 0, akimboHide: false, akimboSpin: 0,
-      rPose: { index: 0.44, middle: 0.90, ring: 0.93, pinky: 0.94, thumb: 0.68, indexRingHook: 0, indexPoint: 0, gunWrap: 0.88, hiltWrap: 0, shellPinch: 0 },
-      lPose: { index: 0.68, middle: 0.74, ring: 0.78, pinky: 0.76, thumb: 0.36, indexRingHook: 0, indexPoint: 0, gunWrap: 0.68, hiltWrap: 0, shellPinch: 0 }
+      rPose: makeRightPose(),
+      lPose: makeLeftPose()
     };
   }
 
@@ -274,7 +299,11 @@
     if (l === 'mythic') return wt === 'revolver' ? 3.65 : 2.95;
     if (l === 'easter') return 2.55;
     if (l === 'showcase') return wt === 'katana' ? 2.65 : 2.25;
-    if (l === 'group') return wt === 'katana' ? 2.75 : 2.35;
+    if (l === 'group') {
+      if (wt === 'katana') return 2.75;
+      if (wt === 'rifle' || wt === 'famas' || wt === 'scar' || wt === 'honeybadger' || wt === 'smg' || wt === 'mp7' || wt === 'pistol' || wt === 'usps' || wt === 'g18' || wt === 'deagle') return 3.15;
+      return 2.65;
+    }
     // Signature per-weapon tricks
     if (wt === 'katana') return 3.05;
     if (wt === 'revolver') return 2.75;
@@ -286,9 +315,9 @@
   // Exact inverse-compensated right-hand shift for AWP right-side bolt cycling so rifle stays braced in left hand
   function applyAwpRightHandBoltCycle(out, spec, handOff, boltLift, boltPull) {
     if (handOff <= 0.0001 && boltLift <= 0.0001 && boltPull <= 0.0001) return;
-    const dx = handOff * 0.048 + boltLift * 0.008;
-    const dy = handOff * 0.082 + boltLift * 0.016;
-    const dz = -handOff * 0.018 + boltPull * 0.056;
+    const dx = handOff * 0.032 + boltLift * 0.006;
+    const dy = handOff * 0.032 + boltLift * 0.012;
+    const dz = -handOff * 0.014 + boltPull * 0.056;
     const cosC = Math.cos(-RIGHT_HAND_GRIP_ROLL);
     const sinC = Math.sin(-RIGHT_HAND_GRIP_ROLL);
 
@@ -300,7 +329,7 @@
     out.wPosY -= (dx * sinC + dy * cosC);
     out.wPosZ -= dz;
     // Subtle physical bolt-impulse roll & right-hand bolt-knob pinch
-    out.rRotZ -= boltPull * 0.07;
+    out.rRotZ -= boltPull * 0.06;
     out.boltLift = Math.max(out.boltLift, boltLift);
     out.boltPull = Math.max(out.boltPull, boltPull * 0.058);
 
@@ -312,12 +341,12 @@
   }
 
   // Exact inverse-compensated right-hand shift for V-47 right-side AK charging handle rack
-  // so the left hand braces the handguard steadily and NEVER reaches through the receiver!
+  // so the left hand braces the handguard steadily and the right wrist stays cleanly below the chamber sightline!
   function applyV47RightHandRack(out, spec, handOff, rackPull) {
     if (handOff <= 0.0001 && rackPull <= 0.0001) return;
-    const dx = handOff * 0.044;
-    const dy = handOff * 0.072;
-    const dz = -handOff * 0.062 + rackPull * 0.058;
+    const dx = handOff * 0.026;
+    const dy = handOff * 0.024;
+    const dz = -handOff * 0.042 + rackPull * 0.058;
     const cosC = Math.cos(-RIGHT_HAND_GRIP_ROLL);
     const sinC = Math.sin(-RIGHT_HAND_GRIP_ROLL);
 
@@ -328,7 +357,7 @@
     out.wPosX -= (dx * cosC - dy * sinC);
     out.wPosY -= (dx * sinC + dy * cosC);
     out.wPosZ -= dz;
-    out.rRotZ -= rackPull * 0.06;
+    out.rRotZ -= rackPull * 0.05;
     out.boltPull = Math.max(out.boltPull, rackPull * 0.058);
 
     // Hooked index/middle fingers pulling the upturned AK charging handle straight back
@@ -354,16 +383,17 @@
     out.showReloadSpeedloader = false;
     out.akimboSpin = 0;
 
-    // -1) Primary Ronin Katana combat choreography: authentic two-handed Chudan guard, fluid 3-hit slash combo, dash-lunge & deflect!
+    // -1) Primary Ronin Katana combat choreography: authentic vertical two-handed Chudan guard, fluid 3-hit slash combo, dash-lunge & deflect!
     if (wt === 'katana') {
       const inspectW = state.inspectT < 1 ? bell(state.inspectT, 0.0, 1.0) : 0;
       const idleW = 1 - inspectW;
-      out.rx += 0.030 * idleW;
-      out.ry += -0.014 * idleW;
-      out.rz += -0.028 * idleW;
-      out.rRotX += 0.28 * idleW;
-      out.rRotY += -0.34 * idleW;
-      out.rRotZ += -0.24 * idleW;
+      // Classic Samurai Chudan-no-Kamae guard: both hands on vertical tsuka on right, curved blade rising diagonally forward-up
+      out.rx += 0.018 * idleW;
+      out.ry += -0.012 * idleW;
+      out.rz += -0.036 * idleW;
+      out.rRotX += -0.34 * idleW;
+      out.rRotY += 0.18 * idleW;
+      out.rRotZ += 0.22 * idleW;
 
       const slashT = Number.isFinite(state.katanaSlashT) ? state.katanaSlashT : 1;
       const combo = Number.isFinite(state.katanaSlashCombo) ? (state.katanaSlashCombo % 3) : 0;
@@ -372,51 +402,53 @@
         const strike = smoothstep(0.16, 0.48, slashT) * (1 - smoothstep(0.56, 1.0, slashT));
         const follow = smoothstep(0.44, 0.72, slashT) * (1 - smoothstep(0.76, 1.0, slashT));
         if (combo === 0) {
-          out.rx += 0.062 * wind - 0.24 * strike;
-          out.ry += 0.072 * wind - 0.10 * strike;
-          out.rz += -0.065 * strike;
-          out.rRotX += 0.26 * wind - 0.78 * strike - 0.14 * follow;
-          out.rRotY += -0.30 * wind + 1.02 * strike + 0.16 * follow;
-          out.rRotZ += -0.22 * wind + 0.74 * strike;
+          // Kesa-giri: diagonal right-to-left cleave sweeping visibly across center with both forearms staying low
+          out.rx += 0.085 * wind - 0.22 * strike;
+          out.ry += 0.065 * wind + 0.025 * strike;
+          out.rz += -0.025 * wind - 0.095 * strike;
+          out.rRotX += 0.14 * wind - 0.12 * strike;
+          out.rRotY += -0.18 * wind + 0.42 * strike + 0.10 * follow;
+          out.rRotZ += -0.28 * wind + 1.12 * strike + 0.14 * follow;
         } else if (combo === 1) {
-          out.rx += -0.18 * wind + 0.13 * strike;
-          out.ry += -0.08 * wind + 0.10 * strike;
-          out.rz += -0.072 * strike;
-          out.rRotX += -0.36 * wind + 0.68 * strike;
-          out.rRotY += 0.70 * wind - 0.94 * strike;
-          out.rRotZ += 0.60 * wind - 0.76 * strike;
+          // Gyaku-kesa: rising left-to-right slash across the front
+          out.rx += -0.20 * wind + 0.12 * strike;
+          out.ry += -0.035 * wind + 0.075 * strike;
+          out.rz += -0.030 * wind - 0.090 * strike;
+          out.rRotX += -0.14 * wind + 0.18 * strike;
+          out.rRotY += 0.36 * wind - 0.42 * strike;
+          out.rRotZ += 1.05 * wind - 0.88 * strike;
         } else {
-          out.rx += 0.095 * wind - 0.28 * strike;
-          out.ry += -0.022 * strike;
-          out.rz += -0.095 * strike;
-          out.rRotX += -0.22 * strike;
-          out.rRotY += -0.40 * wind + 1.32 * strike;
-          out.rRotZ += 0.90 * strike;
+          // Horizontal torso cleave
+          out.rx += 0.10 * wind - 0.24 * strike;
+          out.ry += 0.045 * strike;
+          out.rz += -0.030 * wind - 0.105 * strike;
+          out.rRotX += 0.06 * wind - 0.08 * strike;
+          out.rRotY += -0.22 * wind + 0.58 * strike;
+          out.rRotZ += -0.20 * wind + 1.24 * strike;
         }
       }
 
       const dashT = Number.isFinite(state.katanaDashT) ? state.katanaDashT : 1;
       if (dashT < 1) {
         const thrust = smoothstep(0.0, 0.26, dashT) * (1 - smoothstep(0.54, 1.0, dashT));
-        out.rx += -0.105 * thrust;
-        out.ry += 0.016 * thrust;
+        out.rx += -0.11 * thrust;
+        out.ry += 0.012 * thrust;
         out.rz += -0.165 * thrust;
-        out.rRotX += -0.24 * thrust;
-        out.rRotY += 0.42 * thrust;
-        out.rRotZ += 0.88 * thrust;
+        out.rRotX += -0.58 * thrust;
+        out.rRotY += 0.22 * thrust;
+        out.rRotZ += 0.82 * thrust;
       }
 
       const defP = Number.isFinite(state.katanaDeflectProgress) ? state.katanaDeflectProgress : 0;
       if (defP > 0.001) {
         const dp = smoothstep(0, 1, defP);
-        out.rx = THREE.MathUtils.lerp(out.rx, -0.072, dp);
-        out.ry = THREE.MathUtils.lerp(out.ry, 0.026, dp);
+        // Diagonal horizontal cross-guard blocking bullets across center-front
+        out.rx = THREE.MathUtils.lerp(out.rx, -0.092, dp);
+        out.ry = THREE.MathUtils.lerp(out.ry, 0.048, dp);
         out.rz = THREE.MathUtils.lerp(out.rz, -0.068, dp);
-        out.rRotX = THREE.MathUtils.lerp(out.rRotX, 0.34, dp);
-        out.rRotY = THREE.MathUtils.lerp(out.rRotY, 0.46, dp);
-        out.rRotZ = THREE.MathUtils.lerp(out.rRotZ, 0.50, dp);
-        out.leftAnchorOffZ -= 0.024 * dp;
-        out.leftRelOffZ -= 0.14 * dp;
+        out.rRotX = THREE.MathUtils.lerp(out.rRotX, -0.12, dp);
+        out.rRotY = THREE.MathUtils.lerp(out.rRotY, 0.24, dp);
+        out.rRotZ = THREE.MathUtils.lerp(out.rRotZ, 0.96, dp);
       }
       return;
     }
@@ -1051,11 +1083,12 @@
     }
   }
 
-  // 3-Layer Bespoke Firearm & Katana Inspect Choreography:
-  // Layer 1 ('showcase'): Universal skin & StatTrak™ LED showcase
-  // Layer 2 ('group'): Shared weapon-class mechanical check
-  // Layer 3 ('signature'): Per-weapon bespoke mechanical trick / playful personality
-  // Plus rare 'easter' (~1/25) & 'mythic' (~1/100) humorous Easter eggs!
+  // Grounded MW19 Tactical + Human-Doable Rare Flourish Inspect Choreography:
+  // - Zero levitating/floating rifles or snipers; every motion is physically doable by a human operator
+  // - Live ammo-aware: recessed chambers show gleaming brass rounds (or dark empty chamber when dry)
+  // - Camera-facing press-checks: negative rRotY (-0.54..-0.62) & positive rRotZ (+0.44..+0.56) roll the
+  //   right-side (+X) recessed ejection port, sliding fluted bolt plate & brass round straight toward camera!
+  // - Anchor-locked left hand via leftTargetMode ('forend' | 'mag' | 'bolt' | 'slide' | 'pump')
   function evaluateWeaponChoreography(wt, state, out, playAudio) {
     const spec = WEAPON_GRIP_SPECS[wt] || WEAPON_GRIP_SPECS.rifle;
     out.rx = 0; out.ry = 0; out.rz = 0;
@@ -1065,6 +1098,8 @@
     out.spinAngle = 0;
     out.leftLock = 1;
     out.leftUseRawReload = false;
+    out.leftTargetMode = 'forend';
+    out.leftTargetBlend = 0;
     out.leftAnchorOffX = 0; out.leftAnchorOffY = 0; out.leftAnchorOffZ = 0;
     out.leftRelOffX = 0; out.leftRelOffY = 0; out.leftRelOffZ = 0;
     out.leftFreeX = -0.24; out.leftFreeY = -0.29; out.leftFreeZ = -0.34;
@@ -1089,6 +1124,16 @@
     out.breechAngle = 0; out.breechShellMode = 'seated'; out.breechShellEject = 0; out.breechShellInsert0 = 1; out.breechShellInsert1 = 1;
     out.akimboTossT = 0; out.akimboHide = false; out.akimboSpin = 0;
 
+    const liveAmmo = Number.isFinite(state.liveAmmo) ? state.liveAmmo : -1;
+    const magSize = Number.isFinite(state.magSize) ? state.magSize : -1;
+    out.liveAmmo = liveAmmo;
+    out.magSize = magSize;
+    out.hasChamberedRound = liveAmmo < 0 ? true : liveAmmo > 0;
+    out.hasMagAmmo = liveAmmo < 0 ? true : liveAmmo > 0;
+    if (wt === 'revolver' && liveAmmo >= 0) {
+      out.ammoVisibleCount = liveAmmo;
+    }
+
     Object.assign(out.rPose, spec.rightPose);
     Object.assign(out.lPose, spec.leftPose);
 
@@ -1096,13 +1141,13 @@
     if (t >= 1) return;
 
     const isMythic = state.inspectTier === 'mythic' || state.inspectLayer === 'mythic';
-    const layer = state.inspectLayer || (isMythic ? 'mythic' : state.inspectTier === 'uncommon' ? 'signature' : 'showcase');
+    const layer = state.inspectLayer || (isMythic ? 'mythic' : state.inspectTier === 'uncommon' ? 'signature' : 'group');
     const isOneHandPistol = wt === 'deagle' || wt === 'pistol' || wt === 'usps' || wt === 'g18' || wt === 'revolver';
 
-    // === RARE 1/100 MYTHIC EASTER EGGS ===
+    // === RARE 1/100 MYTHIC HUMAN-DOABLE SHOWSTOPPERS (ZERO LEVITATING RIFLES!) ===
     if (layer === 'mythic') {
       if (wt === 'revolver') {
-        // 1-IN-100 MYTHIC "HIGH NOON SHOWSTOPPER"
+        // High Noon Showstopper: open cylinder spin -> crisp wrist snap-shut -> cowboy trigger-guard spin -> thumb hammer check!
         const env = bell(t, 0.0, 1.0);
         const dropLeft = smoothstep(0.0, 0.10, t) * (1 - smoothstep(0.88, 1.0, t));
         const flickHand = bell(t, 0.14, 0.30);
@@ -1110,9 +1155,9 @@
         out.leftFreeX = -0.26; out.leftFreeY = -0.35; out.leftFreeZ = -0.34;
         out.leftFreeRotX = 0.24; out.leftFreeRotY = -0.38; out.leftFreeRotZ = 0.32;
         if (flickHand > 0.01) {
-          out.leftAnchorOffX = -0.034 * flickHand;
-          out.leftAnchorOffY = 0.088 * flickHand;
-          out.leftAnchorOffZ = -0.056 * flickHand;
+          out.leftAnchorOffX = -0.032 * flickHand;
+          out.leftAnchorOffY = 0.086 * flickHand;
+          out.leftAnchorOffZ = -0.052 * flickHand;
           out.leftRelOffZ = -0.45 * flickHand;
         }
         const cylPhase = smoothstep(0.04, 0.14, t) * (1 - smoothstep(0.45, 0.54, t));
@@ -1122,127 +1167,246 @@
         const hammerFlex = bell(t, 0.88, 0.99);
         out.craneOpen = smoothstep(0.08, 0.18, t) * (1 - smoothstep(0.44, 0.52, t));
         out.latchSlide = bell(t, 0.04, 0.16);
-        out.cylinderSpin = smoothstep(0.18, 0.50, t) * Math.PI * 12;
+        out.cylinderSpin = smoothstep(0.18, 0.50, t) * Math.PI * 10;
         out.spinAngle = -smoothstep(0.55, 0.74, t) * Math.PI * 4 + smoothstep(0.74, 0.87, t) * Math.PI * 2;
-        out.rx = -0.052 * env + snapWhip * 0.022;
-        out.ry = 0.054 * env + catchBounce * 0.018;
-        out.rz = 0.024 * env;
-        out.rRotX = 0.16 * cylPhase + 0.14 * twirlEnv - catchBounce * 0.15;
-        out.rRotY = 0.56 * cylPhase - snapWhip * 0.28 + 0.42 * twirlEnv;
-        out.rRotZ = 0.46 * cylPhase - snapWhip * 0.58 + 0.16 * twirlEnv;
-        out.hammerBack = hammerFlex * 0.82;
+        out.rx = -0.046 * env + snapWhip * 0.022;
+        out.ry = 0.050 * env + catchBounce * 0.016;
+        out.rz = 0.022 * env;
+        out.rRotX = 0.16 * cylPhase + 0.14 * twirlEnv - catchBounce * 0.14;
+        out.rRotY = 0.52 * cylPhase - snapWhip * 0.26 + 0.40 * twirlEnv;
+        out.rRotZ = 0.44 * cylPhase - snapWhip * 0.54 + 0.16 * twirlEnv;
+        out.hammerBack = hammerFlex * 0.78;
         out.rPose.indexRingHook = twirlEnv * 0.96;
         out.rPose.index = THREE.MathUtils.lerp(spec.rightPose.index, 0.56, twirlEnv);
-        out.rPose.middle = THREE.MathUtils.lerp(spec.rightPose.middle, 0.12, twirlEnv);
-        out.rPose.ring = THREE.MathUtils.lerp(spec.rightPose.ring, 0.14, twirlEnv);
-        out.rPose.pinky = THREE.MathUtils.lerp(spec.rightPose.pinky, 0.18, twirlEnv);
-        out.rPose.thumb = THREE.MathUtils.lerp(spec.rightPose.thumb, 0.16, twirlEnv + hammerFlex * 0.5);
+        out.rPose.middle = THREE.MathUtils.lerp(spec.rightPose.middle, 0.14, twirlEnv);
+        out.rPose.ring = THREE.MathUtils.lerp(spec.rightPose.ring, 0.16, twirlEnv);
+        out.rPose.pinky = THREE.MathUtils.lerp(spec.rightPose.pinky, 0.20, twirlEnv);
+        out.rPose.thumb = THREE.MathUtils.lerp(spec.rightPose.thumb, 0.18, Math.max(twirlEnv, hammerFlex * 0.6));
         if (playAudio) {
           if (t > 0.08 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.revolverCraneOpen(); }
-          if (t > 0.20 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; WeaponAudio.revolverCylinderSpin(1.35); }
+          if (t > 0.20 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; WeaponAudio.revolverCylinderSpin(1.30); }
           if (t > 0.46 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; WeaponAudio.revolverCraneClose(); }
-          if (t > 0.57 && !(state.inspectCueMask & 8)) { state.inspectCueMask |= 8; CaseAudio.spinWhoosh(1.28); }
-          if (t > 0.74 && !(state.inspectCueMask & 16)) { state.inspectCueMask |= 16; CaseAudio.spinWhoosh(1.12); }
-          if (t > 0.86 && !(state.inspectCueMask & 32)) { state.inspectCueMask |= 32; CaseAudio.balisongClack(1.06); }
-          if (t > 0.90 && !(state.inspectCueMask & 64)) { state.inspectCueMask |= 64; WeaponAudio.revolverRatchet(2); }
+          if (t > 0.57 && !(state.inspectCueMask & 8)) { state.inspectCueMask |= 8; CaseAudio.spinWhoosh(1.24); }
+          if (t > 0.86 && !(state.inspectCueMask & 16)) { state.inspectCueMask |= 16; CaseAudio.balisongClack(1.06); }
         }
         return;
       }
 
-      // UNIVERSAL 1/100 MYTHIC "BUTTERFINGERS SAVE!":
-      // Operator tries a fancy tilt -> slips & bobbles weapon into the air -> panicked mid-air snatch catch -> relieved pat!
+      if (isOneHandPistol || wt === 'akimbo') {
+        // Trigger-Guard Virtuoso: slick human-doable spin -> crisp catch -> camera-facing slide press-check!
+        const env = bell(t, 0.0, 1.0);
+        const spinPhase = smoothstep(0.08, 0.46, t);
+        const openGrip = smoothstep(0.04, 0.14, t) * (1 - smoothstep(0.42, 0.50, t));
+        const catchPop = bell(t, 0.44, 0.58);
+        const pressHold = smoothstep(0.56, 0.68, t) * (1 - smoothstep(0.86, 0.98, t));
+        const pressSlide = bell(t, 0.64, 0.88);
+        if (wt === 'akimbo') {
+          out.rx = 0; out.ry = 0.044 * env + catchPop * 0.016; out.rz = 0.018 * env;
+          out.rRotX = 0.14 * env - catchPop * 0.14;
+          out.akimboSpin = -spinPhase * Math.PI * 4;
+          out.rPose.indexRingHook = openGrip * 0.92;
+          out.lPose.indexRingHook = openGrip * 0.92;
+        } else {
+          out.leftLock = 1 - smoothstep(0.02, 0.12, t) * (1 - smoothstep(0.50, 0.60, t));
+          out.rx = -0.046 * env + 0.024 * pressHold;
+          out.ry = 0.048 * env + catchPop * 0.016;
+          out.rz = 0.020 * env;
+          out.rRotX = 0.14 * env - catchPop * 0.14 + 0.08 * pressHold;
+          out.rRotY = 0.42 * openGrip - 0.54 * pressHold;
+          out.rRotZ = 0.18 * openGrip + 0.50 * pressHold;
+          out.spinAngle = -spinPhase * Math.PI * 4;
+          out.rPose.indexRingHook = openGrip * 0.94;
+          out.rPose.middle = THREE.MathUtils.lerp(spec.rightPose.middle, 0.16, openGrip);
+          out.rPose.ring = THREE.MathUtils.lerp(spec.rightPose.ring, 0.18, openGrip);
+          out.rPose.pinky = THREE.MathUtils.lerp(spec.rightPose.pinky, 0.22, openGrip);
+          out.leftTargetMode = 'slide';
+          out.leftTargetBlend = pressSlide;
+          out.slideBack = pressSlide * 0.024;
+          out.lPose.boltPinch = pressSlide * 0.92;
+        }
+        if (playAudio) {
+          if (t > 0.10 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(1.24); }
+          if (t > 0.46 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.06); }
+          if (t > 0.68 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; CaseAudio.balisongClack(0.96); }
+        }
+        return;
+      }
+
+      // TIER-1 PRO SPEED CHECK (All Rifles, SMGs, Shotguns, Snipers, DMRs — 100% Human-Doable, Zero Levitation!):
+      // Beat 1: Crisp left-hand mag pull-out brass check & confident slap re-seat
+      // Beat 2: Smooth roll to camera-facing right-side chamber press-check showing gleaming brass (or dry empty chamber)
+      // Beat 3: Clean left-side skin/StatTrak flourish sweep back to combat ready!
       const env = bell(t, 0.0, 1.0);
-      const slip = bell(t, 0.16, 0.36);
-      const airBobble = bell(t, 0.30, 0.64);
-      const snatch = bell(t, 0.58, 0.78);
-      const pat1 = bell(t, 0.78, 0.86);
-      const pat2 = bell(t, 0.86, 0.94);
+      const magHold = smoothstep(0.04, 0.14, t) * (1 - smoothstep(0.38, 0.46, t));
+      const magPull = bell(t, 0.12, 0.38);
+      const seatSlap = bell(t, 0.35, 0.44);
+      const pressHold = smoothstep(0.44, 0.56, t) * (1 - smoothstep(0.76, 0.84, t));
+      const boltCheck = bell(t, 0.54, 0.76);
+      const sweepLeft = smoothstep(0.76, 0.86, t) * (1 - smoothstep(0.92, 1.0, t));
 
-      out.rx = -0.048 * env + Math.sin(t * Math.PI * 5) * 0.024 * airBobble;
-      out.ry = 0.032 * env - slip * 0.055 + airBobble * 0.085 - snatch * 0.036;
-      out.rz = 0.018 * env - airBobble * 0.025;
-      out.rRotX = 0.18 * env - slip * 0.45 + airBobble * 0.62 - snatch * 0.24;
-      out.rRotY = 0.52 * env + Math.sin(airBobble * Math.PI * 2) * 0.34;
-      out.rRotZ = 0.26 * env - slip * 0.65 + airBobble * 0.88 - snatch * 0.30;
-      out.wPosY = airBobble * 0.052;
-      out.wRotX = airBobble * 0.38;
-      out.leftAnchorOffY = (pat1 + pat2) * 0.038 - airBobble * 0.045;
-      out.leftAnchorOffZ = (pat1 + pat2) * 0.05;
+      out.rx = -0.040 * magHold - 0.018 * pressHold - 0.048 * sweepLeft;
+      out.ry = 0.036 * env + seatSlap * 0.012 + 0.014 * pressHold;
+      out.rz = 0.018 * env;
+      out.rRotX = 0.14 * magHold + 0.08 * pressHold + 0.12 * sweepLeft;
+      out.rRotY = 0.44 * magHold - 0.58 * pressHold + 0.68 * sweepLeft;
+      out.rRotZ = 0.30 * magHold + 0.52 * pressHold + 0.34 * sweepLeft;
 
-      const panicOpen = Math.max(slip, airBobble);
-      out.rPose.index = THREE.MathUtils.lerp(spec.rightPose.index, 0.12, panicOpen);
-      out.rPose.middle = THREE.MathUtils.lerp(spec.rightPose.middle, 0.14, panicOpen);
-      out.rPose.ring = THREE.MathUtils.lerp(spec.rightPose.ring, 0.18, panicOpen);
-      out.rPose.pinky = THREE.MathUtils.lerp(spec.rightPose.pinky, 0.20, panicOpen);
+      if (wt === 'shotgun') {
+        out.pumpPull = boltCheck * 0.050;
+      } else if (wt === 'sawedoff') {
+        out.breechAngle = -0.74 * pressHold;
+      } else if (wt === 'leverslug') {
+        out.leverAngle = boltCheck * 0.52;
+      } else if (wt === 'awp' || wt === 'scout') {
+        out.leftTargetMode = 'mag';
+        out.leftTargetBlend = magHold;
+        out.magDropY = -magPull * 0.072;
+        out.lPose.magPinch = magHold * 0.90;
+        const bLift = smoothstep(0.48, 0.56, t) * (1 - smoothstep(0.72, 0.80, t));
+        applyAwpRightHandBoltCycle(out, spec, pressHold, bLift, boltCheck * 0.78);
+      } else if (wt === 'rifle' || wt === 'dmr') {
+        out.leftTargetMode = 'mag';
+        out.leftTargetBlend = magHold;
+        out.magDropY = -magPull * 0.078;
+        out.magTiltX = -magPull * 0.24;
+        out.lPose.magPinch = magHold * 0.92;
+        applyV47RightHandRack(out, spec, pressHold, boltCheck * 0.62);
+      } else {
+        if (magHold > 0.01) {
+          out.leftTargetMode = 'mag';
+          out.leftTargetBlend = magHold;
+          out.magDropY = -magPull * 0.074;
+          out.lPose.magPinch = magHold * 0.92;
+        } else if (pressHold > 0.01) {
+          out.leftTargetMode = 'bolt';
+          out.leftTargetBlend = pressHold;
+          out.boltPull = boltCheck * 0.036;
+          out.lPose.boltPinch = pressHold * 0.92;
+        }
+      }
+
       if (playAudio) {
-        if (t > 0.26 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(1.24); }
-        if (t > 0.58 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.12); }
-        if (t > 0.80 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; CaseAudio.balisongClack(0.92); }
+        if (t > 0.16 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.86); }
+        if (t > 0.37 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.12); }
+        if (t > 0.56 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; WeaponAudio.boltRack(); }
       }
       return;
     }
 
-    // === RARE ~1/25 PLAYFUL EASTER EGG: "TACTICAL SHOWOFF" ===
+    // === RARE ~1/25 POLISHED FLOURISH ('easter'): GROUNDED OPERATOR DRILL (ZERO FLOATING!) ===
     if (layer === 'easter') {
       const env = bell(t, 0.0, 1.0);
-      const pop = bell(t, 0.18, 0.56);
-      const catchSnap = bell(t, 0.54, 0.74);
-      const wag = Math.sin(smoothstep(0.70, 0.96, t) * Math.PI * 4) * bell(t, 0.70, 0.96);
-      out.rx = -0.050 * env;
-      out.ry = 0.044 * env + pop * 0.058 - catchSnap * 0.024;
-      out.rz = 0.020 * env;
-      out.rRotX = 0.15 * env + pop * 0.28 - catchSnap * 0.18;
-      out.rRotY = 0.58 * env + wag * 0.24;
-      out.rRotZ = 0.34 * env + wag * 0.20;
-      out.wPosY = pop * 0.040;
-      out.wRotZ = pop * 0.26;
+      const leftAdmire = smoothstep(0.06, 0.22, t) * (1 - smoothstep(0.38, 0.48, t));
+      const rightCheck = smoothstep(0.44, 0.58, t) * (1 - smoothstep(0.82, 0.96, t));
+      const actionPulse = bell(t, 0.52, 0.80);
+
       if (isOneHandPistol) {
-        out.leftLock = 1 - smoothstep(0.0, 0.14, t) * (1 - smoothstep(0.84, 1.0, t));
-        out.spinAngle = -smoothstep(0.16, 0.62, t) * Math.PI * 2;
+        out.leftLock = 1 - smoothstep(0.02, 0.14, t) * (1 - smoothstep(0.50, 0.62, t));
+        const spinPhase = smoothstep(0.10, 0.48, t);
+        const catchPop = bell(t, 0.44, 0.58);
+        out.rx = -0.044 * env + 0.022 * rightCheck;
+        out.ry = 0.046 * env + catchPop * 0.015;
+        out.rz = 0.020 * env;
+        out.rRotX = 0.14 * env - catchPop * 0.14 + 0.08 * rightCheck;
+        out.rRotY = 0.44 * leftAdmire - 0.54 * rightCheck;
+        out.rRotZ = 0.22 * leftAdmire + 0.50 * rightCheck;
+        out.spinAngle = -spinPhase * Math.PI * 2;
+        out.rPose.indexRingHook = leftAdmire * 0.94;
+        if (wt === 'revolver') {
+          out.craneOpen = actionPulse * 0.88;
+          out.cylinderSpin = actionPulse * Math.PI * 4;
+        } else {
+          out.leftTargetMode = 'slide';
+          out.leftTargetBlend = rightCheck;
+          out.slideBack = actionPulse * 0.022;
+          out.lPose.boltPinch = rightCheck * 0.90;
+        }
+        if (playAudio) {
+          if (t > 0.12 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(1.18); }
+          if (t > 0.54 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.04); }
+        }
+        return;
+      }
+
+      // Grounded long-gun operator cadence: snappy left-flank sweep -> camera-facing chamber press-check!
+      out.rx = -0.048 * leftAdmire - 0.020 * rightCheck;
+      out.ry = 0.038 * env + 0.010 * rightCheck;
+      out.rz = 0.018 * env;
+      out.rRotX = 0.14 * leftAdmire + 0.09 * rightCheck;
+      out.rRotY = 0.70 * leftAdmire - 0.58 * rightCheck;
+      out.rRotZ = 0.34 * leftAdmire + 0.52 * rightCheck;
+      if (wt === 'shotgun') {
+        out.pumpPull = actionPulse * 0.048;
+      } else if (wt === 'sawedoff') {
+        out.breechAngle = -0.72 * rightCheck;
+      } else if (wt === 'leverslug') {
+        out.leverAngle = actionPulse * 0.50;
+      } else if (wt === 'awp' || wt === 'scout') {
+        const bLift = smoothstep(0.48, 0.56, t) * (1 - smoothstep(0.76, 0.86, t));
+        applyAwpRightHandBoltCycle(out, spec, rightCheck, bLift, actionPulse * 0.72);
+      } else if (wt === 'rifle' || wt === 'dmr') {
+        applyV47RightHandRack(out, spec, rightCheck, actionPulse * 0.62);
+      } else if (wt !== 'katana' && wt !== 'akimbo') {
+        out.leftTargetMode = 'bolt';
+        out.leftTargetBlend = rightCheck;
+        out.boltPull = actionPulse * 0.034;
+        out.lPose.boltPinch = rightCheck * 0.90;
       }
       if (playAudio) {
-        if (t > 0.18 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(1.16); }
-        if (t > 0.56 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.04); }
+        if (t > 0.14 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(0.96); }
+        if (t > 0.54 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.04); }
       }
       return;
     }
 
-    // === LAYER 1: UNIVERSAL SHOWCASE (All weapons — clean skin & StatTrak™ LED showcase!) ===
+    // === LAYER 1: UNIVERSAL SHOWCASE (Smooth left-right skin, StatTrak & attachment admire!) ===
     if (layer === 'showcase') {
       const env = bell(t, 0.0, 1.0);
-      const playSide = smoothstep(0.0, 0.22, t) * (1 - smoothstep(0.48, 0.64, t));
-      const rightSide = smoothstep(0.50, 0.68, t) * (1 - smoothstep(0.84, 1.0, t));
+      const leftSide = smoothstep(0.0, 0.22, t) * (1 - smoothstep(0.46, 0.60, t));
+      const rightSide = smoothstep(0.48, 0.66, t) * (1 - smoothstep(0.84, 1.0, t));
       if (wt === 'katana') {
         out.rx = -0.056 * env;
         out.ry = 0.046 * env;
         out.rz = -0.020 * env;
-        out.rRotX = 0.20 * playSide + 0.16 * rightSide;
-        out.rRotY = 0.58 * playSide - 0.52 * rightSide;
-        out.rRotZ = 0.38 * playSide - 0.44 * rightSide;
+        out.rRotX = 0.20 * leftSide + 0.16 * rightSide;
+        out.rRotY = 0.58 * leftSide - 0.52 * rightSide;
+        out.rRotZ = 0.38 * leftSide - 0.40 * rightSide;
         out.leftAnchorOffZ = -0.014 * env;
         if (playAudio && t > 0.12 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.bladeShing(); }
+        return;
+      }
+      if (wt === 'akimbo') {
+        // Dual Akimbo: Synchronized side-to-side tilt admire — BOTH hands stay firmly locked on BOTH pistols!
+        out.rx = 0;
+        out.ry = 0.038 * env;
+        out.rz = 0.016 * env;
+        out.rRotX = 0.14 * env;
+        out.rRotY = 0.42 * leftSide - 0.42 * rightSide;
+        out.rRotZ = 0.30 * leftSide - 0.30 * rightSide;
+        if (playAudio && t > 0.48 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(0.86); }
         return;
       }
       if (isOneHandPistol) {
         out.leftLock = 1 - smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
       }
-      out.rx = -0.054 * env;
-      out.ry = 0.042 * env;
-      out.rz = 0.022 * env;
-      out.rRotX = 0.13 * playSide + 0.09 * rightSide;
-      out.rRotY = 0.80 * playSide - 0.48 * rightSide;
-      out.rRotZ = 0.42 * playSide - 0.58 * rightSide;
-      out.leftRelOffZ = 0.14 * playSide - 0.18 * rightSide;
+      // Beat 1 shows -X left side (skin & StatTrak); Beat 2 rolls +X right side (ejection port & controls) cleanly toward camera!
+      out.rx = -0.050 * leftSide - 0.020 * rightSide;
+      out.ry = 0.040 * env + 0.008 * rightSide;
+      out.rz = 0.020 * env;
+      out.rRotX = 0.13 * leftSide + 0.09 * rightSide;
+      out.rRotY = 0.74 * leftSide - 0.58 * rightSide;
+      out.rRotZ = 0.36 * leftSide + 0.48 * rightSide;
+      out.leftRelOffZ = 0.12 * leftSide - 0.10 * rightSide;
       if (playAudio && t > 0.50 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(0.88); }
       return;
     }
 
-    // === LAYER 2: WEAPON-GROUP MECHANICAL CHECK ===
+    // === LAYER 2: TACTICAL PRIMARY INSPECT (Live Ammo-Aware Mag Check + Camera-Facing Chamber Press-Check!) ===
     if (layer === 'group') {
       const env = bell(t, 0.0, 1.0);
       const hold = smoothstep(0.0, 0.18, t) * (1 - smoothstep(0.82, 1.0, t));
+
       if (wt === 'katana') {
-        // Controlled two-handed edge alignment & poise check
         const lift = smoothstep(0.08, 0.34, t) * (1 - smoothstep(0.68, 0.92, t));
         out.rx = -0.068 * env;
         out.ry = 0.056 * lift;
@@ -1253,79 +1417,243 @@
         if (playAudio && t > 0.16 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.bladeShing(); }
         return;
       }
+
       if (wt === 'rifle' || wt === 'famas' || wt === 'scar' || wt === 'honeybadger') {
-        // AR Group Check: magazine weight-tug & chamber peek
-        const magTug = bell(t, 0.24, 0.54);
-        const boltPeek = bell(t, 0.56, 0.80);
-        out.rx = -0.048 * env; out.ry = 0.034 * env; out.rz = 0.018 * env;
-        out.rRotX = 0.14 * hold; out.rRotY = 0.54 * hold; out.rRotZ = 0.32 * hold - boltPeek * 0.40;
-        out.leftAnchorOffY = -0.090 * magTug;
-        out.leftAnchorOffZ = (wt === 'famas' ? 0.36 : 0.14) * magTug;
-        out.magDropY = -magTug * 0.032;
-        out.boltPull = boltPeek * 0.030;
+        // AR Tactical Primary:
+        // 1) Left hand pulls magazine partway out to check live brass cartridges & slaps cleanly back in
+        // 2) Smooth roll so +X recessed ejection port faces camera -> bolt press-check showing chambered brass round (or empty dark chamber)!
+        const magHold = smoothstep(0.04, 0.14, t) * (1 - smoothstep(0.44, 0.52, t));
+        const magPull = bell(t, 0.12, 0.44);
+        const seatTap = bell(t, 0.40, 0.50);
+        const pressHold = smoothstep(0.50, 0.62, t) * (1 - smoothstep(0.86, 0.98, t));
+        const boltPeek = bell(t, 0.58, 0.86);
+
+        out.rx = -0.055 * magHold - 0.135 * pressHold;
+        out.ry = 0.036 * env + seatTap * 0.012 + 0.026 * pressHold;
+        out.rz = 0.016 * magHold - 0.036 * pressHold;
+        out.rRotX = 0.14 * magHold + 0.14 * pressHold;
+        out.rRotY = 0.44 * magHold - 0.68 * pressHold;
+        out.rRotZ = 0.28 * magHold + 0.58 * pressHold;
+
+        if (magHold > 0.01) {
+          out.leftTargetMode = 'mag';
+          out.leftTargetBlend = magHold;
+          out.magDropY = -magPull * 0.082;
+          out.magTiltX = -magPull * (wt === 'rifle' ? 0.26 : 0.12);
+          out.lPose.magPinch = magHold * 0.92;
+        }
+        if (pressHold > 0.01) {
+          if (wt === 'rifle') {
+            // V-47 AK right-side charging handle press-check with right hand while left hand braces handguard!
+            applyV47RightHandRack(out, spec, pressHold, boltPeek * 0.62);
+          } else {
+            out.leftTargetMode = 'bolt';
+            out.leftTargetBlend = pressHold;
+            out.boltPull = boltPeek * 0.034;
+            out.lPose.boltPinch = pressHold * 0.92;
+          }
+        }
         if (playAudio) {
-          if (t > 0.28 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.88); }
-          if (t > 0.58 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.06); }
+          if (t > 0.18 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.88); }
+          if (t > 0.42 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.10); }
+          if (t > 0.62 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; CaseAudio.balisongClack(1.02); }
         }
         return;
       }
+
       if (wt === 'smg' || wt === 'mp7') {
-        // SMG Group Check: compact wrist tilt & charging-knob tap
-        const tap = bell(t, 0.32, 0.64);
-        out.rx = -0.050 * env; out.ry = 0.036 * env; out.rz = 0.020 * env;
-        out.rRotX = 0.12 * hold; out.rRotY = 0.68 * hold; out.rRotZ = 0.40 * hold;
-        out.leftAnchorOffX = -0.028 * tap;
-        out.leftAnchorOffY = 0.046 * tap;
-        out.boltPull = tap * 0.032;
-        if (playAudio && t > 0.38 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(1.02); }
-        return;
-      }
-      if (wt === 'shotgun' || wt === 'sawedoff' || wt === 'leverslug') {
-        // Shotgun / Lever Group Check: breech / chamber port peek
-        const peek = bell(t, 0.34, 0.72);
-        out.rx = -0.050 * env; out.ry = 0.038 * env; out.rz = 0.018 * env;
-        out.rRotX = 0.14 * hold; out.rRotY = 0.64 * hold; out.rRotZ = -0.38 * hold;
-        if (wt === 'shotgun') out.pumpPull = peek * 0.042;
-        else if (wt === 'sawedoff') out.breechAngle = -peek * 0.34;
-        else out.leverAngle = peek * 0.42;
-        if (playAudio && t > 0.38 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.92); }
-        return;
-      }
-      if (wt === 'awp' || wt === 'dmr' || wt === 'scout') {
-        // Sniper / DMR Group Check: optic turret elevation dial check
-        const dial = bell(t, 0.28, 0.68);
-        out.rx = -0.048 * env; out.ry = 0.030 * env; out.rz = 0.016 * env;
-        out.rRotX = 0.12 * hold; out.rRotY = 0.56 * hold; out.rRotZ = 0.24 * hold;
-        out.leftAnchorOffY = 0.088 * dial;
-        out.leftAnchorOffZ = 0.14 * dial;
-        out.leftRelOffZ = Math.sin(dial * Math.PI * 3) * 0.22;
-        if (playAudio && t > 0.36 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.revolverRatchet(2); }
-        return;
-      }
-      if (isOneHandPistol || wt === 'akimbo') {
-        // Pistol Group Check: tactical brass press-check
-        const press = bell(t, 0.30, 0.68);
-        out.rx = -0.046 * env; out.ry = 0.042 * env; out.rz = 0.020 * env;
-        out.rRotX = 0.14 * hold; out.rRotY = 0.52 * hold; out.rRotZ = -0.32 * hold;
-        if (wt === 'revolver') {
-          out.craneOpen = press * 0.45;
-        } else {
-          out.slideBack = press * 0.022;
-          out.leftAnchorOffY = 0.082 * press;
-          out.leftAnchorOffZ = -0.035 * press;
+        // SMG Tactical Primary: mag brass check + camera-facing tilted press-check!
+        const magHold = smoothstep(0.04, 0.14, t) * (1 - smoothstep(0.42, 0.50, t));
+        const magPull = bell(t, 0.12, 0.42);
+        const pressHold = smoothstep(0.48, 0.60, t) * (1 - smoothstep(0.86, 0.98, t));
+        const boltPeek = bell(t, 0.56, 0.86);
+
+        out.rx = -0.052 * magHold - 0.135 * pressHold;
+        out.ry = 0.036 * env + 0.028 * pressHold;
+        out.rz = 0.016 * magHold - 0.042 * pressHold;
+        out.rRotX = 0.12 * magHold + 0.06 * pressHold;
+        out.rRotY = 0.48 * magHold - 0.80 * pressHold;
+        out.rRotZ = 0.30 * magHold + 0.44 * pressHold;
+
+        if (magHold > 0.01) {
+          out.leftTargetMode = 'mag';
+          out.leftTargetBlend = magHold;
+          out.magDropY = -magPull * 0.072;
+          out.lPose.magPinch = magHold * 0.90;
+        } else if (pressHold > 0.01) {
+          out.leftTargetMode = 'bolt';
+          out.leftTargetBlend = pressHold;
+          out.boltPull = boltPeek * 0.034;
+          out.lPose.boltPinch = pressHold * 0.92;
         }
-        if (playAudio && t > 0.34 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.98); }
+        if (playAudio) {
+          if (t > 0.18 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.92); }
+          if (t > 0.60 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.04); }
+        }
         return;
       }
+
+      if (wt === 'shotgun') {
+        // M870 Tactical Primary: Camera-facing half-pump tilt peeking directly at the chambered 12-gauge shell!
+        const peek = bell(t, 0.24, 0.78);
+        out.rx = -0.140 * env; out.ry = 0.052 * env; out.rz = -0.045 * env;
+        out.rRotX = 0.08 * hold;
+        out.rRotY = -0.80 * hold; // Turns +X ejection port squarely toward camera!
+        out.rRotZ = 0.44 * hold;  // Rolls +X ejection port UP toward camera!
+        out.pumpPull = peek * 0.048;
+        if (playAudio) {
+          if (t > 0.28 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.90); }
+          if (t > 0.72 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; WeaponAudio.pumpRack(); }
+        }
+        return;
+      }
+
+      if (wt === 'sawedoff') {
+        // DB-12 Tactical Primary: Break-action crack-open angled cleanly so twin seated 12-gauge shells are clearly visible!
+        const open = smoothstep(0.14, 0.30, t) * (1 - smoothstep(0.68, 0.80, t));
+        const snap = bell(t, 0.72, 0.92);
+        out.rx = -0.095 * env; out.ry = 0.048 * env; out.rz = -0.032 * env;
+        out.rRotX = 0.22 * hold + snap * 0.30;
+        out.rRotY = -0.42 * hold;
+        out.rRotZ = 0.28 * hold - snap * 0.14;
+        out.breechAngle = -open * 0.72;
+        if (playAudio) {
+          if (t > 0.16 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.86); }
+          if (t > 0.76 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; WeaponAudio.pumpRack(); }
+        }
+        return;
+      }
+
+      if (wt === 'leverslug') {
+        // LV-45 Tactical Primary: Camera-facing right-side brass loading gate admiration + sculpted lever-loop half-check!
+        const peek = bell(t, 0.26, 0.76);
+        out.rx = -0.140 * env; out.ry = 0.050 * env; out.rz = -0.048 * env;
+        out.rRotX = 0.08 * hold;
+        out.rRotY = -0.80 * hold;
+        out.rRotZ = 0.44 * hold;
+        out.leverAngle = peek * 0.48;
+        if (playAudio) {
+          if (t > 0.30 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.92); }
+          if (t > 0.70 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.06); }
+        }
+        return;
+      }
+
+      if (wt === 'awp' || wt === 'scout') {
+        // AWP & Scout Tactical Primary: Camera-facing tilted bolt lift & smooth half-pull chamber peek!
+        const handOff = smoothstep(0.14, 0.26, t) * (1 - smoothstep(0.76, 0.88, t));
+        const boltLift = smoothstep(0.20, 0.32, t) * (1 - smoothstep(0.70, 0.82, t));
+        const boltPull = smoothstep(0.30, 0.46, t) * (1 - smoothstep(0.62, 0.74, t));
+        out.rx = -0.145 * env; out.ry = 0.014 * env; out.rz = -0.065 * env;
+        out.rRotX = 0.12 * hold;
+        out.rRotY = -0.72 * hold; // Turns +X fluted bolt & chamber cleanly toward camera below scope!
+        out.rRotZ = 0.50 * hold;
+        applyAwpRightHandBoltCycle(out, spec, handOff, boltLift, boltPull * 0.75);
+        if (playAudio) {
+          if (t > 0.24 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.86); }
+          if (t > 0.68 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.08); }
+        }
+        return;
+      }
+
+      if (wt === 'dmr') {
+        // MK-14 DMR Tactical Primary: Camera-facing right-side op-rod press-check showing brass round!
+        const handOff = smoothstep(0.18, 0.30, t) * (1 - smoothstep(0.74, 0.86, t));
+        const rack = bell(t, 0.28, 0.74);
+        out.rx = -0.148 * env; out.ry = 0.025 * env; out.rz = -0.062 * env;
+        out.rRotX = 0.06 * hold;
+        out.rRotY = -0.82 * hold;
+        out.rRotZ = 0.40 * hold;
+        applyV47RightHandRack(out, spec, handOff, rack * 0.68);
+        if (playAudio && t > 0.32 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.boltRack(); }
+        return;
+      }
+
+      if (wt === 'revolver') {
+        // R-88 Revolver Tactical Primary: Swing-out cylinder tilted to camera showing live brass rounds + smooth roll + crisp snap-shut!
+        const cylHold = smoothstep(0.06, 0.18, t) * (1 - smoothstep(0.72, 0.84, t));
+        const flick = bell(t, 0.24, 0.48);
+        const snapWhip = bell(t, 0.74, 0.92);
+        out.rx = -0.036 * env + snapWhip * 0.022;
+        out.ry = 0.046 * env;
+        out.rz = 0.020 * env;
+        out.rRotX = 0.14 * cylHold;
+        out.rRotY = 0.46 * cylHold - snapWhip * 0.26;
+        out.rRotZ = 0.42 * cylHold - snapWhip * 0.54;
+        out.latchSlide = bell(t, 0.04, 0.16);
+        out.craneOpen = smoothstep(0.10, 0.22, t) * (1 - smoothstep(0.70, 0.80, t));
+        out.cylinderSpin = smoothstep(0.28, 0.68, t) * Math.PI * 6;
+        out.leftLock = 1 - smoothstep(0.02, 0.14, t) * (1 - smoothstep(0.84, 0.96, t)) * (1 - flick);
+        if (flick > 0.01) {
+          out.leftAnchorOffX = -0.028 * flick;
+          out.leftAnchorOffY = 0.080 * flick;
+          out.leftAnchorOffZ = -0.048 * flick;
+          out.leftRelOffZ = -0.42 * flick;
+        }
+        if (playAudio) {
+          if (t > 0.10 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.revolverCraneOpen(); }
+          if (t > 0.30 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; WeaponAudio.revolverCylinderSpin(1.05); }
+          if (t > 0.74 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; WeaponAudio.revolverCraneClose(); }
+        }
+        return;
+      }
+
+      if (wt === 'akimbo') {
+        // Dual Akimbo Tactical Primary: Synchronized twin tilt admire with zero floating!
+        const leftAdm = smoothstep(0.06, 0.24, t) * (1 - smoothstep(0.46, 0.58, t));
+        const rightAdm = smoothstep(0.48, 0.64, t) * (1 - smoothstep(0.84, 0.98, t));
+        out.rx = 0; out.ry = 0.042 * env; out.rz = 0.018 * env;
+        out.rRotX = 0.14 * hold;
+        out.rRotY = 0.38 * leftAdm - 0.38 * rightAdm;
+        out.rRotZ = 0.34 * leftAdm - 0.34 * rightAdm;
+        if (playAudio && t > 0.46 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(0.88); }
+        return;
+      }
+
+      if (isOneHandPistol) {
+        // Pistols (USP-9, USP-S, G-18, Deagle):
+        // 1) Camera-facing tilted slide press-check showing chambered brass round (or dark empty chamber)
+        // 2) Clean magazine pull-out brass check & crisp baseplate slap!
+        const pressHold = smoothstep(0.04, 0.16, t) * (1 - smoothstep(0.48, 0.56, t));
+        const pressSlide = bell(t, 0.14, 0.48);
+        const magHold = smoothstep(0.54, 0.64, t) * (1 - smoothstep(0.88, 0.98, t));
+        const magPull = bell(t, 0.60, 0.88);
+        const seatTap = bell(t, 0.82, 0.94);
+
+        out.rx = -0.118 * pressHold - 0.052 * magHold;
+        out.ry = 0.042 * env + seatTap * 0.012;
+        out.rz = -0.036 * pressHold + 0.016 * magHold;
+        out.rRotX = 0.06 * pressHold + 0.14 * magHold;
+        out.rRotY = -0.78 * pressHold + 0.44 * magHold;
+        out.rRotZ = 0.46 * pressHold + 0.28 * magHold;
+
+        if (pressHold > 0.01) {
+          out.leftTargetMode = 'slide';
+          out.leftTargetBlend = pressHold;
+          out.slideBack = pressSlide * 0.022;
+          out.lPose.boltPinch = pressHold * 0.92;
+        } else if (magHold > 0.01) {
+          out.leftTargetMode = 'mag';
+          out.leftTargetBlend = magHold;
+          out.magDropY = -magPull * 0.068;
+          out.lPose.magPinch = magHold * 0.92;
+        }
+        if (playAudio) {
+          if (t > 0.22 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.98); }
+          if (t > 0.64 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(0.90); }
+          if (t > 0.84 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; CaseAudio.balisongClack(1.12); }
+        }
+        return;
+      }
+
       // Scorestreak heavy ordinance sweep
-      out.rx = -0.045 * env; out.ry = 0.030 * env;
-      out.rRotY = 0.48 * hold; out.rRotZ = 0.22 * hold;
+      out.rx = -0.042 * env; out.ry = 0.030 * env;
+      out.rRotY = 0.46 * hold; out.rRotZ = 0.22 * hold;
       return;
     }
 
-    // === LAYER 3: PER-WEAPON SIGNATURE BESPOKE TRICKS ===
+    // === LAYER 3: PER-WEAPON SIGNATURE BESPOKE INSPECTS & HUMAN-DOABLE FLOURISHES ===
     if (wt === 'katana') {
-      // Ronin Katana: Authentic two-handed Chiburi blood-flick & blade edge wipe into Chudan guard!
       const env = bell(t, 0.0, 1.0);
       const drawArc = smoothstep(0.04, 0.26, t) * (1 - smoothstep(0.40, 0.52, t));
       const chiburiWhip = bell(t, 0.46, 0.68);
@@ -1346,7 +1674,7 @@
     }
 
     if (wt === 'revolver') {
-      // R-88 Signature: CS-Style continuous trigger-finger spin (F-spam chainable with spinBonus!) + cylinder glint
+      // R-88 Signature: Cowboy trigger-guard spin (F-chainable!)
       const env = bell(t, 0.0, 1.0);
       const dropLeft = smoothstep(0.0, 0.13, t) * (1 - smoothstep(0.86, 1.0, t));
       out.leftLock = 1 - dropLeft;
@@ -1358,11 +1686,11 @@
       const openGrip = smoothstep(0.05, 0.16, t) * (1 - smoothstep(0.76, 0.86, t));
       const catchBounce = bell(t, 0.78, 0.94);
 
-      out.rx = -0.054 * env;
-      out.ry = 0.054 * env + catchBounce * 0.018;
-      out.rz = 0.025 * env;
+      out.rx = -0.052 * env;
+      out.ry = 0.052 * env + catchBounce * 0.018;
+      out.rz = 0.024 * env;
       out.rRotX = 0.16 * env - catchBounce * 0.15;
-      out.rRotY = 0.46 * env;
+      out.rRotY = 0.44 * env;
       out.rRotZ = 0.18 * env - Math.sin(spinPhase * Math.PI * 3) * 0.12;
       out.spinAngle = -spinPhase * (Math.PI * 6 + (state.spinBonus || 0));
 
@@ -1383,16 +1711,16 @@
     }
 
     if (wt === 'deagle') {
-      // Deagle .50 Signature: CS2 continuous trigger-finger spin (F-chainable!)
+      // Deagle .50 Signature: Weighty two-handed tilt admire + crisp slide press-check + F-chainable spin!
       const env = bell(t, 0.0, 1.0);
       out.leftLock = 1 - smoothstep(0.0, 0.14, t) * (1 - smoothstep(0.86, 1.0, t));
       const spinPhase = smoothstep(0.14, 0.80, t);
       const openGrip = smoothstep(0.06, 0.18, t) * (1 - smoothstep(0.76, 0.86, t));
       const catchBounce = bell(t, 0.78, 0.94);
 
-      out.rx = -0.055 * env; out.ry = 0.052 * env + catchBounce * 0.016; out.rz = 0.025 * env;
+      out.rx = -0.052 * env; out.ry = 0.050 * env + catchBounce * 0.016; out.rz = 0.024 * env;
       out.rRotX = 0.16 * env - catchBounce * 0.14;
-      out.rRotY = 0.44 * env;
+      out.rRotY = 0.42 * env;
       out.rRotZ = 0.18 * env - Math.sin(spinPhase * Math.PI * 2) * 0.14;
       out.spinAngle = -spinPhase * (Math.PI * 4 + (state.spinBonus || 0));
 
@@ -1411,45 +1739,70 @@
     }
 
     if (wt === 'usps') {
-      // USP-S Signature: Left hand reaches forward to twist-tighten the tactical suppressor with 2 crisp quarter-turns!
+      // USP-S Signature: Left hand twists suppressor snug -> camera-facing slide press-check!
       const env = bell(t, 0.0, 1.0);
       const hold = smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
-      const reach = smoothstep(0.14, 0.28, t) * (1 - smoothstep(0.76, 0.88, t));
-      const twist = Math.sin(smoothstep(0.28, 0.74, t) * Math.PI * 4) * reach;
-      out.rx = -0.044 * env; out.ry = 0.040 * env; out.rz = 0.018 * env;
-      out.rRotX = 0.12 * hold; out.rRotY = 0.58 * hold; out.rRotZ = 0.26 * hold + twist * 0.08;
-      out.leftAnchorOffX = 0.012 * reach;
-      out.leftAnchorOffY = 0.080 * reach;
-      out.leftAnchorOffZ = -0.220 * reach;
-      out.leftRelOffZ = -0.45 * reach + twist * 0.78;
-      out.lPose.shellPinch = reach * 0.85;
+      const reach = smoothstep(0.12, 0.26, t) * (1 - smoothstep(0.56, 0.66, t));
+      const twist = Math.sin(smoothstep(0.24, 0.56, t) * Math.PI * 4) * reach;
+      const pressHold = smoothstep(0.60, 0.72, t) * (1 - smoothstep(0.88, 0.98, t));
+      const pressSlide = bell(t, 0.66, 0.90);
+
+      out.rx = -0.040 * hold + 0.018 * pressHold;
+      out.ry = 0.042 * env; out.rz = 0.018 * env;
+      out.rRotX = 0.12 * hold;
+      out.rRotY = 0.52 * reach - 0.54 * pressHold;
+      out.rRotZ = 0.24 * reach + twist * 0.08 + 0.50 * pressHold;
+      if (reach > 0.01) {
+        out.leftAnchorOffX = 0.012 * reach;
+        out.leftAnchorOffY = 0.080 * reach;
+        out.leftAnchorOffZ = -0.210 * reach;
+        out.leftRelOffZ = -0.45 * reach + twist * 0.72;
+        out.lPose.shellPinch = reach * 0.85;
+      } else if (pressHold > 0.01) {
+        out.leftTargetMode = 'slide';
+        out.leftTargetBlend = pressHold;
+        out.slideBack = pressSlide * 0.022;
+        out.lPose.boltPinch = pressHold * 0.92;
+      }
       if (playAudio) {
-        if (t > 0.34 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.revolverRatchet(1); }
-        if (t > 0.58 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; WeaponAudio.revolverRatchet(1); }
+        if (t > 0.30 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.revolverRatchet(1); }
+        if (t > 0.48 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; WeaponAudio.revolverRatchet(1); }
+        if (t > 0.72 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; CaseAudio.balisongClack(0.98); }
       }
       return;
     }
 
     if (wt === 'g18') {
-      // G-18 Signature: Thumb flicks the full-auto "giggle-switch" on the rear slide back & forth + playful wag!
+      // G-18 Signature: Thumb checks rear full-auto selector -> camera-facing tilted slide press-check!
       const env = bell(t, 0.0, 1.0);
-      const hold = smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.82, 1.0, t));
-      const flick1 = bell(t, 0.24, 0.40);
-      const flick2 = bell(t, 0.44, 0.60);
-      const wag = Math.sin(smoothstep(0.62, 0.88, t) * Math.PI * 3) * bell(t, 0.60, 0.90);
-      out.leftLock = 1 - hold;
-      out.rx = -0.052 * env; out.ry = 0.046 * env; out.rz = 0.022 * env;
-      out.rRotX = 0.16 * hold; out.rRotY = 0.68 * hold + wag * 0.22; out.rRotZ = -0.34 * hold + (flick1 - flick2) * 0.10 + wag * 0.24;
+      const selHold = smoothstep(0.06, 0.18, t) * (1 - smoothstep(0.46, 0.56, t));
+      const flick1 = bell(t, 0.20, 0.34);
+      const flick2 = bell(t, 0.36, 0.50);
+      const pressHold = smoothstep(0.54, 0.66, t) * (1 - smoothstep(0.88, 0.98, t));
+      const pressSlide = bell(t, 0.62, 0.88);
+      out.leftLock = 1 - selHold;
+      out.rx = -0.044 * selHold - 0.022 * pressHold;
+      out.ry = 0.044 * env; out.rz = 0.020 * env;
+      out.rRotX = 0.14 * selHold + 0.08 * pressHold;
+      out.rRotY = 0.62 * selHold - 0.54 * pressHold;
+      out.rRotZ = 0.32 * selHold + (flick1 - flick2) * 0.10 + 0.50 * pressHold;
       out.rPose.thumb = THREE.MathUtils.lerp(spec.rightPose.thumb, 0.24, Math.max(flick1, flick2));
+      if (pressHold > 0.01) {
+        out.leftTargetMode = 'slide';
+        out.leftTargetBlend = pressHold;
+        out.slideBack = pressSlide * 0.022;
+        out.lPose.boltPinch = pressHold * 0.92;
+      }
       if (playAudio) {
-        if (t > 0.28 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(1.22); }
-        if (t > 0.48 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.32); }
+        if (t > 0.24 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(1.22); }
+        if (t > 0.40 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.32); }
+        if (t > 0.68 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; CaseAudio.balisongClack(0.98); }
       }
       return;
     }
 
     if (wt === 'akimbo') {
-      // Dual VX Akimbo Signature: Synchronized twin cowboy gun twirls!
+      // Dual VX Akimbo Signature: Synchronized twin cowboy trigger-guard twirls (hands locked to trigger guards!)
       const env = bell(t, 0.0, 1.0);
       const spinPhase = smoothstep(0.14, 0.82, t);
       const catchPop = bell(t, 0.78, 0.96);
@@ -1468,34 +1821,47 @@
     }
 
     if (wt === 'pistol') {
-      // USP-9 Signature: Crisp one-handed flip-spin & slide press-check
+      // USP-9 Signature: Crisp human-doable trigger-guard flip -> camera-facing slide press-check!
       const env = bell(t, 0.0, 1.0);
-      out.leftLock = 1 - smoothstep(0.0, 0.14, t) * (1 - smoothstep(0.84, 1.0, t));
-      const spinPhase = smoothstep(0.14, 0.54, t);
-      const catchSnap = bell(t, 0.52, 0.68);
-      out.rx = -0.052 * env; out.ry = 0.046 * env + catchSnap * 0.014; out.rz = 0.022 * env;
+      const spinHold = smoothstep(0.04, 0.14, t) * (1 - smoothstep(0.46, 0.56, t));
+      const spinPhase = smoothstep(0.12, 0.48, t);
+      const catchSnap = bell(t, 0.46, 0.60);
+      const pressHold = smoothstep(0.56, 0.68, t) * (1 - smoothstep(0.88, 0.98, t));
+      const pressSlide = bell(t, 0.62, 0.88);
+      out.leftLock = 1 - spinHold;
+      out.rx = -0.048 * spinHold - 0.022 * pressHold;
+      out.ry = 0.044 * env + catchSnap * 0.014; out.rz = 0.020 * env;
       out.rRotX = 0.14 * env - catchSnap * 0.12;
-      out.rRotY = 0.54 * env; out.rRotZ = 0.24 * env;
+      out.rRotY = 0.46 * spinHold - 0.54 * pressHold;
+      out.rRotZ = 0.22 * spinHold + 0.50 * pressHold;
       out.spinAngle = -spinPhase * Math.PI * 2;
+      out.rPose.indexRingHook = spinHold * 0.94;
+      if (pressHold > 0.01) {
+        out.leftTargetMode = 'slide';
+        out.leftTargetBlend = pressHold;
+        out.slideBack = pressSlide * 0.022;
+        out.lPose.boltPinch = pressHold * 0.92;
+      }
       if (playAudio) {
-        if (t > 0.18 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(1.16); }
-        if (t > 0.54 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.02); }
+        if (t > 0.16 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(1.16); }
+        if (t > 0.50 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.02); }
+        if (t > 0.68 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; CaseAudio.balisongClack(0.96); }
       }
       return;
     }
 
     if (wt === 'leverslug') {
-      // LV-45 Signature: Terminator-style lever-loop spin flip!
+      // LV-45 Signature: Terminator-style single-loop lever spin-cock (lever clamped to hinge, zero detachment!)
       const env = bell(t, 0.0, 1.0);
       const dropL = smoothstep(0.06, 0.18, t) * (1 - smoothstep(0.76, 0.90, t));
       const flipSpin = smoothstep(0.18, 0.72, t);
       const catchPop = bell(t, 0.70, 0.88);
       out.leftLock = 1 - dropL;
-      out.rx = -0.046 * env; out.ry = 0.048 * env + catchPop * 0.020; out.rz = 0.024 * env;
+      out.rx = -0.044 * env; out.ry = 0.048 * env + catchPop * 0.018; out.rz = 0.022 * env;
       out.rRotX = 0.16 * env - catchPop * 0.16;
-      out.rRotY = 0.42 * env; out.rRotZ = 0.18 * env;
+      out.rRotY = 0.36 * env; out.rRotZ = 0.18 * env;
       out.spinAngle = -flipSpin * Math.PI * 2;
-      out.leverAngle = bell(t, 0.16, 0.74) * 1.15;
+      out.leverAngle = bell(t, 0.16, 0.74) * 0.98;
       if (playAudio) {
         if (t > 0.20 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.spinWhoosh(1.18); }
         if (t > 0.68 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; WeaponAudio.pumpRack(); }
@@ -1504,15 +1870,15 @@
     }
 
     if (wt === 'sawedoff') {
-      // DB-12 Signature: One-handed break-open chamber brass peek + snappy wrist-whip shut!
+      // DB-12 Signature: One-handed break-open chamber brass showcase + snappy wrist-whip shut!
       const env = bell(t, 0.0, 1.0);
       const hold = smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
       const snap = bell(t, 0.68, 0.88);
       out.leftLock = 1 - smoothstep(0.04, 0.16, t) * (1 - smoothstep(0.80, 0.94, t));
-      out.rx = -0.050 * env; out.ry = 0.040 * env; out.rz = 0.020 * env;
-      out.rRotX = 0.12 * hold + snap * 0.36;
-      out.rRotY = 0.62 * hold; out.rRotZ = 0.30 * hold - snap * 0.16;
-      out.breechAngle = -0.74 * smoothstep(0.14, 0.30, t) * (1 - smoothstep(0.68, 0.78, t));
+      out.rx = -0.036 * env; out.ry = 0.042 * env; out.rz = 0.020 * env;
+      out.rRotX = 0.20 * hold + snap * 0.34;
+      out.rRotY = -0.36 * hold; out.rRotZ = 0.34 * hold - snap * 0.16;
+      out.breechAngle = -0.78 * smoothstep(0.14, 0.30, t) * (1 - smoothstep(0.68, 0.78, t));
       if (playAudio) {
         if (t > 0.16 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.86); }
         if (t > 0.72 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; WeaponAudio.pumpRack(); }
@@ -1521,119 +1887,120 @@
     }
 
     if (wt === 'shotgun') {
-      // M870 Signature: Half-rack brass chamber peek & crisp pump snap!
+      // M870 Signature: Deep camera-facing half-pump brass shell peek + crisp pump lock!
       const env = bell(t, 0.0, 1.0);
       const hold = smoothstep(0.0, 0.18, t) * (1 - smoothstep(0.82, 1.0, t));
-      const checkPump = bell(t, 0.30, 0.74);
-      out.rx = -0.052 * env; out.ry = 0.038 * env; out.rz = 0.018 * env;
-      out.rRotX = 0.14 * hold; out.rRotY = 0.62 * hold; out.rRotZ = -0.44 * hold;
-      out.pumpPull = checkPump * 0.062;
-      if (playAudio && t > 0.34 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.pumpRack(); }
+      const checkPump = bell(t, 0.26, 0.74);
+      out.rx = -0.024 * env; out.ry = 0.046 * env; out.rz = 0.018 * env;
+      out.rRotX = 0.10 * hold;
+      out.rRotY = -0.60 * hold;
+      out.rRotZ = 0.56 * hold;
+      out.pumpPull = checkPump * 0.056;
+      if (playAudio && t > 0.32 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.pumpRack(); }
       return;
     }
 
     if (wt === 'awp' || wt === 'scout') {
-      // AWP: Precision bolt-lift brass check | SSG-08 Scout: Featherweight quick-balance toss + crisp bolt click!
+      // AWP & SSG-08 Scout Signature: Precision camera-facing bolt lift & smooth chamber brass inspection (ZERO tossing!)
       const env = bell(t, 0.0, 1.0);
-      const holdTilt = smoothstep(0.0, 0.20, t) * (1 - smoothstep(0.82, 1.0, t));
-      const toss = wt === 'scout' ? bell(t, 0.12, 0.38) : 0;
-      const handOff = smoothstep(wt === 'scout' ? 0.38 : 0.16, wt === 'scout' ? 0.48 : 0.28, t) * (1 - smoothstep(0.76, 0.88, t));
-      const boltLift = smoothstep(wt === 'scout' ? 0.42 : 0.20, wt === 'scout' ? 0.54 : 0.34, t) * (1 - smoothstep(0.70, 0.82, t));
-      const boltPull = smoothstep(wt === 'scout' ? 0.52 : 0.32, wt === 'scout' ? 0.62 : 0.48, t) * (1 - smoothstep(0.64, 0.74, t));
+      const holdTilt = smoothstep(0.0, 0.18, t) * (1 - smoothstep(0.84, 1.0, t));
+      const handOff = smoothstep(0.14, 0.26, t) * (1 - smoothstep(0.76, 0.88, t));
+      const boltLift = smoothstep(0.20, 0.32, t) * (1 - smoothstep(0.70, 0.82, t));
+      const boltPull = smoothstep(0.30, 0.46, t) * (1 - smoothstep(0.62, 0.74, t));
 
-      out.rx = -0.045 * env; out.ry = 0.032 * env + toss * 0.045; out.rz = 0.015 * env;
-      out.rRotX = 0.14 * holdTilt + toss * 0.22;
-      out.rRotY = 0.52 * holdTilt;
-      out.rRotZ = -0.34 * holdTilt - boltLift * 0.08;
-      out.wPosY = toss * 0.028;
-      applyAwpRightHandBoltCycle(out, spec, handOff, boltLift, boltPull);
+      out.rx = -0.022 * env; out.ry = 0.042 * env; out.rz = 0.016 * env;
+      out.rRotX = 0.10 * holdTilt;
+      out.rRotY = -0.58 * holdTilt;
+      out.rRotZ = 0.50 * holdTilt - boltLift * 0.05;
+      applyAwpRightHandBoltCycle(out, spec, handOff, boltLift, boltPull * 0.84);
       if (playAudio) {
-        if (wt === 'scout' && t > 0.14 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; CaseAudio.spinWhoosh(1.18); }
-        if (t > (wt === 'scout' ? 0.46 : 0.28) && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.84); }
+        if (t > 0.26 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.84); }
         if (t > 0.68 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.06); }
       }
       return;
     }
 
     if (wt === 'dmr') {
-      // MK-14 Signature: Precision turret twist + right-side op-rod snap check!
+      // MK-14 Signature: Left-flank optic admiration -> camera-facing right-side op-rod press-check!
       const env = bell(t, 0.0, 1.0);
-      const hold = smoothstep(0.0, 0.18, t) * (1 - smoothstep(0.82, 1.0, t));
-      const handOff = smoothstep(0.38, 0.50, t) * (1 - smoothstep(0.74, 0.86, t));
-      const rack = bell(t, 0.48, 0.72);
-      out.rx = -0.048 * env; out.ry = 0.034 * env; out.rz = 0.018 * env;
-      out.rRotX = 0.12 * hold; out.rRotY = 0.58 * hold; out.rRotZ = -0.34 * hold;
-      applyV47RightHandRack(out, spec, handOff, rack * 0.78);
-      if (playAudio && t > 0.50 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.boltRack(); }
+      const admire = smoothstep(0.04, 0.18, t) * (1 - smoothstep(0.36, 0.46, t));
+      const pressHold = smoothstep(0.42, 0.54, t) * (1 - smoothstep(0.84, 0.96, t));
+      const rack = bell(t, 0.50, 0.80);
+      out.rx = -0.046 * admire - 0.022 * pressHold;
+      out.ry = 0.040 * env; out.rz = 0.018 * env;
+      out.rRotX = 0.12 * admire + 0.10 * pressHold;
+      out.rRotY = 0.60 * admire - 0.56 * pressHold;
+      out.rRotZ = 0.32 * admire + 0.50 * pressHold;
+      applyV47RightHandRack(out, spec, pressHold, rack * 0.72);
+      if (playAudio && t > 0.52 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.boltRack(); }
       return;
     }
 
     if (wt === 'honeybadger') {
-      // HB-7 Signature: Left hand taps the integrated suppressor -> "OUCH! HOT!" rapid hand shake-off flourish!
+      // HB-7 Signature: Quick integrated suppressor heat check (grounded reach!) -> camera-facing bolt press-check!
       const env = bell(t, 0.0, 1.0);
-      const hold = smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.82, 1.0, t));
-      const touch = bell(t, 0.16, 0.38);
-      const shakeEnv = smoothstep(0.36, 0.44, t) * (1 - smoothstep(0.74, 0.88, t));
-      const ouchWave = Math.sin(t * Math.PI * 18) * shakeEnv;
+      const heatHold = smoothstep(0.04, 0.16, t) * (1 - smoothstep(0.48, 0.58, t));
+      const touch = bell(t, 0.14, 0.34);
+      const shakeEnv = smoothstep(0.32, 0.40, t) * (1 - smoothstep(0.52, 0.60, t));
+      const ouchWave = Math.sin(t * Math.PI * 16) * shakeEnv;
+      const pressHold = smoothstep(0.56, 0.68, t) * (1 - smoothstep(0.88, 0.98, t));
+      const boltPeek = bell(t, 0.62, 0.88);
 
-      out.rx = -0.048 * env; out.ry = 0.036 * env; out.rz = 0.020 * env;
-      out.rRotX = 0.12 * hold; out.rRotY = 0.62 * hold; out.rRotZ = 0.34 * hold;
-      out.leftAnchorOffX = -0.022 * touch - 0.095 * shakeEnv + ouchWave * 0.025;
-      out.leftAnchorOffY = 0.018 * touch + 0.042 * shakeEnv + Math.abs(ouchWave) * 0.022;
-      out.leftAnchorOffZ = -0.145 * touch + 0.060 * shakeEnv;
-      out.leftRelOffZ = ouchWave * 0.65;
-      out.lPose.index = THREE.MathUtils.lerp(spec.leftPose.index, 0.10, shakeEnv);
-      out.lPose.middle = THREE.MathUtils.lerp(spec.leftPose.middle, 0.12, shakeEnv);
-      out.lPose.ring = THREE.MathUtils.lerp(spec.leftPose.ring, 0.14, shakeEnv);
-      out.lPose.pinky = THREE.MathUtils.lerp(spec.leftPose.pinky, 0.16, shakeEnv);
+      out.rx = -0.044 * heatHold - 0.022 * pressHold;
+      out.ry = 0.040 * env; out.rz = 0.018 * env;
+      out.rRotX = 0.12 * heatHold + 0.09 * pressHold;
+      out.rRotY = 0.58 * heatHold - 0.56 * pressHold;
+      out.rRotZ = 0.32 * heatHold + 0.50 * pressHold;
+      if (heatHold > 0.01) {
+        out.leftAnchorOffX = -0.024 * touch - 0.080 * shakeEnv + ouchWave * 0.018;
+        out.leftAnchorOffY = 0.016 * touch + 0.036 * shakeEnv;
+        out.leftAnchorOffZ = -0.115 * touch + 0.045 * shakeEnv;
+        out.leftRelOffZ = ouchWave * 0.55;
+        out.lPose.index = THREE.MathUtils.lerp(spec.leftPose.index, 0.14, shakeEnv);
+        out.lPose.middle = THREE.MathUtils.lerp(spec.leftPose.middle, 0.16, shakeEnv);
+      } else if (pressHold > 0.01) {
+        out.leftTargetMode = 'bolt';
+        out.leftTargetBlend = pressHold;
+        out.boltPull = boltPeek * 0.034;
+        out.lPose.boltPinch = pressHold * 0.92;
+      }
       if (playAudio) {
-        if (t > 0.28 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(1.30); }
-        if (t > 0.44 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.spinWhoosh(1.28); }
+        if (t > 0.24 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(1.26); }
+        if (t > 0.66 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.02); }
       }
       return;
     }
 
-    if (wt === 'famas') {
-      // F-33 Signature: Cheeky double drum-tap on the iconic top carry handle + bullpup rear mag tap!
+    if (wt === 'famas' || wt === 'scar' || wt === 'smg' || wt === 'mp7') {
+      // SC-20 / F-33 / VX-9 / MP-7 Signature: Crisp HK-style charging handle check + camera-facing chamber peek!
       const env = bell(t, 0.0, 1.0);
-      const hold = smoothstep(0.0, 0.16, t) * (1 - smoothstep(0.84, 1.0, t));
-      const tap1 = bell(t, 0.22, 0.34);
-      const tap2 = bell(t, 0.36, 0.48);
-      const rearTap = bell(t, 0.54, 0.76);
-      out.rx = -0.050 * env; out.ry = 0.036 * env - (tap1 + tap2) * 0.008; out.rz = 0.020 * env;
-      out.rRotX = 0.12 * hold; out.rRotY = 0.64 * hold; out.rRotZ = 0.34 * hold;
-      out.leftAnchorOffY = (tap1 + tap2) * 0.095 - rearTap * 0.088;
-      out.leftAnchorOffZ = (tap1 + tap2) * 0.18 + rearTap * 0.38;
-      if (playAudio) {
-        if (t > 0.27 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(1.18); }
-        if (t > 0.41 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.26); }
-        if (t > 0.64 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; CaseAudio.balisongClack(0.92); }
-      }
-      return;
-    }
+      const pressHold = smoothstep(0.06, 0.20, t) * (1 - smoothstep(0.64, 0.74, t));
+      const boltPeek = bell(t, 0.18, 0.62);
+      const slapBump = bell(t, 0.56, 0.68);
+      const admireLeft = smoothstep(0.66, 0.78, t) * (1 - smoothstep(0.90, 1.0, t));
 
-    if (wt === 'scar' || wt === 'smg' || wt === 'mp7') {
-      // SC-20 / VX-9 / MP-7 Signature: Charging-handle flick / slap + snappy receiver tilt!
-      const env = bell(t, 0.0, 1.0);
-      const hold = smoothstep(0.0, 0.18, t) * (1 - smoothstep(0.82, 1.0, t));
-      const boltPeek = bell(t, 0.24, 0.56);
-      const wag = bell(t, 0.58, 0.84);
-      out.rx = -0.052 * env; out.ry = 0.036 * env; out.rz = 0.020 * env;
-      out.rRotX = 0.13 * hold; out.rRotY = 0.72 * hold - wag * 0.96; out.rRotZ = 0.36 * hold - wag * 0.72;
-      out.leftAnchorOffX = -boltPeek * 0.032;
-      out.leftAnchorOffY = boltPeek * 0.052;
-      out.leftAnchorOffZ = boltPeek * (wt === 'mp7' ? 0.18 : 0.056);
-      out.boltPull = boltPeek * 0.044;
-      if (playAudio && t > 0.30 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.boltRack(); }
+      out.rx = -0.022 * pressHold - 0.048 * admireLeft;
+      out.ry = 0.042 * env - slapBump * 0.012;
+      out.rz = 0.018 * env;
+      out.rRotX = 0.10 * pressHold + 0.12 * admireLeft;
+      out.rRotY = -0.56 * pressHold + 0.66 * admireLeft;
+      out.rRotZ = 0.52 * pressHold + 0.32 * admireLeft - slapBump * 0.12;
+      out.leftTargetMode = 'bolt';
+      out.leftTargetBlend = pressHold;
+      out.boltPull = boltPeek * 0.038;
+      out.lPose.boltPinch = pressHold * 0.92;
+      if (playAudio) {
+        if (t > 0.26 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; WeaponAudio.boltRack(); }
+        if (t > 0.58 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.14); }
+      }
       return;
     }
 
     if (wt === 'rpg' || wt === 'minigun' || wt === 'railcannon' || wt === 'grenadelauncher') {
-      // Scorestreak Signatures: RPG warhead double-tap, Minigun manual barrel crank, Railcannon coil surge, MGL-6 drum free-spin!
       const env = bell(t, 0.0, 1.0);
       const hold = smoothstep(0.0, 0.18, t) * (1 - smoothstep(0.82, 1.0, t));
-      out.rx = -0.044 * env; out.ry = 0.032 * env; out.rz = 0.016 * env;
-      out.rRotX = 0.10 * hold; out.rRotY = 0.52 * hold; out.rRotZ = 0.24 * hold;
+      out.rx = -0.042 * env; out.ry = 0.032 * env; out.rz = 0.016 * env;
+      out.rRotX = 0.10 * hold; out.rRotY = 0.50 * hold; out.rRotZ = 0.24 * hold;
       if (wt === 'rpg') {
         const tap1 = bell(t, 0.26, 0.40);
         const tap2 = bell(t, 0.44, 0.58);
@@ -1655,33 +2022,33 @@
       return;
     }
 
-    // V-47 AK-47 Signature: Banana-mag rock-out peek & right-side charging-handle rack click!
+    // V-47 AK-47 Signature: Banana-mag rock-out brass check -> camera-facing right-side AK charging handle rack!
     const env = bell(t, 0.0, 1.0);
-    const tilt = smoothstep(0.0, 0.18, t) * (1 - smoothstep(0.84, 1.0, t));
-    const magPhase = smoothstep(0.16, 0.32, t) * (1 - smoothstep(0.42, 0.52, t));
-    const handOff = smoothstep(0.52, 0.62, t) * (1 - smoothstep(0.78, 0.90, t));
-    const rackPull = bell(t, 0.58, 0.80);
+    const magHold = smoothstep(0.04, 0.16, t) * (1 - smoothstep(0.44, 0.52, t));
+    const magPhase = bell(t, 0.14, 0.44);
+    const pressHold = smoothstep(0.50, 0.62, t) * (1 - smoothstep(0.86, 0.96, t));
+    const rackPull = bell(t, 0.58, 0.84);
 
-    out.rx = -0.048 * env; out.ry = 0.038 * env; out.rz = 0.018 * env;
-    out.rRotX = 0.14 * tilt;
-    out.rRotY = 0.58 * tilt - rackPull * 0.22;
-    out.rRotZ = 0.28 * magPhase - 0.40 * tilt;
+    out.rx = -0.044 * magHold - 0.022 * pressHold;
+    out.ry = 0.040 * env + 0.010 * pressHold; out.rz = 0.018 * env;
+    out.rRotX = 0.14 * magHold + 0.10 * pressHold;
+    out.rRotY = 0.46 * magHold - 0.58 * pressHold;
+    out.rRotZ = 0.30 * magHold + 0.54 * pressHold;
 
-    const toMag = smoothstep(0.10, 0.22, t) * (1 - smoothstep(0.48, 0.56, t));
-    out.leftAnchorOffX = 0.014 * toMag;
-    out.leftAnchorOffY = -0.105 * toMag - magPhase * 0.045;
-    out.leftAnchorOffZ = 0.135 * toMag;
-    out.leftRelOffX = -0.22 * toMag;
-    out.leftRelOffY = 0.18 * toMag;
-    out.leftRelOffZ = -0.35 * toMag;
-    out.magDropY = -magPhase * 0.046;
-    out.magTiltX = -magPhase * 0.22;
-
-    applyV47RightHandRack(out, spec, handOff, rackPull * 0.88);
+    if (magHold > 0.01) {
+      out.leftTargetMode = 'mag';
+      out.leftTargetBlend = magHold;
+      out.magDropY = -magPhase * 0.072;
+      out.magTiltX = -magPhase * 0.28;
+      out.lPose.magPinch = magHold * 0.92;
+    }
+    if (pressHold > 0.01) {
+      applyV47RightHandRack(out, spec, pressHold, rackPull * 0.78);
+    }
 
     if (playAudio) {
-      if (t > 0.24 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.86); }
-      if (t > 0.48 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.12); }
+      if (t > 0.22 && !(state.inspectCueMask & 1)) { state.inspectCueMask |= 1; CaseAudio.balisongClack(0.86); }
+      if (t > 0.44 && !(state.inspectCueMask & 2)) { state.inspectCueMask |= 2; CaseAudio.balisongClack(1.12); }
       if (t > 0.64 && !(state.inspectCueMask & 4)) { state.inspectCueMask |= 4; WeaponAudio.boltRack(); }
     }
   }
@@ -1690,26 +2057,49 @@
     if (!mesh) return;
     const spec = WEAPON_GRIP_SPECS[wt] || WEAPON_GRIP_SPECS.rifle;
     const counterRoll = -RIGHT_HAND_GRIP_ROLL;
-    mesh.rotation.order = 'XYZ';
-    mesh.rotation.set(
-      wOut ? wOut.wRotX : 0,
-      wOut ? wOut.wRotY : 0,
-      counterRoll + (wOut ? wOut.wRotZ : 0)
-    );
+    const baseRotX = spec.socketRotX || 0;
+    const rotX = baseRotX + (wOut ? wOut.wRotX : 0);
+    const rotY = wOut ? wOut.wRotY : 0;
+    const rotZ = counterRoll + (wOut ? wOut.wRotZ : 0);
 
     const cosR = Math.cos(counterRoll);
     const sinR = Math.sin(counterRoll);
-    const gx = spec.gripCenter[0];
-    const gy = spec.gripCenter[1];
-    const gz = spec.gripCenter[2];
-    const rotGx = gx * cosR - gy * sinR;
-    const rotGy = gx * sinR + gy * cosR;
 
-    mesh.position.set(
-      spec.rightPocket[0] - rotGx + (wOut ? wOut.wPosX : 0),
-      spec.rightPocket[1] - rotGy + (wOut ? wOut.wPosY : 0),
-      spec.rightPocket[2] - gz + (wOut ? wOut.wPosZ : 0)
-    );
+    if (Math.abs(baseRotX) > 0.001) {
+      // Sword/hilt mount: pitch local blade & tsuka upright FIRST around local X, then align with right hand via counterRoll around Z
+      mesh.rotation.order = 'ZYX';
+      mesh.rotation.set(rotX, rotY, rotZ);
+
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+      const gx0 = spec.gripCenter[0];
+      const gy0 = spec.gripCenter[1] * cosX - spec.gripCenter[2] * sinX;
+      const gz0 = spec.gripCenter[1] * sinX + spec.gripCenter[2] * cosX;
+
+      const rotGx = gx0 * cosR - gy0 * sinR;
+      const rotGy = gx0 * sinR + gy0 * cosR;
+
+      mesh.position.set(
+        spec.rightPocket[0] - rotGx + (wOut ? wOut.wPosX : 0),
+        spec.rightPocket[1] - rotGy + (wOut ? wOut.wPosY : 0),
+        spec.rightPocket[2] - gz0 + (wOut ? wOut.wPosZ : 0)
+      );
+    } else {
+      mesh.rotation.order = 'XYZ';
+      mesh.rotation.set(rotX, rotY, rotZ);
+
+      const gx = spec.gripCenter[0];
+      const gy = spec.gripCenter[1];
+      const gz = spec.gripCenter[2];
+      const rotGx = gx * cosR - gy * sinR;
+      const rotGy = gx * sinR + gy * cosR;
+
+      mesh.position.set(
+        spec.rightPocket[0] - rotGx + (wOut ? wOut.wPosX : 0),
+        spec.rightPocket[1] - rotGy + (wOut ? wOut.wPosY : 0),
+        spec.rightPocket[2] - gz + (wOut ? wOut.wPosZ : 0)
+      );
+    }
 
     if (mesh.userData.spinGroup) {
       mesh.userData.spinGroup.rotation.x = wOut ? wOut.spinAngle : 0;
@@ -1719,32 +2109,70 @@
   function applyWeaponMechanicalParts(mesh, wt, wOut, reloadArc, boltCycleArc, slideKick, hammerKick) {
     if (!mesh) return;
     const rawMode = Boolean(wOut && wOut.leftUseRawReload);
+    const lim = mesh.userData.limits || {};
+    const boltMax = Number.isFinite(lim.boltMaxTravel) ? lim.boltMaxTravel : 0.056;
+    const slideMax = Number.isFinite(lim.slideMaxTravel) ? lim.slideMaxTravel : 0.036;
+    const pumpMax = Number.isFinite(lim.pumpMaxTravel) ? lim.pumpMaxTravel : 0.088;
+    const leverMax = Number.isFinite(lim.leverMaxAngle) ? lim.leverMaxAngle : 1.05;
+    const breakMax = Number.isFinite(lim.breakMaxAngle) ? lim.breakMaxAngle : 0.92;
+    const craneMax = Number.isFinite(lim.craneMaxAngle) ? lim.craneMaxAngle : 1.18;
+
     const isBoltRifle = wt === 'awp' || wt === 'scout';
-    const boltPull = (wOut ? wOut.boltPull : 0) + (isBoltRifle ? (wOut && wOut.boltPull > 0 ? 0 : boltCycleArc * 0.056) : slideKick * 0.048);
-    const boltLift = (wOut ? wOut.boltLift : 0) + (isBoltRifle ? (wOut && wOut.boltLift > 0 ? 0 : boltCycleArc) : 0);
+    const isLever = wt === 'leverslug';
+    const rawBoltPull = (wOut ? wOut.boltPull : 0) + (isBoltRifle ? (wOut && wOut.boltPull > 0 ? 0 : boltCycleArc * 0.054) : slideKick * 0.044);
+    const boltPull = Math.max(0, Math.min(boltMax, rawBoltPull));
+    const boltLift = Math.max(0, Math.min(1, (wOut ? wOut.boltLift : 0) + (isBoltRifle ? (wOut && wOut.boltLift > 0 ? 0 : boltCycleArc) : 0)));
+    const clampedLever = Math.max(0, Math.min(leverMax, wOut && Number.isFinite(wOut.leverAngle) ? wOut.leverAngle : 0));
+    const clampedSlide = Math.max(0, Math.min(slideMax, (wOut ? wOut.slideBack : 0) + slideKick * slideMax));
 
     if (mesh.userData.boltGroup && mesh.userData.boltRestPos) {
       const rp = mesh.userData.boltRestPos;
-      mesh.userData.boltGroup.position.set(rp.x, rp.y, rp.z + boltPull);
-      mesh.userData.boltGroup.rotation.z = isBoltRifle ? boltLift * 0.92 : 0;
+      if (isLever) {
+        // LV-45 stores the hinged finger lever in boltGroup: rotate on hinge, NEVER detach backward!
+        mesh.userData.boltGroup.position.set(rp.x, rp.y, rp.z);
+        mesh.userData.boltGroup.rotation.x = clampedLever;
+        mesh.userData.boltGroup.rotation.z = 0;
+      } else {
+        mesh.userData.boltGroup.position.set(rp.x, rp.y, rp.z + boltPull);
+        mesh.userData.boltGroup.rotation.z = isBoltRifle ? boltLift * 0.92 : 0;
+      }
     }
     if (mesh.userData.leverGroup) {
-      mesh.userData.leverGroup.rotation.x = wOut && Number.isFinite(wOut.leverAngle) ? wOut.leverAngle : 0;
+      mesh.userData.leverGroup.rotation.x = clampedLever;
     }
     if (mesh.userData.slideGroup) {
-      mesh.userData.slideGroup.position.z = (wOut ? wOut.slideBack : 0) + slideKick * 0.036;
+      mesh.userData.slideGroup.position.z = clampedSlide;
     }
     if (mesh.userData.hammerGroup) {
-      mesh.userData.hammerGroup.rotation.x = -((wOut ? wOut.hammerBack : 0) + hammerKick * 0.95);
+      mesh.userData.hammerGroup.rotation.x = -Math.max(0, Math.min(1.1, (wOut ? wOut.hammerBack : 0) + hammerKick * 0.95));
     }
+    let pumpZ = 0;
     if (mesh.userData.pumpGroup) {
-      const pumpZ = wt === 'shotgun'
-        ? Math.max(wOut ? wOut.pumpPull : 0, (!rawMode && boltCycleArc > 0 ? boltCycleArc * 0.086 : 0))
+      const rawPump = wt === 'shotgun'
+        ? Math.max(wOut ? wOut.pumpPull : 0, (!rawMode && boltCycleArc > 0 ? boltCycleArc * 0.084 : 0))
         : 0;
+      pumpZ = Math.max(0, Math.min(pumpMax, rawPump));
       mesh.userData.pumpGroup.position.z = pumpZ;
       if (mesh.userData.breechBoltMesh && Number.isFinite(mesh.userData.breechBoltRestZ)) {
         mesh.userData.breechBoltMesh.position.z = mesh.userData.breechBoltRestZ + pumpZ * 0.72;
       }
+    }
+    // Slide recessed ejection-port bolt plate smoothly to uncover the live chambered brass round during press-checks & fire!
+    if (mesh.userData.ejectBoltPlate && Number.isFinite(mesh.userData.ejectBoltPlateRestZ)) {
+      let openRatio = 0;
+      if (wt === 'shotgun') openRatio = pumpMax > 0 ? pumpZ / pumpMax : 0;
+      else if (isLever) openRatio = leverMax > 0 ? clampedLever / leverMax : 0;
+      else if (mesh.userData.slideGroup) openRatio = slideMax > 0 ? clampedSlide / slideMax : 0;
+      else openRatio = boltMax > 0 ? boltPull / boltMax : 0;
+      const travel = Number.isFinite(mesh.userData.ejectBoltPlateTravel) ? mesh.userData.ejectBoltPlateTravel : 0.052;
+      mesh.userData.ejectBoltPlate.position.z = mesh.userData.ejectBoltPlateRestZ + Math.max(0, Math.min(1, openRatio)) * travel;
+    }
+    // Live ammo-aware chambered brass cartridge & magazine top staggered rounds visibility
+    if (mesh.userData.chamberRoundMesh) {
+      mesh.userData.chamberRoundMesh.visible = wOut ? (wOut.hasChamberedRound !== false) : true;
+    }
+    if (mesh.userData.magTopRoundMesh) {
+      mesh.userData.magTopRoundMesh.visible = wOut ? (wOut.hasMagAmmo !== false) : true;
     }
     if (mesh.userData.loadGateLifter) {
       mesh.userData.loadGateLifter.position.y = -0.012 + (wOut ? wOut.lifterPush : 0);
@@ -1757,25 +2185,26 @@
         dropY -= relDrop * 0.105;
         tiltX -= relDrop * (wt === 'rifle' ? 0.34 : 0.12);
       }
-      mesh.userData.magGroup.position.y = dropY;
+      mesh.userData.magGroup.position.y = Math.max(-0.18, Math.min(0.01, dropY));
       mesh.userData.magGroup.rotation.x = tiltX;
     }
     // R-88 Revolver articulated crane/yoke, rotating 6-flute cylinder, ejector rod, thumb latch, trigger & live 6-shell visibility
     if (mesh.userData.cranePivot) {
-      mesh.userData.cranePivot.rotation.z = (wOut ? wOut.craneOpen : 0) * 1.18;
+      const craneRatio = Math.max(0, Math.min(1, wOut ? wOut.craneOpen : 0));
+      mesh.userData.cranePivot.rotation.z = craneRatio * craneMax;
     }
     if (mesh.userData.cylinderGroup) {
       const baseIdxAngle = ((wOut ? wOut.cylinderIndex : 0) * Math.PI) / 3;
       mesh.userData.cylinderGroup.rotation.z = -(baseIdxAngle + (wOut ? wOut.cylinderSpin : 0));
     }
     if (mesh.userData.ejectorRodGroup) {
-      mesh.userData.ejectorRodGroup.position.z = (wOut ? wOut.ejectorPush : 0) * 0.026;
+      mesh.userData.ejectorRodGroup.position.z = Math.max(0, Math.min(1, wOut ? wOut.ejectorPush : 0)) * 0.026;
     }
     if (mesh.userData.latchGroup && Number.isFinite(mesh.userData.latchRestZ)) {
-      mesh.userData.latchGroup.position.z = mesh.userData.latchRestZ - (wOut ? wOut.latchSlide : 0) * 0.007;
+      mesh.userData.latchGroup.position.z = mesh.userData.latchRestZ - Math.max(0, Math.min(1, wOut ? wOut.latchSlide : 0)) * 0.007;
     }
     if (mesh.userData.triggerGroup) {
-      mesh.userData.triggerGroup.rotation.x = -(wOut ? wOut.triggerPull : 0) * 0.42;
+      mesh.userData.triggerGroup.rotation.x = -Math.max(0, Math.min(1, wOut ? wOut.triggerPull : 0)) * 0.42;
     }
     if (Array.isArray(mesh.userData.shellMeshes)) {
       const visCount = wOut && Number.isFinite(wOut.ammoVisibleCount) ? wOut.ammoVisibleCount : -1;
@@ -1794,18 +2223,20 @@
       const radial = 0.92 + defOp * 0.42;
       mesh.userData.deflectAura.scale.set(radial, 1.0, radial);
     }
-    // DB-12 Sawed-Off break-action hinge, breech latch & ejecting twin 12-gauge shells
+    // DB-12 Sawed-Off break-action hinge, breech latch & ejecting twin 12-gauge shells (live ammo-aware!)
+    const clampedBreech = Math.max(-breakMax, Math.min(0, wOut && Number.isFinite(wOut.breechAngle) ? wOut.breechAngle : 0));
     if (mesh.userData.breechPivot) {
-      mesh.userData.breechPivot.rotation.x = wOut && Number.isFinite(wOut.breechAngle) ? wOut.breechAngle : 0;
+      mesh.userData.breechPivot.rotation.x = clampedBreech;
     }
     if (mesh.userData.breechLatch) {
-      mesh.userData.breechLatch.rotation.y = wOut && wOut.breechAngle < -0.05 ? 0.52 : 0;
+      mesh.userData.breechLatch.rotation.y = clampedBreech < -0.05 ? 0.52 : 0;
     }
     if (Array.isArray(mesh.userData.breechShells)) {
       const mode = (wOut && wOut.breechShellMode) || 'seated';
       const eject = wOut && Number.isFinite(wOut.breechShellEject) ? wOut.breechShellEject : 0;
       const ins0 = wOut && Number.isFinite(wOut.breechShellInsert0) ? wOut.breechShellInsert0 : 1;
       const ins1 = wOut && Number.isFinite(wOut.breechShellInsert1) ? wOut.breechShellInsert1 : 1;
+      const liveDbAmmo = wOut && Number.isFinite(wOut.liveAmmo) ? wOut.liveAmmo : -1;
       for (let i = 0; i < mesh.userData.breechShells.length; i++) {
         const sh = mesh.userData.breechShells[i];
         if (!Number.isFinite(sh.userData.restZ)) {
@@ -1821,7 +2252,6 @@
         } else if (mode === 'eject') {
           sh.visible = eject < 0.98;
           const splay = i === 0 ? -1 : 1;
-          // Parabolic backward & downward ballistic arc that clears the screen completely before hiding
           sh.position.set(
             rx0 + splay * eject * 0.075,
             ry0 + eject * 0.065 - eject * eject * 0.68,
@@ -1834,12 +2264,11 @@
             sh.visible = false;
           } else {
             sh.visible = true;
-            // Shell slides straight along chamber axis directly from the left hand into the breech (no floating!)
             sh.position.set(rx0, ry0, rz0 + (1 - ins) * 0.048);
             sh.rotation.set(0, 0, 0);
           }
         } else {
-          sh.visible = true;
+          sh.visible = liveDbAmmo < 0 ? true : i < liveDbAmmo;
           sh.position.set(rx0, ry0, rz0);
           sh.rotation.set(0, 0, 0);
         }
@@ -1861,10 +2290,16 @@
         const rKick = wOut && Number.isFinite(wOut.akimboRightKick) ? wOut.akimboRightKick : 0;
         const lKick = wOut && Number.isFinite(wOut.akimboLeftKick) ? wOut.akimboLeftKick : 0;
         const aSpin = wOut && Number.isFinite(wOut.akimboSpin) ? wOut.akimboSpin : 0;
+        const aSprintW = wOut && Number.isFinite(wOut.akimboSprintW) ? wOut.akimboSprintW : 0;
+        const aPhase = wOut && Number.isFinite(wOut.akimboSprintPhase) ? wOut.akimboSprintPhase : 0;
+        const oppUp = -Math.sin(aPhase) * 0.022 * aSprintW;
+        const oppFwd = -Math.sin(aPhase) * 0.028 * aSprintW;
+        const oppPitch = -Math.sin(aPhase) * 0.20 * aSprintW;
+        const oppRoll = 0.28 * aSprintW - Math.cos(aPhase) * 0.14 * aSprintW;
         mesh.userData.akimboRight.position.set(0, 0, rKick * 0.048);
         mesh.userData.akimboRight.rotation.set(rKick * 0.24 + aSpin, 0, 0);
-        mesh.userData.akimboLeft.position.set(-0.27, 0, lKick * 0.048);
-        mesh.userData.akimboLeft.rotation.set(lKick * 0.24 + aSpin, 0, 0);
+        mesh.userData.akimboLeft.position.set(-0.27 - 0.088 * aSprintW, oppUp, lKick * 0.048 + oppFwd);
+        mesh.userData.akimboLeft.rotation.set(lKick * 0.24 + aSpin + oppPitch, 0.10 * aSprintW, oppRoll);
       }
     }
     // M-134 Rotary Minigun barrel spin & MGL-6 drum index
@@ -1877,8 +2312,9 @@
   }
 
   /**
-   * Solves exact left-hand position & orientation in rig.rootRig space, smoothly blending
-   * between locked forend/foregrip/pump grip (leftLock = 1) and free counterbalance posture (leftLock = 0).
+   * Solves exact left-hand position & orientation in rig.rootRig space, dynamically locking
+   * onto real weapon anchors ('forend' | 'mag' | 'bolt' | 'slide' | 'pump') so hands never clip receivers,
+   * adapting finger grip pose to mounted foregrips (C-clamp / vertical / angled / pistol thumbs-forward).
    */
   function lockSupportHandToWeapon(rigObj, weaponMesh, wt, reloadArc, wOut) {
     if (!rigObj || !weaponMesh) return;
@@ -1892,26 +2328,86 @@
     rigObj.rootRig.getWorldQuaternion(_wRootQuat);
     _wInvRootQuat.copy(_wRootQuat).invert();
 
-    const baseAnchor = weaponMesh.userData.supportAnchorOverride || spec.supportAnchor;
-    // On M870 shotgun, slide left hand 1:1 with the reciprocating pump forend (and any pump-mounted foregrip!)
+    const anchors = weaponMesh.userData.anchors || null;
+    const baseAnchor = (anchors && anchors.supportAnchor) || weaponMesh.userData.supportAnchorOverride || spec.supportAnchor;
     const pumpZ = wt === 'shotgun' && weaponMesh.userData.pumpGroup
       ? weaponMesh.userData.pumpGroup.position.z
       : 0;
 
     _wAnchorLocal.set(
-      baseAnchor[0] + (wOut ? wOut.leftAnchorOffX : 0),
-      baseAnchor[1] - legacyRel * 0.115 + (wOut ? wOut.leftAnchorOffY : 0),
-      baseAnchor[2] + pumpZ + legacyRel * (wt === 'deagle' || wt === 'pistol' ? 0.04 : 0.14) + (wOut ? wOut.leftAnchorOffZ : 0)
+      baseAnchor[0],
+      baseAnchor[1] - legacyRel * 0.115,
+      baseAnchor[2] + pumpZ + legacyRel * (wt === 'deagle' || wt === 'pistol' ? 0.04 : 0.14)
     );
-    _wWorldPos.copy(_wAnchorLocal).applyMatrix4(weaponMesh.matrixWorld).applyMatrix4(_wInvRootMat);
 
-    weaponMesh.getWorldQuaternion(_wWorldQuat);
-    _wWorldQuat.premultiply(_wInvRootQuat);
+    // Dynamic anchor-locked IK target blending for magazine brass checks, bolt racks, and slide press-checks!
+    const tMode = wOut && wOut.leftTargetMode ? wOut.leftTargetMode : 'forend';
+    const tBlend = wOut && Number.isFinite(wOut.leftTargetBlend) ? Math.max(0, Math.min(1, wOut.leftTargetBlend)) : 0;
+    let targetRelX = 0, targetRelY = 0, targetRelZ = 0;
+
+    if (tBlend > 0.001 && tMode !== 'forend') {
+      if (tMode === 'mag') {
+        const ma = (anchors && anchors.magAnchor) || [0, -0.075, -0.065];
+        const magY = weaponMesh.userData.magGroup ? weaponMesh.userData.magGroup.position.y : (wOut ? wOut.magDropY : 0);
+        _wTargetLocal.set(ma[0] - 0.014, ma[1] + magY - 0.012, ma[2] + 0.006);
+        targetRelX = -0.22 * tBlend;
+        targetRelY = 0.20 * tBlend;
+        targetRelZ = -0.36 * tBlend;
+      } else if (tMode === 'bolt') {
+        const ba = (anchors && anchors.boltAnchor) || [-0.032, 0.024, -0.105];
+        const bPull = wOut ? wOut.boltPull : 0;
+        _wTargetLocal.set(ba[0] - 0.014, ba[1] + 0.006, ba[2] + bPull);
+        targetRelX = 0.14 * tBlend;
+        targetRelY = 0.18 * tBlend;
+        targetRelZ = -0.28 * tBlend;
+      } else if (tMode === 'slide') {
+        const sBack = weaponMesh.userData.slideGroup ? weaponMesh.userData.slideGroup.position.z : (wOut ? wOut.slideBack : 0);
+        _wTargetLocal.set(-0.022, 0.034, -0.008 + sBack);
+        targetRelX = 0.18 * tBlend;
+        targetRelY = 0.24 * tBlend;
+        targetRelZ = -0.58 * tBlend;
+      } else if (tMode === 'pump') {
+        const pa = (anchors && anchors.pumpAnchor) || baseAnchor;
+        _wTargetLocal.set(pa[0], pa[1], pa[2] + pumpZ);
+      } else {
+        _wTargetLocal.copy(_wAnchorLocal);
+      }
+      _wAnchorLocal.lerp(_wTargetLocal, tBlend);
+    }
+
+    const useAkimboLeftTrack = wt === 'akimbo'
+      && weaponMesh.userData.akimboLeft
+      && !(wOut && (wOut.akimboHide || Math.abs(wOut.akimboSpin || 0) > 0.05 || (wOut.akimboTossT || 0) > 0.01));
+
+    if (useAkimboLeftTrack) {
+      weaponMesh.userData.akimboLeft.updateMatrixWorld(true);
+      _wAnchorLocal.set(
+        0 + (wOut ? wOut.leftAnchorOffX : 0),
+        baseAnchor[1] - legacyRel * 0.115 + (wOut ? wOut.leftAnchorOffY : 0),
+        baseAnchor[2] + (wOut ? wOut.leftAnchorOffZ : 0)
+      );
+      _wWorldPos.copy(_wAnchorLocal).applyMatrix4(weaponMesh.userData.akimboLeft.matrixWorld).applyMatrix4(_wInvRootMat);
+      weaponMesh.userData.akimboLeft.getWorldQuaternion(_wWorldQuat);
+      _wWorldQuat.premultiply(_wInvRootQuat);
+    } else {
+      _wAnchorLocal.x += (wOut ? wOut.leftAnchorOffX : 0);
+      _wAnchorLocal.y += (wOut ? wOut.leftAnchorOffY : 0);
+      _wAnchorLocal.z += (wOut ? wOut.leftAnchorOffZ : 0);
+
+      _wWorldPos.copy(_wAnchorLocal).applyMatrix4(weaponMesh.matrixWorld).applyMatrix4(_wInvRootMat);
+
+      weaponMesh.getWorldQuaternion(_wWorldQuat);
+      _wWorldQuat.premultiply(_wInvRootQuat);
+    }
+
+    // Adapt support wrist & finger pose dynamically to mounted Gunsmith foregrips!
+    const fgType = (anchors && anchors.foregripType) || weaponMesh.userData.foregripType || 'none';
+    const foregripEulerZ = (tBlend < 0.35 && !rawReload && fgType === 'vertical_grip') ? -0.34 : 0;
 
     _wLeftEuler.set(
-      spec.leftRelEuler[0] - legacyRel * 0.35 + (wOut ? wOut.leftRelOffX : 0),
-      spec.leftRelEuler[1] + legacyRel * 0.18 + (wOut ? wOut.leftRelOffY : 0),
-      spec.leftRelEuler[2] - legacyRel * 0.28 + (wOut ? wOut.leftRelOffZ : 0),
+      spec.leftRelEuler[0] - legacyRel * 0.35 + targetRelX + (wOut ? wOut.leftRelOffX : 0),
+      spec.leftRelEuler[1] + legacyRel * 0.18 + targetRelY + (wOut ? wOut.leftRelOffY : 0),
+      spec.leftRelEuler[2] - legacyRel * 0.28 + targetRelZ + foregripEulerZ + (wOut ? wOut.leftRelOffZ : 0),
       'YXZ'
     );
     _wLeftRelQuat.setFromEuler(_wLeftEuler);
@@ -1932,8 +2428,22 @@
     rigObj.leftHandPivot.position.copy(_wWorldPos);
     rigObj.leftHandPivot.quaternion.copy(_wWorldQuat);
 
+    const baseLeftPose = wOut ? wOut.lPose : spec.leftPose;
+    Object.assign(_wLeftPoseScratch, baseLeftPose);
+    if (tBlend < 0.35 && !rawReload && lockW > 0.5 && wt !== 'katana' && wt !== 'akimbo') {
+      if (fgType === 'vertical_grip') {
+        _wLeftPoseScratch.vertGrip = 0.95;
+        _wLeftPoseScratch.cClamp = 0;
+        _wLeftPoseScratch.angledGrip = 0;
+      } else if (fgType === 'angled_grip' || fgType === 'stubby_grip') {
+        _wLeftPoseScratch.angledGrip = 0.92;
+        _wLeftPoseScratch.cClamp = 0.20;
+        _wLeftPoseScratch.vertGrip = 0;
+      }
+    }
+
     rigObj.setHandPose(rigObj.rightHand, wOut ? wOut.rPose : spec.rightPose);
-    rigObj.setHandPose(rigObj.leftHand, wOut ? wOut.lPose : spec.leftPose);
+    rigObj.setHandPose(rigObj.leftHand, _wLeftPoseScratch);
   }
 
   Object.assign(VI, {

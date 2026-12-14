@@ -19,29 +19,37 @@
   if (!root.THREE || typeof document === 'undefined') return;
   const THREE = root.THREE;
 
-  function makeCallsignSprite(text, colorHex) {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 64;
+  function paintCallsignCanvas(c, text, colorHex, bgFill, textFill) {
     const ctx = c.getContext('2d');
-    ctx.fillStyle = 'rgba(7, 13, 21, 0.76)';
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = bgFill || 'rgba(7, 13, 21, 0.80)';
     ctx.fillRect(8, 10, 240, 44);
     ctx.strokeStyle = colorHex || '#65e7ff';
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 4;
     ctx.strokeRect(8, 10, 240, 44);
-    ctx.fillStyle = '#edf8ff';
+    ctx.fillStyle = textFill || '#edf8ff';
     ctx.font = 'bold 24px "Segoe UI", Arial, sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText(String(text || 'RUNNER').slice(0, 14), 128, 40);
+  }
+
+  function makeCallsignSprite(text, colorHex, bgFill, textFill) {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 64;
+    paintCallsignCanvas(c, text, colorHex, bgFill, textFill);
     const tex = new THREE.CanvasTexture(c);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
     sp.scale.set(2.1, 0.52, 1);
+    sp.userData.canvas = c;
+    sp.userData.tex = tex;
     return sp;
   }
 
   function createAvatarMesh(opts, fxGroup) {
     const g = new THREE.Group();
-    const accentColor = opts.accentColor || 0xff6b55;
+    const teamRole = opts.teamRole === 'ally' ? 'ally' : (opts.teamRole === 'enemy' ? 'enemy' : 'neutral');
+    const accentColor = opts.accentColor || (teamRole === 'ally' ? 0x38bdf8 : 0xff4d4d);
     const isBot = Boolean(opts.isBot);
 
     const noopRaycast = () => {};
@@ -56,6 +64,7 @@
       operatorRoot = VI.buildTacticalOperatorModel({
         detail: 'arena',
         accentColor,
+        teamRole,
         isBot,
         weaponId: opts.weaponId || opts.slot || 'rifle',
         camoId: opts.camoId || 'factory',
@@ -116,7 +125,7 @@
     headHitbox.position.y = AVATAR_HITBOX.headCenterY;
     g.add(bodyHitbox, headHitbox);
 
-    // Floating HP bar & callsign
+    // Floating HP bar & callsign (hpFill parented inside hpBg so it always renders cleanly in front when billboarded!)
     const hpBg = new THREE.Mesh(
       new THREE.PlaneGeometry(0.95, 0.10),
       new THREE.MeshBasicMaterial({ color: 0x0a131c, side: THREE.DoubleSide })
@@ -124,12 +133,15 @@
     hpBg.position.y = 2.16;
     const hpFill = new THREE.Mesh(
       new THREE.PlaneGeometry(0.91, 0.065),
-      new THREE.MeshBasicMaterial({ color: 0x62f58a, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: teamRole === 'ally' ? 0x38bdf8 : 0xff4d4d, side: THREE.DoubleSide })
     );
-    hpFill.position.set(0, 2.16, 0.005);
-    g.add(hpBg, hpFill);
+    hpFill.position.set(0, 0, 0.008);
+    hpBg.add(hpFill);
+    g.add(hpBg);
 
-    const label = makeCallsignSprite(opts.name || 'BOT', '#' + accentColor.toString(16).padStart(6, '0'));
+    const labelBg = teamRole === 'ally' ? 'rgba(9, 28, 48, 0.84)' : (teamRole === 'enemy' ? 'rgba(46, 12, 18, 0.84)' : 'rgba(7, 13, 21, 0.80)');
+    const labelTxt = teamRole === 'ally' ? '#bae6fd' : (teamRole === 'enemy' ? '#fecaca' : '#edf8ff');
+    const label = makeCallsignSprite(opts.name || 'BOT', '#' + accentColor.toString(16).padStart(6, '0'), labelBg, labelTxt);
     label.position.y = 2.46;
     g.add(label);
 
@@ -226,6 +238,7 @@
       hpFill,
       hpBg,
       label,
+      labelName: opts.name || 'BOT',
       legL,
       legR,
       gunBar,
@@ -298,41 +311,23 @@
     if (!visual || !visual.group || visual.teamParts) return visual && visual.teamParts;
     const noopRaycast = () => {};
 
-    // Lightweight through-wall teammate silhouette (depthTest: false, rendered ONLY for allies)
-    const wallSilhouette = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.32, 1.54, 10),
-      new THREE.MeshBasicMaterial({
-        color: 0x38bdf8,
-        transparent: true,
-        opacity: 0.22,
-        depthTest: false,
-        depthWrite: false,
-        blending: THREE.AdditiveBlending
-      })
-    );
-    wallSilhouette.position.set(0, 0.96, 0);
-    wallSilhouette.renderOrder = 25;
-    wallSilhouette.visible = false;
-    wallSilhouette.raycast = noopRaycast;
-    visual.group.add(wallSilhouette);
-
-    // Friendly blue overhead diamond marker (CoD-style ally indicator)
+    // Clean CoD-style overhead friendly blue diamond marker (no glowing body cylinder!)
     const allyDiamond = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.18, 0),
+      new THREE.OctahedronGeometry(0.16, 0),
       new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
         depthTest: false,
         depthWrite: false
       })
     );
-    allyDiamond.scale.set(0.82, 1.25, 0.82);
+    allyDiamond.scale.set(0.78, 1.22, 0.78);
     allyDiamond.position.set(0, 2.74, 0);
     allyDiamond.renderOrder = 26;
     allyDiamond.visible = false;
     allyDiamond.raycast = noopRaycast;
     visual.group.add(allyDiamond);
 
-    visual.teamParts = { wallSilhouette, allyDiamond, lastTeamHex: 0 };
+    visual.teamParts = { allyDiamond, lastRole: '', lastLabelSig: '' };
     return visual.teamParts;
   }
 
@@ -341,32 +336,159 @@
     const parts = ensureAvatarTeamParts(visual);
     if (!parts) return;
     const o = opts || {};
-    const team = o.team || '';
     const isAlly = Boolean(o.isAlly);
+    const role = isAlly ? 'ally' : 'enemy';
 
     if (isAlly) {
-      const allyHex = 0x38bdf8;
-      parts.wallSilhouette.visible = true;
-      parts.wallSilhouette.material.color.setHex(allyHex);
-      parts.wallSilhouette.material.opacity = 0.22;
       parts.allyDiamond.visible = true;
-      parts.allyDiamond.material.color.setHex(allyHex);
+      parts.allyDiamond.material.color.setHex(0x38bdf8);
       parts.allyDiamond.rotation.y += 0.035;
     } else {
-      parts.wallSilhouette.visible = false;
       parts.allyDiamond.visible = false;
     }
 
-    // Crisp TDM faction visor/armor trim (Alpha Sky-Blue vs Bravo Coral-Red)
-    const teamHex = team === 'alpha' ? 0x38bdf8 : (team === 'bravo' ? 0xff5a3c : 0);
-    if (teamHex && parts.lastTeamHex !== teamHex && visual.operatorRoot) {
-      parts.lastTeamHex = teamHex;
+    // Relative IFF coloring: Teammates are ALWAYS Cobalt/Sky-Blue, Enemies are ALWAYS Crimson/Coral-Red!
+    const accentHex = isAlly ? 0x38bdf8 : 0xff4d4d;
+    const secondaryHex = isAlly ? 0x7dd3fc : 0xff8a65;
+    if (parts.lastRole !== role && visual.operatorRoot) {
+      parts.lastRole = role;
+      const uniformMats = typeof VI.getOperatorTeamUniformMats === 'function'
+        ? VI.getOperatorTeamUniformMats(role)
+        : null;
       visual.operatorRoot.traverse((ch) => {
-        if (ch.isMesh && ch.material && ch.material.emissive && ch.material.emissiveIntensity > 0.2) {
-          ch.material.color.setHex(teamHex);
-          ch.material.emissive.setHex(teamHex);
+        if (!ch || !ch.isMesh) return;
+        const part = ch.userData && ch.userData.opPart;
+        if (uniformMats) {
+          if (part === 'bdu') { ch.material = uniformMats.bduMat; return; }
+          if (part === 'shirt') { ch.material = uniformMats.shirtMat; return; }
+          if (part === 'vest') { ch.material = uniformMats.vestMat; return; }
+          if (part === 'helmet') { ch.material = uniformMats.helmetMat; return; }
+        }
+        if (part === 'visor' && ch.material && ch.material.emissive) {
+          ch.material.emissive.setHex(accentHex);
+          return;
+        }
+        if (part === 'secondary' && ch.material && ch.material.emissive) {
+          ch.material.color.setHex(secondaryHex);
+          ch.material.emissive.setHex(secondaryHex);
+          return;
+        }
+        if (part === 'accent' && ch.material) {
+          if (ch.material.color) ch.material.color.setHex(accentHex);
+          if (ch.material.emissive) ch.material.emissive.setHex(accentHex);
         }
       });
+    }
+
+    // Keep overhead callsign nameplate border, background tint & text strictly synced to Ally (Blue) vs Enemy (Red)
+    const displayName = String(o.name || visual.labelName || 'PLAYER');
+    const labelSig = `${role}|${displayName}`;
+    if (parts.lastLabelSig !== labelSig && visual.label && visual.label.userData && visual.label.userData.canvas) {
+      parts.lastLabelSig = labelSig;
+      visual.labelName = displayName;
+      paintCallsignCanvas(
+        visual.label.userData.canvas,
+        displayName,
+        isAlly ? '#38bdf8' : '#ff4d4d',
+        isAlly ? 'rgba(9, 28, 48, 0.86)' : 'rgba(50, 12, 18, 0.86)',
+        isAlly ? '#bae6fd' : '#fecaca'
+      );
+      if (visual.label.userData.tex) visual.label.userData.tex.needsUpdate = true;
+    }
+  }
+
+  const _noopAvatarRaycast = () => {};
+
+  function triggerAvatarDeath(visual, opts) {
+    if (!visual || !visual.group) return;
+    const o = opts || {};
+    const yaw = Number.isFinite(o.avatarYaw) ? o.avatarYaw : (visual.group.rotation.y || 0);
+    // Transform world shot direction (from shooter toward victim) into operatorRoot +Z-forward local space.
+    // Arena avatar faces (-sin(yaw), -cos(yaw)); operatorRoot is rotated PI around Y inside group,
+    // so operator +Z forward points along (-sin(yaw), -cos(yaw)) and operator +X right points along (cos(yaw), -sin(yaw)).
+    let localFwd = 1.0;
+    let localSide = (Math.random() - 0.5) * 0.45;
+    if (Number.isFinite(o.hitDirX) && Number.isFinite(o.hitDirZ)) {
+      const len = Math.hypot(o.hitDirX, o.hitDirZ);
+      if (len > 0.001) {
+        const dx = o.hitDirX / len;
+        const dz = o.hitDirZ / len;
+        const fwdX = -Math.sin(yaw);
+        const fwdZ = -Math.cos(yaw);
+        const rightX = Math.cos(yaw);
+        const rightZ = -Math.sin(yaw);
+        // If shot travels opposite avatar forward (frontal hit), dot < 0 -> push backward (localFwd > 0 -> fall onto back)
+        localFwd = -(dx * fwdX + dz * fwdZ);
+        localSide = dx * rightX + dz * rightZ;
+      }
+    }
+    visual.deathState = {
+      active: true,
+      elapsed: 0,
+      duration: Number.isFinite(o.duration) ? o.duration : 1.75,
+      localFwd,
+      localSide,
+      isHeadshot: Boolean(o.isHeadshot)
+    };
+    // Immediately disable combat hitboxes so collapsing corpses never block bullets
+    if (visual.headMesh) visual.headMesh.raycast = _noopAvatarRaycast;
+    if (visual.bodyMesh) visual.bodyMesh.raycast = _noopAvatarRaycast;
+    if (visual.hpBg) visual.hpBg.visible = false;
+    if (visual.label) visual.label.visible = false;
+    if (visual.teamParts && visual.teamParts.allyDiamond) visual.teamParts.allyDiamond.visible = false;
+    if (visual.chronoShell && visual.chronoShell.group) visual.chronoShell.group.visible = false;
+    if (visual.grappleLine) visual.grappleLine.visible = false;
+    if (visual.parryAura) visual.parryAura.visible = false;
+    visual.group.scale.set(1, 1, 1);
+    visual.group.rotation.z = 0;
+    visual.group.visible = true;
+    if (visual.operatorRoot && typeof VI.updateOperatorAnimation === 'function') {
+      VI.updateOperatorAnimation(visual.operatorRoot, {
+        deathActive: true,
+        deathProgress: 0.02,
+        deathLocalFwd: localFwd,
+        deathLocalSide: localSide,
+        deathHeadshot: Boolean(o.isHeadshot)
+      }, 0.016);
+    }
+  }
+
+  function stepAvatarDeath(visual, dt) {
+    if (!visual || !visual.deathState || !visual.deathState.active) return false;
+    const ds = visual.deathState;
+    ds.elapsed += Math.max(0, Number(dt) || 0);
+    if (ds.elapsed >= ds.duration) {
+      ds.active = false;
+      if (visual.group) visual.group.visible = false;
+      return false;
+    }
+    if (visual.group) visual.group.visible = true;
+    if (visual.operatorRoot && typeof VI.updateOperatorAnimation === 'function') {
+      const progress = Math.min(1, ds.elapsed / 0.72);
+      VI.updateOperatorAnimation(visual.operatorRoot, {
+        deathActive: true,
+        deathProgress: progress,
+        deathLocalFwd: ds.localFwd,
+        deathLocalSide: ds.localSide,
+        deathHeadshot: ds.isHeadshot
+      }, dt);
+    }
+    return true;
+  }
+
+  function resetAvatarDeath(visual) {
+    if (!visual) return;
+    if (visual.deathState) visual.deathState.active = false;
+    if (visual.headMesh) visual.headMesh.raycast = THREE.Mesh.prototype.raycast;
+    if (visual.bodyMesh) visual.bodyMesh.raycast = THREE.Mesh.prototype.raycast;
+    if (visual.hpBg) visual.hpBg.visible = true;
+    if (visual.label) visual.label.visible = true;
+    if (visual.group) {
+      visual.group.scale.set(1, 1, 1);
+      visual.group.rotation.z = 0;
+    }
+    if (visual.operatorRoot && typeof VI.resetOperatorPose === 'function') {
+      VI.resetOperatorPose(visual.operatorRoot);
     }
   }
 
@@ -376,4 +498,7 @@
   VI.disposeAvatarAuxVisuals = disposeAvatarAuxVisuals;
   VI.updateAvatarChronoVisual = updateAvatarChronoVisual;
   VI.updateAvatarTeamVisuals = updateAvatarTeamVisuals;
+  VI.triggerAvatarDeath = triggerAvatarDeath;
+  VI.stepAvatarDeath = stepAvatarDeath;
+  VI.resetAvatarDeath = resetAvatarDeath;
 })(typeof self !== 'undefined' ? self : globalThis);

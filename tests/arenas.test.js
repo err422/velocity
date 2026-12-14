@@ -1088,5 +1088,179 @@ test('11. Mirage Citadel Night Arab Bazaar enforces 185m x 165m 3-tier medina, s
   }
 });
 
+test('12. Shoot House Night-Ops Live-Fire Killhouse enforces 184m x 146m bounds, night-ops sky & PBR textures, 6 floodlight SpotLights, slide culverts, climbable roofs, multi-tier botNodes & zero Z-fighting', () => {
+  const TacticalMaps = require('../src/maps/tacticalMaps.js');
+  const ShootHouseProps = require('../src/maps/shootHouseProps.js');
+  const prevCWB = globalThis.createWorldBuilder;
+  const prevArt = globalThis.ValorantArt;
+  const prevProps = globalThis.ShootHouseProps;
+  const prevThree = globalThis.THREE;
+
+  const boxes = [];
+  const rotBoxes = [];
+  const stairs = [];
+  const buildings = [];
+  const mats = [];
+  const updaters = [];
+  const groupAdds = [];
+  const wallruns = [];
+  let skyOpts = null;
+
+  const wb = {
+    isPreview: false,
+    group: { add(obj) { groupAdds.push(obj); }, children: groupAdds },
+    addBox(x, y, z, sx, sy, sz, mat, col = true) {
+      const o = { x, y, z, sx, sy, sz, mat, col, visible: true };
+      boxes.push(o);
+      return o;
+    },
+    addRotBox(x, y, z, sx, sy, sz, yaw, mat, col = true) {
+      const o = { x, y, z, sx, sy, sz, yaw, mat, col, visible: true };
+      rotBoxes.push(o);
+      return o;
+    },
+    addStaircase(x0, y0, z0, x1, y1, z1, w, mat) {
+      stairs.push({ x0, y0, z0, x1, y1, z1, w, mat });
+    },
+    addBuilding(x, y, z, w, h, d, cfg) {
+      buildings.push({ x, y, z, w, h, d, cfg });
+    },
+    addDynamicUpdater(fn) {
+      updaters.push(fn);
+    }
+  };
+  const art = {
+    addSkyDome(_group, opts) { skyOpts = opts || {}; },
+    addDesertHorizon() {},
+    addSignBoard() {},
+    addShippingContainer() {},
+    addWallrunShearWall(_wb, x, y, z, len, h, yaw) { wallruns.push({ x, y, z, len, h, yaw }); },
+    getMat(kind, hex, o) {
+      const m = { kind, hex, o, emissiveIntensity: o && o.emissiveIntensity != null ? o.emissiveIntensity : 0 };
+      mats.push(m);
+      return m;
+    }
+  };
+  const mkObj3D = () => ({
+    position: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    rotation: { x: 0, y: 0, z: 0, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    scale: { x: 1, y: 1, z: 1, set(x, y, z) { this.x = x; this.y = y; this.z = z; } },
+    children: [],
+    add(c) { this.children.push(c); return this; },
+    updateMatrix() {}
+  });
+  const mkGeo = () => ({});
+  const mockThree = {
+    DynamicDrawUsage: 35048,
+    SRGBColorSpace: 'srgb',
+    Group: function Group() { Object.assign(this, mkObj3D()); },
+    Mesh: function Mesh(geometry, material) { Object.assign(this, mkObj3D()); this.geometry = geometry; this.material = material; },
+    MeshBasicMaterial: function MeshBasicMaterial(opts) { Object.assign(this, opts); },
+    MeshStandardMaterial: function MeshStandardMaterial(opts) { Object.assign(this, opts); },
+    BoxGeometry: function BoxGeometry() { Object.assign(this, mkGeo()); },
+    ConeGeometry: function ConeGeometry() { Object.assign(this, mkGeo()); },
+    CylinderGeometry: function CylinderGeometry() { Object.assign(this, mkGeo()); },
+    SphereGeometry: function SphereGeometry() { Object.assign(this, mkGeo()); },
+    TorusGeometry: function TorusGeometry() { Object.assign(this, mkGeo()); },
+    SpotLight: function SpotLight(color, intensity, distance, angle, penumbra, decay) {
+      Object.assign(this, mkObj3D());
+      this.isSpotLight = true;
+      this.color = color; this.intensity = intensity; this.distance = distance;
+      this.angle = angle; this.penumbra = penumbra; this.decay = decay;
+      this.target = mkObj3D();
+    },
+    BufferGeometry: function BufferGeometry() {
+      this.attributes = {};
+      this.setAttribute = (k, v) => { this.attributes[k] = v; };
+    },
+    BufferAttribute: function BufferAttribute(array, itemSize) {
+      this.array = array; this.itemSize = itemSize; this.needsUpdate = false;
+      this.setUsage = () => {};
+    },
+    PointsMaterial: function PointsMaterial(opts) { Object.assign(this, opts); },
+    Points: function Points(geometry, material) { this.isPoints = true; this.geometry = geometry; this.material = material; }
+  };
+
+  try {
+    globalThis.createWorldBuilder = () => wb;
+    globalThis.ValorantArt = art;
+    globalThis.ShootHouseProps = ShootHouseProps;
+    globalThis.THREE = mockThree;
+
+    const sh = TacticalMaps.buildArenaShootHouse({ collide: true, isPreview: false });
+    assert.equal(sh.id, 'arena_shoothouse');
+    assert.equal(sh.voidHazard, false);
+    assert.deepEqual(sh.minimapBounds, { minX: -92, maxX: 92, minZ: -73, maxZ: 73 });
+    assert.equal(sh.bound, 100);
+
+    // Night-Ops desert sky dome + 6 bespoke Killhouse PBR textures + zero graybox devgrid
+    assert.ok(skyOpts && skyOpts.nightOpsKillhouse === true, 'Shoot House should use the nightOpsKillhouse sky dome');
+    assert.equal(mats.filter((m) => m.kind === 'devgrid').length, 0, 'Shoot House must not use devgrid textures');
+    for (const pat of ['killhouse_dirt', 'ballistic_plywood', 'blast_concrete', 'sandbag_wall', 'rusted_scrap', 'hazard_culvert']) {
+      assert.ok(mats.some((m) => m.kind === pat), `Shoot House Night-Ops should use "${pat}" procedural PBR texture`);
+    }
+
+    // 7 indoor/breach building structures (Center Breach + 2F Office + 4 Shanty Town buildings), 4 staircases, 4 tactical wallrun shear walls
+    assert.equal(buildings.length, 7, `expected 7 building structures across Office, Shanty Town & Center Breach, got ${buildings.length}`);
+    assert.equal(stairs.length, 4, `expected 4 smooth staircases (Alpha/Bravo mounts + twin Office exterior stairs), got ${stairs.length}`);
+    assert.equal(wallruns.length, 4, `expected 4 tactical concrete wallrun panels, got ${wallruns.length}`);
+
+    // 3 slide-through culvert/breach lintels with calibrated 1.48m clear height (bottom y ~ 1.48)
+    const slideLintels = rotBoxes.filter((b) => b.visible && b.col && b.mat && b.mat.kind === 'hazard_culvert' && Math.abs((b.y - b.sy * 0.5) - 1.48) < 0.05);
+    assert.equal(slideLintels.length, 3, `expected 3 slide-through culvert/breach lintels at y=1.48m clearance, got ${slideLintels.length}`);
+
+    // 6 floodlight SpotLights + 1 desert dust mote THREE.Points + 1 throttled dynamic updater
+    const spotLights = groupAdds.filter((o) => o && o.isSpotLight);
+    assert.equal(spotLights.length, 6, `Shoot House should configure 6 floodlight SpotLights, got ${spotLights.length}`);
+    const dustPoints = groupAdds.filter((o) => o && o.isPoints);
+    assert.equal(dustPoints.length, 1, 'Shoot House should render 1-draw-call airborne dust motes');
+    assert.equal(updaters.length, 1, 'Shoot House should register 1 throttled beacon/dust dynamic updater');
+    updaters[0](0.1);
+    updaters[0](0.2);
+    const posArr = dustPoints[0].geometry.attributes.position.array;
+    assert.ok(Number.isFinite(posArr[0]) && Number.isFinite(posArr[1]) && Number.isFinite(posArr[2]));
+
+    // Spawns & multi-tier botNodes (Ground, Junkyard Container Roof 4.5m, Shanty Roofs 4.7m, Office F2 5.3m)
+    assert.ok(sh.teamASpawns.length >= 12 && sh.teamBSpawns.length >= 12);
+    assert.ok(Math.abs(sh.teamASpawns[0].x - sh.teamBSpawns[0].x) >= 160, 'Alpha & Bravo spawns should span ~164m across 184m arena');
+    assert.ok(sh.botNodes.some((n) => n.y >= 4.4 && n.y <= 4.8 && n.z < -40), 'botNodes must cover climbable Junkyard Container roof');
+    assert.ok(sh.botNodes.some((n) => n.y >= 4.5 && n.y <= 4.9 && n.z > 30), 'botNodes must cover climbable Shanty Town roofs');
+    assert.ok(sh.botNodes.some((n) => n.y >= 5.2), 'botNodes must cover 2nd-floor Multi-Room Office');
+
+    // Zero coplanar Z-fighting across all visible axis-aligned boxes
+    const vis = boxes.filter((b) => b.visible);
+    let zFightPairs = 0;
+    for (let i = 0; i < vis.length; i++) {
+      const a = vis[i];
+      const ax0 = a.x - a.sx * 0.5, ax1 = a.x + a.sx * 0.5;
+      const ay0 = a.y - a.sy * 0.5, ay1 = a.y + a.sy * 0.5;
+      const az0 = a.z - a.sz * 0.5, az1 = a.z + a.sz * 0.5;
+      for (let j = i + 1; j < vis.length; j++) {
+        const b = vis[j];
+        const bx0 = b.x - b.sx * 0.5, bx1 = b.x + b.sx * 0.5;
+        const by0 = b.y - b.sy * 0.5, by1 = b.y + b.sy * 0.5;
+        const bz0 = b.z - b.sz * 0.5, bz1 = b.z + b.sz * 0.5;
+        const ox = Math.min(ax1, bx1) - Math.max(ax0, bx0);
+        const oy = Math.min(ay1, by1) - Math.max(ay0, by0);
+        const oz = Math.min(az1, bz1) - Math.max(az0, bz0);
+        if (ox > 0.05 && oz > 0.05 && (Math.abs(ay1 - by1) < 0.03 || Math.abs(ay0 - by0) < 0.03)) zFightPairs++;
+        else if (oy > 0.05 && oz > 0.05 && (Math.abs(ax0 - bx0) < 0.03 || Math.abs(ax1 - bx1) < 0.03) && ox > 0.05) zFightPairs++;
+        else if (oy > 0.05 && ox > 0.05 && (Math.abs(az0 - bz0) < 0.03 || Math.abs(az1 - bz1) < 0.03) && oz > 0.05) zFightPairs++;
+      }
+    }
+    assert.equal(zFightPairs, 0, `Expected zero coplanar Z-fighting pairs on Shoot House, found ${zFightPairs}`);
+  } finally {
+    if (prevCWB === undefined) delete globalThis.createWorldBuilder;
+    else globalThis.createWorldBuilder = prevCWB;
+    if (prevArt === undefined) delete globalThis.ValorantArt;
+    else globalThis.ValorantArt = prevArt;
+    if (prevProps === undefined) delete globalThis.ShootHouseProps;
+    else globalThis.ShootHouseProps = prevProps;
+    if (prevThree === undefined) delete globalThis.THREE;
+    else globalThis.THREE = prevThree;
+  }
+});
+
+
 
 

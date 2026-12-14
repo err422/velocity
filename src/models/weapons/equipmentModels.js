@@ -63,7 +63,11 @@
     spoonArm.rotation.z = 0.24;
     g.add(spoonArm);
 
-    // Brass pull ring on opposite side
+    // Brass pull ring + cotter pin collar on opposite side
+    const pinCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.022, 6), brassRing);
+    pinCollar.rotation.z = Math.PI * 0.5;
+    pinCollar.position.set(-0.009, 0.104, 0);
+    g.add(pinCollar);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(0.013, 0.0024, 8, 16), brassRing);
     ring.position.set(-0.021, 0.102, 0);
     ring.rotation.y = Math.PI * 0.16;
@@ -186,8 +190,18 @@
     g.add(radio);
 
     const screen = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.003, 0.018), screenMat);
-    screen.position.set(-0.008, 0.0505, 0);
+    screen.position.set(-0.008, 0.0505, -0.006);
     g.add(screen);
+
+    // Tactile numeric keypad keys
+    const keyMat = mat(0x46505c, 0.45, 0.35);
+    for (let kx = 0; kx < 3; kx++) {
+      for (let kz = 0; kz < 2; kz++) {
+        const key = new THREE.Mesh(new THREE.BoxGeometry(0.006, 0.003, 0.005), keyMat);
+        key.position.set(-0.016 + kx * 0.008, 0.051, 0.008 + kz * 0.007);
+        g.add(key);
+      }
+    }
 
     const led = new THREE.Mesh(new THREE.SphereGeometry(0.0048, 8, 8), ledMat);
     led.position.set(0.017, 0.052, -0.010);
@@ -484,7 +498,7 @@
     const plateMesh = new THREE.Mesh(plateGeo, ceramicMat);
     g.add(plateMesh);
 
-    // Tactical blue strike-face edge stripe & level-IV stencil bar
+    // Tactical blue strike-face edge stripe, level-IV stencil bar & nylon carrier pull-tab
     const bar1 = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.018, 0.026), trimMat);
     bar1.position.set(0, 0.125, 0);
     g.add(bar1);
@@ -492,6 +506,10 @@
     const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.084, 0.012, 0.026), corduraMat);
     bar2.position.set(0, 0.075, 0);
     g.add(bar2);
+
+    const pullTab = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.022, 0.008), corduraMat);
+    pullTab.position.set(0, 0.214, 0);
+    g.add(pullTab);
 
     if (glowing) {
       g.traverse((o) => {

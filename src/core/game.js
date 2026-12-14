@@ -50,7 +50,7 @@ const GRAPHICS_PROFILES = Object.freeze({
     shadowInterval: 0.5,
     shadowSnap: 8,
     dynamicLights: false,
-    far: 520,
+    far: 780,
     maxAnisotropy: 1,
     useLambert: true
   }),
@@ -395,18 +395,18 @@ const SURF_THEME_SPECS = {
     accentHex: 0x2a8fb0, accentEmissive: 0x0e465c, lipHex: 0xffb347, lipEmissive: 0x8a4810
   },
   shoothouse: {
-    name: 'Proving Ground Daylight',
-    bgHex: 0xa6c8e0,
-    fogDensity: 0.0011,
-    hemiSky: 0xe4f1fa,
-    hemiGround: 0xa89274,
-    hemiInt: 1.38,
-    sunColor: 0xfff5e0,
-    sunInt: 2.3,
-    rampTex: { bg0:'#9b8f7c', bg1:'#aba08d', bg2:'#8c806e', grain:'rgba(255,255,255,0.05)', grid:'rgba(50,55,60,0.14)', chevron:'rgba(220,145,56,0.42)', rail:'rgba(220,145,56,0.4)' },
-    rampColor: 0xd6cfc2, rampRough: 0.88, rampMetal: 0.06, rampOpacity: 1,
-    deckColor: 0xbcb3a4, darkColor: 0x484d52, underColor: 0x363a3f,
-    accentHex: 0xd98c36, accentEmissive: 0x663d10, lipHex: 0x3b7a8c, lipEmissive: 0x153a45
+    name: 'Night-Ops Floodlit Killhouse',
+    bgHex: 0x0e1828,
+    fogDensity: 0.0016,
+    hemiSky: 0x82a6d8,
+    hemiGround: 0x765c42,
+    hemiInt: 1.54,
+    sunColor: 0xffe4bc,
+    sunInt: 1.62,
+    rampTex: { bg0:'#5c554b', bg1:'#6b6358', bg2:'#4d473e', grain:'rgba(255,220,165,0.06)', grid:'rgba(24,32,44,0.22)', chevron:'rgba(242,158,56,0.58)', rail:'rgba(242,158,56,0.52)' },
+    rampColor: 0xbfb5a5, rampRough: 0.88, rampMetal: 0.06, rampOpacity: 1,
+    deckColor: 0x8e8476, darkColor: 0x333942, underColor: 0x22272e,
+    accentHex: 0xf29e38, accentEmissive: 0x7d480e, lipHex: 0x4ca8c4, lipEmissive: 0x18485a
   },
   highrise: {
     name: 'High-Altitude Skyline',

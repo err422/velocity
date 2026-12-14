@@ -22,21 +22,23 @@
     const g = new THREE.Group();
 
     const skinMat = createWeaponMaterial(item, targetRenderer);
-    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x1a212a, roughness: 0.40, metalness: 0.80 });
-    const gunmetal = new THREE.MeshStandardMaterial({ color: 0x2f3b49, roughness: 0.32, metalness: 0.88 });
-    const brightSteel = new THREE.MeshStandardMaterial({ color: 0x7a8fa3, roughness: 0.24, metalness: 0.92 });
-    const brassMat = new THREE.MeshStandardMaterial({ color: 0xc59b45, roughness: 0.28, metalness: 0.86 });
-    const gripMat = new THREE.MeshStandardMaterial({ color: 0x12171e, roughness: 0.84, metalness: 0.10 });
+    const darkMetal = new THREE.MeshStandardMaterial({ color: 0x181f27, roughness: 0.38, metalness: 0.82 });
+    const gunmetal = new THREE.MeshStandardMaterial({ color: 0x2d3846, roughness: 0.30, metalness: 0.88 });
+    const brightSteel = new THREE.MeshStandardMaterial({ color: 0x8397ab, roughness: 0.22, metalness: 0.94 });
+    const brassMat = new THREE.MeshStandardMaterial({ color: 0xe6be58, roughness: 0.22, metalness: 0.92 });
+    const copperTipMatShared = new THREE.MeshStandardMaterial({ color: 0xd07d42, roughness: 0.28, metalness: 0.86 });
+    const chamberVoidMat = new THREE.MeshStandardMaterial({ color: 0x05070a, roughness: 0.96, metalness: 0.06 });
+    const gripMat = new THREE.MeshStandardMaterial({ color: 0x11161d, roughness: 0.86, metalness: 0.08 });
     const scopeLensMat = new THREE.MeshPhysicalMaterial({
-      color: 0x1f82c8,
-      emissive: 0x0b3658,
-      emissiveIntensity: 0.45,
-      roughness: 0.08,
-      metalness: 0.20,
+      color: 0x1b74b8,
+      emissive: 0x0a2e4d,
+      emissiveIntensity: 0.42,
+      roughness: 0.06,
+      metalness: 0.18,
       clearcoat: 1.0,
-      clearcoatRoughness: 0.05
+      clearcoatRoughness: 0.04
     });
-    const accentGlow = new THREE.MeshBasicMaterial({ color: 0x65e7ff });
+    const accentGlow = new THREE.MeshBasicMaterial({ color: 0x5effa6 });
     const flashMat = new THREE.MeshBasicMaterial({ color: 0xffe49c, transparent: true, opacity: 0.92, depthWrite: false });
 
     // Helper: extrudes a 2D side-profile (shapeX -> +Z rear / -Z front, shapeY -> +Y) symmetrically across X
@@ -3372,10 +3374,10 @@
       g.userData.muzzleFlash.scale.setScalar(flashScaleMul);
     }
 
-    // 3) Optics (skin-mapped outer hoods/tubes + tactical rails, clamps & lenses; handles AWP iron_snipe!)
+    // 3) Optics (crisp thin-bezel hollow housings + ultra-clear anti-reflective glass + glowing reticles)
     const opticRedMat = new THREE.MeshBasicMaterial({ color: 0xff3b52 });
     const opticHoloMat = new THREE.MeshBasicMaterial({ color: 0x38f2ff });
-    const opticGlassMat = new THREE.MeshBasicMaterial({ color: 0x7fdcff, transparent: true, opacity: 0.14, side: THREE.DoubleSide });
+    const opticGlassMat = new THREE.MeshBasicMaterial({ color: 0x9de6ff, transparent: true, opacity: 0.08, side: THREE.DoubleSide, depthWrite: false });
     const or = wpn.opticRail || { x: 0, y: 0.055, z: -0.03, parent: attGroup, width: 0.022 };
     const opticParent = or.parent === g ? attGroup : (or.parent || attGroup);
     const ox = or.x, oy = or.y, oz = or.z;
@@ -3428,43 +3430,48 @@
       } else if (atts.optic === 'reflex_dot') {
         const s = or.isCompact ? 0.78 : 1.0;
         const baseH = 0.007 * s;
-        const winH = 0.022 * s;
-        const winW = 0.024 * s;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.003, baseH, 0.044 * s), darkMetal);
+        const winH = 0.023 * s;
+        const winW = 0.025 * s;
+        const base = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.003, baseH, 0.046 * s), darkMetal);
         base.position.set(ox, oy + baseH * 0.5, oz);
-        const postL = new THREE.Mesh(new THREE.BoxGeometry(0.0036 * s, winH, 0.016 * s), gunmetal);
+        const clampBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.0026 * s, 0.0026 * s, winW + 0.007, 6), brightSteel);
+        clampBolt.rotation.z = Math.PI / 2;
+        clampBolt.position.set(ox, oy + baseH * 0.45, oz + 0.008 * s);
+        const postL = new THREE.Mesh(new THREE.BoxGeometry(0.0028 * s, winH, 0.014 * s), gunmetal);
         postL.position.set(ox - winW * 0.5, oy + baseH + winH * 0.5, oz);
-        const postR = new THREE.Mesh(new THREE.BoxGeometry(0.0036 * s, winH, 0.016 * s), gunmetal);
+        const postR = new THREE.Mesh(new THREE.BoxGeometry(0.0028 * s, winH, 0.014 * s), gunmetal);
         postR.position.set(ox + winW * 0.5, oy + baseH + winH * 0.5, oz);
-        const topBar = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.0036 * s, 0.0036 * s, 0.016 * s), gunmetal);
-        topBar.position.set(ox, oy + baseH + winH + 0.0014 * s, oz);
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.0028 * s, 0.0028 * s, 0.014 * s), gunmetal);
+        topBar.position.set(ox, oy + baseH + winH + 0.0012 * s, oz);
         const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW - 0.002, winH - 0.002), opticGlassMat);
         glass.position.set(ox, oy + baseH + winH * 0.5, oz);
-        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0016 * s, 6, 6), opticRedMat);
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.0014 * s, 6, 6), opticRedMat);
         dot.position.set(ox, oy + baseH + winH * 0.5, oz - 0.001);
-        opticParent.add(base, postL, postR, topBar, glass, dot);
+        opticParent.add(base, clampBolt, postL, postR, topBar, glass, dot);
         opticEyePoint.set(ox, oy + baseH + winH * 0.5, oz - 0.001);
       } else if (atts.optic === 'holo_eotech') {
         const s = or.isCompact ? 0.82 : 1.0;
         const baseH = 0.010 * s;
         const winH = 0.026 * s;
         const winW = 0.030 * s;
-        const base = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.004, baseH, 0.062 * s), darkMetal);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.004, baseH, 0.064 * s), darkMetal);
         base.position.set(ox, oy + baseH * 0.5, oz);
-        // Clean anodized dark hardware EOTech outer protective hood
-        const hoodL = new THREE.Mesh(new THREE.BoxGeometry(0.0045 * s, winH + 0.003, 0.046 * s), gunmetal);
+        const battPod = new THREE.Mesh(new THREE.CylinderGeometry(0.0068 * s, 0.0068 * s, 0.024 * s, 8), darkMetal);
+        battPod.rotation.z = Math.PI / 2;
+        battPod.position.set(ox, oy + baseH + 0.004 * s, oz - 0.024 * s);
+        const hoodL = new THREE.Mesh(new THREE.BoxGeometry(0.0034 * s, winH + 0.003, 0.044 * s), gunmetal);
         hoodL.position.set(ox - winW * 0.52, oy + baseH + winH * 0.5, oz);
-        const hoodR = new THREE.Mesh(new THREE.BoxGeometry(0.0045 * s, winH + 0.003, 0.046 * s), gunmetal);
+        const hoodR = new THREE.Mesh(new THREE.BoxGeometry(0.0034 * s, winH + 0.003, 0.044 * s), gunmetal);
         hoodR.position.set(ox + winW * 0.52, oy + baseH + winH * 0.5, oz);
-        const hoodTop = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.006, 0.0045 * s, 0.046 * s), gunmetal);
-        hoodTop.position.set(ox, oy + baseH + winH + 0.002, oz);
+        const hoodTop = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.005, 0.0034 * s, 0.044 * s), gunmetal);
+        hoodTop.position.set(ox, oy + baseH + winH + 0.0018, oz);
         const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW - 0.004, winH - 0.003), opticGlassMat);
         glass.position.set(ox, oy + baseH + winH * 0.5, oz);
-        const ring = new THREE.Mesh(new THREE.RingGeometry(0.0044 * s, 0.0056 * s, 16), opticHoloMat);
+        const ring = new THREE.Mesh(new THREE.RingGeometry(0.0044 * s, 0.0054 * s, 18), opticHoloMat);
         ring.position.set(ox, oy + baseH + winH * 0.5, oz - 0.001);
-        const cDot = new THREE.Mesh(new THREE.SphereGeometry(0.0012 * s, 6, 6), opticHoloMat);
+        const cDot = new THREE.Mesh(new THREE.SphereGeometry(0.0011 * s, 6, 6), opticHoloMat);
         cDot.position.set(ox, oy + baseH + winH * 0.5, oz - 0.001);
-        opticParent.add(base, hoodL, hoodR, hoodTop, glass, ring, cDot);
+        opticParent.add(base, battPod, hoodL, hoodR, hoodTop, glass, ring, cDot);
         opticEyePoint.set(ox, oy + baseH + winH * 0.5, oz - 0.001);
       } else if (atts.optic === 'acog_25') {
         const mount = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.013, 0.068), darkMetal);
@@ -3540,29 +3547,45 @@
       }
 
       if (atts.underbarrel === 'vertical_grip') {
-        const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.010, 0.032), darkMetal);
+        const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.011, 0.036), darkMetal);
         clamp.position.set(ux, uy - 0.004, uz);
-        const vg = new THREE.Mesh(new THREE.CylinderGeometry(0.0125, 0.011, 0.082, 8), gripMat);
+        const crossBolt = new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.029, 6), brightSteel);
+        crossBolt.rotation.z = Math.PI / 2;
+        crossBolt.position.set(ux, uy - 0.004, uz);
+        const vg = new THREE.Mesh(new THREE.CylinderGeometry(0.0128, 0.0112, 0.082, 10), gripMat);
         vg.position.set(ux, uy - 0.048, uz);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.008, 8), gunmetal);
+        for (let r = 0; r < 4; r++) {
+          const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.0134, 0.0134, 0.0045, 10), darkMetal);
+          rib.position.set(ux, uy - 0.026 - r * 0.015, uz);
+          uParent.add(rib);
+        }
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0122, 0.0122, 0.008, 10), gunmetal);
         cap.position.set(ux, uy - 0.090, uz);
-        uParent.add(clamp, vg, cap);
+        uParent.add(clamp, crossBolt, vg, cap);
         g.userData.supportAnchorOverride = [ux, uy - 0.050, uz];
+        g.userData.foregripType = 'vertical_grip';
       } else if (atts.underbarrel === 'angled_grip') {
-        const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.008, 0.096), darkMetal);
+        const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.008, 0.102), darkMetal);
         clamp.position.set(ux, uy - 0.003, uz);
-        const ag = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.022, 0.088), gripMat);
+        const ag = new THREE.Mesh(new THREE.BoxGeometry(0.023, 0.022, 0.088), gripMat);
         ag.position.set(ux, uy - 0.016, uz);
         ag.rotation.x = -0.22;
-        uParent.add(clamp, ag);
-        g.userData.supportAnchorOverride = [ux, uy - 0.024, uz + 0.005];
+        const stopLip = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.026, 0.014), darkMetal);
+        stopLip.position.set(ux, uy - 0.019, uz - 0.044);
+        stopLip.rotation.x = 0.25;
+        uParent.add(clamp, ag, stopLip);
+        g.userData.supportAnchorOverride = [ux, uy - 0.024, uz + 0.004];
+        g.userData.foregripType = 'angled_grip';
       } else if (atts.underbarrel === 'stubby_grip') {
-        const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.010, 0.030), darkMetal);
+        const clamp = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.010, 0.032), darkMetal);
         clamp.position.set(ux, uy - 0.004, uz);
-        const sg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.0125, 0.048, 8), gripMat);
+        const sg = new THREE.Mesh(new THREE.CylinderGeometry(0.0142, 0.0126, 0.048, 10), gripMat);
         sg.position.set(ux, uy - 0.031, uz);
-        uParent.add(clamp, sg);
+        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.0130, 0.0130, 0.006, 10), gunmetal);
+        cap.position.set(ux, uy - 0.056, uz);
+        uParent.add(clamp, sg, cap);
         g.userData.supportAnchorOverride = [ux, uy - 0.034, uz];
+        g.userData.foregripType = 'stubby_grip';
       } else if (atts.underbarrel === 'laser_tac') {
         const lParent = ur.laserParent === g ? attGroup : (ur.laserParent || uParent);
         const lp = ur.laserPos || [ux + 0.024, uy + 0.016, uz];
@@ -3924,6 +3947,241 @@
       stParent.add(stMod);
       g.userData.statTrakModule = stMod;
     }
+
+    // =========================================================================
+    // 10) MW19 MIL-SPEC RECESSED CHAMBER + LIVE BRASS ROUND + SLIDING BOLT PLATE
+    //     + LIVE TOP-OF-MAG ROUNDS + PICATINNY LUGS + ANCHORS & TRAVEL LIMITS
+    // =========================================================================
+    const CHAMBER_SPECS = {
+      rifle:       { x: 0.022, y: 0.024, z: -0.044, h: 0.015, len: 0.078, travel: 0.050, roundR: 0.0044, roundLen: 0.036, deflector: true,  isShell: false },
+      famas:       { x: 0.022, y: 0.024, z:  0.152, h: 0.016, len: 0.062, travel: 0.044, roundR: 0.0040, roundLen: 0.032, deflector: true,  isShell: false },
+      scar:        { x: 0.022, y: 0.028, z: -0.058, h: 0.016, len: 0.072, travel: 0.048, roundR: 0.0046, roundLen: 0.038, deflector: true,  isShell: false },
+      honeybadger: { x: 0.020, y: 0.028, z: -0.050, h: 0.015, len: 0.066, travel: 0.044, roundR: 0.0042, roundLen: 0.034, deflector: true,  isShell: false },
+      smg:         { x: 0.022, y: 0.022, z: -0.058, h: 0.015, len: 0.056, travel: 0.038, roundR: 0.0042, roundLen: 0.026, deflector: true,  isShell: false },
+      mp7:         { x: 0.018, y: 0.024, z: -0.036, h: 0.013, len: 0.048, travel: 0.034, roundR: 0.0034, roundLen: 0.024, deflector: false, isShell: false },
+      shotgun:     { x: 0.022, y: 0.018, z: -0.042, h: 0.019, len: 0.076, travel: 0.052, roundR: 0.0074, roundLen: 0.048, deflector: false, isShell: true  },
+      leverslug:   { x: 0.019, y: 0.036, z: -0.034, h: 0.014, len: 0.068, travel: 0.042, roundR: 0.0056, roundLen: 0.042, deflector: false, isShell: false },
+      dmr:         { x: 0.021, y: 0.042, z: -0.068, h: 0.015, len: 0.082, travel: 0.052, roundR: 0.0048, roundLen: 0.042, deflector: true,  isShell: false },
+      awp:         { x: 0.020, y: 0.049, z: -0.032, h: 0.014, len: 0.068, travel: 0.052, roundR: 0.0056, roundLen: 0.048, deflector: false, isShell: false },
+      scout:       { x: 0.018, y: 0.041, z: -0.034, h: 0.013, len: 0.062, travel: 0.046, roundR: 0.0048, roundLen: 0.042, deflector: false, isShell: false },
+      pistol:      { x: 0.0145, y: 0.030, z: -0.066, h: 0.012, len: 0.034, travel: 0.030, roundR: 0.0042, roundLen: 0.022, deflector: false, isShell: false, isPistol: true },
+      deagle:      { x: 0.0185, y: 0.046, z: -0.014, h: 0.015, len: 0.038, travel: 0.034, roundR: 0.0054, roundLen: 0.028, deflector: false, isShell: false, isPistol: true },
+      g18:         { x: 0.0140, y: 0.030, z: -0.038, h: 0.012, len: 0.032, travel: 0.028, roundR: 0.0040, roundLen: 0.021, deflector: false, isShell: false, isPistol: true },
+      usps:        { x: 0.0142, y: 0.033, z: -0.036, h: 0.012, len: 0.034, travel: 0.028, roundR: 0.0042, roundLen: 0.022, deflector: false, isShell: false, isPistol: true }
+    };
+
+    const chSpec = CHAMBER_SPECS[wt];
+    if (chSpec && !isScorestreak) {
+      const chParent = wpn.attachParent || g;
+      const chGrp = new THREE.Group();
+      chGrp.position.set(chSpec.x, chSpec.y, chSpec.z);
+
+      // Deep matte-black recessed chamber cavity
+      const cavity = new THREE.Mesh(
+        new THREE.BoxGeometry(0.007, chSpec.h, chSpec.len),
+        chamberVoidMat
+      );
+      cavity.position.set(-0.0022, 0, 0);
+      chGrp.add(cavity);
+
+      // Machined upper & lower port bevel lips
+      const lipTop = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.0026, chSpec.len + 0.005), darkMetal);
+      lipTop.position.set(0.0012, chSpec.h * 0.5 + 0.0012, 0);
+      const lipBot = new THREE.Mesh(new THREE.BoxGeometry(0.0036, 0.0026, chSpec.len + 0.005), darkMetal);
+      lipBot.position.set(0.0012, -chSpec.h * 0.5 - 0.0012, 0);
+      chGrp.add(lipTop, lipBot);
+
+      // Mil-spec brass deflector wedge behind ejection port on AR/SMG/DMR platforms
+      if (chSpec.deflector) {
+        const defl = new THREE.Mesh(new THREE.BoxGeometry(0.0075, chSpec.h + 0.004, 0.010), gunmetal);
+        defl.position.set(0.0032, 0, chSpec.len * 0.5 + 0.006);
+        defl.rotation.y = 0.35;
+        chGrp.add(defl);
+      }
+
+      // Live toggleable chambered brass cartridge (or 12-gauge hull + brass rim for M870)
+      const roundGrp = new THREE.Group();
+      roundGrp.position.set(-0.0004, -0.0005, -chSpec.len * 0.06);
+      if (chSpec.isShell) {
+        const hullMat = new THREE.MeshStandardMaterial({
+          color: g.userData.shellColor || 0xc82532,
+          roughness: 0.40,
+          metalness: 0.12
+        });
+        const hull = new THREE.Mesh(new THREE.CylinderGeometry(chSpec.roundR, chSpec.roundR, chSpec.roundLen * 0.72, 10), hullMat);
+        hull.rotation.x = Math.PI / 2;
+        hull.position.z = -chSpec.roundLen * 0.14;
+        const head = new THREE.Mesh(new THREE.CylinderGeometry(chSpec.roundR * 1.05, chSpec.roundR * 1.05, chSpec.roundLen * 0.28, 10), brassMat);
+        head.rotation.x = Math.PI / 2;
+        head.position.z = chSpec.roundLen * 0.36;
+        roundGrp.add(hull, head);
+      } else {
+        const casing = new THREE.Mesh(new THREE.CylinderGeometry(chSpec.roundR, chSpec.roundR * 1.04, chSpec.roundLen * 0.72, 10), brassMat);
+        casing.rotation.x = Math.PI / 2;
+        casing.position.z = chSpec.roundLen * 0.10;
+        const bullet = new THREE.Mesh(new THREE.ConeGeometry(chSpec.roundR * 0.94, chSpec.roundLen * 0.36, 10), copperTipMatShared);
+        bullet.rotation.x = -Math.PI / 2;
+        bullet.position.z = -chSpec.roundLen * 0.42;
+        const rim = new THREE.Mesh(new THREE.CylinderGeometry(chSpec.roundR * 1.08, chSpec.roundR * 1.08, 0.0024, 10), brassMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.position.z = chSpec.roundLen * 0.47;
+        roundGrp.add(casing, bullet, rim);
+      }
+      chGrp.add(roundGrp);
+      g.userData.chamberRoundMesh = roundGrp;
+
+      // For non-pistol firearms (pistols uncover the fixed chamber automatically as slideGroup slides rearward!),
+      // add a machined steel bolt carrier cover plate that slides back with boltPull / pumpPull to reveal the brass round!
+      if (!chSpec.isPistol && wt !== 'shotgun') {
+        const boltPlate = new THREE.Mesh(
+          new THREE.BoxGeometry(0.0042, chSpec.h * 0.86, chSpec.len * 0.90),
+          brightSteel
+        );
+        boltPlate.position.set(0.0014, 0, 0);
+        // Subtle machined flute cut on bolt carrier
+        const flute = new THREE.Mesh(
+          new THREE.BoxGeometry(0.0048, chSpec.h * 0.26, chSpec.len * 0.56),
+          gunmetal
+        );
+        flute.position.set(0.0004, 0, 0);
+        boltPlate.add(flute);
+        chGrp.add(boltPlate);
+        g.userData.ejectBoltPlate = boltPlate;
+        g.userData.ejectBoltPlateRestZ = 0;
+        g.userData.ejectBoltPlateTravel = chSpec.len * 0.62;
+      }
+
+      chParent.add(chGrp);
+    }
+
+    // Live staggered brass cartridges seated in feed lips at the top of removable magazines!
+    if (g.userData.magGroup && wpn.magWell && !wpn.magWell.isShotgun && !wpn.magWell.isRevolverCylinder) {
+      const mInfo = wpn.magWell;
+      const topGrp = new THREE.Group();
+      const topY = mInfo.isPistolMag ? (mInfo.y + 0.044) : (mInfo.y + 0.002);
+      const topZ = mInfo.isPistolMag ? (mInfo.z - Math.sin(mInfo.rotX || 0) * 0.044) : mInfo.z;
+      topGrp.position.set(mInfo.x || 0, topY, topZ);
+
+      // Steel feed lips framing the top cartridge
+      const lipW = Math.max(0.016, (mInfo.width || 0.024) * 0.85);
+      const lipD = Math.max(0.026, (mInfo.depth || 0.048) * 0.85);
+      for (const sx of [-lipW * 0.46, lipW * 0.46]) {
+        const lip = new THREE.Mesh(new THREE.BoxGeometry(0.0028, 0.007, lipD), gunmetal);
+        lip.position.set(sx, 0.002, 0);
+        topGrp.add(lip);
+      }
+
+      // Two staggered gleaming live brass rounds peeking out of the magazine feed lips
+      const rLen = Math.min(0.046, lipD * 0.82);
+      const rRad = mInfo.isPistolMag ? 0.0040 : 0.0045;
+      for (let ri = 0; ri < 2; ri++) {
+        const rCase = new THREE.Mesh(new THREE.CylinderGeometry(rRad, rRad, rLen * 0.72, 8), brassMat);
+        rCase.rotation.x = Math.PI / 2;
+        rCase.position.set((ri === 0 ? -0.0026 : 0.0026), 0.0045 - ri * 0.0032, rLen * 0.08);
+        const rTip = new THREE.Mesh(new THREE.ConeGeometry(rRad * 0.92, rLen * 0.34, 8), copperTipMatShared);
+        rTip.rotation.x = -Math.PI / 2;
+        rTip.position.set((ri === 0 ? -0.0026 : 0.0026), 0.0045 - ri * 0.0032, -rLen * 0.44);
+        topGrp.add(rCase, rTip);
+      }
+      g.userData.magGroup.add(topGrp);
+      g.userData.magTopRoundMesh = topGrp;
+    }
+
+    // Machined Picatinny rail cross-lugs & receiver takedown pins for crisp MW19 surface detail
+    if (wpn.opticRail && !wpn.opticRail.isCompact && !isScorestreak) {
+      const rp = wpn.opticRail.parent === g ? attGroup : (wpn.opticRail.parent || attGroup);
+      const rw = wpn.opticRail.width || 0.022;
+      const ry = wpn.opticRail.y - 0.0008;
+      const rzCenter = wpn.opticRail.z;
+      for (let i = -4; i <= 4; i++) {
+        const lug = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.001, 0.0024, 0.0065), gunmetal);
+        lug.position.set(wpn.opticRail.x, ry, rzCenter + i * 0.0155);
+        rp.add(lug);
+      }
+    }
+    if (!isScorestreak && wt !== 'katana' && wt !== 'akimbo' && wt !== 'revolver') {
+      const hwParent = wpn.attachParent || g;
+      const pinHalfW = (wt === 'pistol' || wt === 'g18' || wt === 'usps') ? 0.0145 : (wt === 'deagle' ? 0.0165 : 0.0215);
+      for (const pz of [-0.015, 0.048]) {
+        const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.0026, 0.0026, pinHalfW * 2.08, 6), brightSteel);
+        pin.rotation.z = Math.PI / 2;
+        pin.position.set(0, 0.004, pz);
+        hwParent.add(pin);
+      }
+    }
+
+    // Standardized Weapon-Local Anchor & Strict Rail-Clamped Travel Limits Registry
+    // Eliminates ALL floating hands, receiver clipping, and detached bolts/slides across inspects & reloads!
+    const defaultSupportAnchors = {
+      rifle:           [0, -0.010, -0.255],
+      famas:           [0, -0.012, -0.225],
+      scar:            [0, -0.002, -0.285],
+      honeybadger:     [0,  0.002, -0.245],
+      smg:             [0, -0.032, -0.210],
+      mp7:             [0, -0.032, -0.175],
+      shotgun:         [0, -0.016, -0.300],
+      sawedoff:        [0, -0.008, -0.175],
+      leverslug:       [0, -0.004, -0.265],
+      dmr:             [0,  0.002, -0.330],
+      awp:             [0, -0.010, -0.295],
+      scout:           [0, -0.008, -0.280],
+      pistol:          [0, -0.048,  0.026],
+      deagle:          [0, -0.050,  0.022],
+      revolver:        [0, -0.048,  0.030],
+      g18:             [0, -0.048,  0.026],
+      usps:            [0, -0.048,  0.026],
+      akimbo:          [0, -0.048,  0.024],
+      katana:          [0, -0.020,  0.080],
+      rpg:             [0, -0.025, -0.220],
+      minigun:         [0,  0.082, -0.145],
+      railcannon:      [0, -0.018, -0.260],
+      grenadelauncher: [0, -0.020, -0.225]
+    };
+
+    const boltRest = g.userData.boltRestPos;
+    const magAnchorVec = wpn.magWell && !wpn.magWell.isShotgun && !wpn.magWell.isRevolverCylinder
+      ? [
+          wpn.magWell.x || 0,
+          wpn.magWell.isPistolMag ? (wpn.magWell.bottomY + 0.018) : (wpn.magWell.bottomY + 0.042),
+          wpn.magWell.isPistolMag ? wpn.magWell.bottomZ : wpn.magWell.bottomZ
+        ]
+      : [0, -0.055, -0.085];
+
+    const boltAnchorVec = boltRest
+      ? [boltRest.x, boltRest.y, boltRest.z]
+      : (g.userData.slideGroup
+        ? [0, 0.032, 0.018]
+        : (g.userData.pumpGroup
+          ? [0, -0.014, -0.300]
+          : [0.022, 0.030, -0.040]));
+
+    const boltSide = (wt === 'shotgun') ? 'pump'
+      : (wt === 'sawedoff') ? 'break'
+      : (wt === 'leverslug') ? 'lever'
+      : (wt === 'revolver') ? 'crane'
+      : (wt === 'pistol' || wt === 'deagle' || wt === 'g18' || wt === 'usps' || wt === 'akimbo') ? 'slide'
+      : (wt === 'smg' || wt === 'scar') ? 'left'
+      : (wt === 'famas' || wt === 'honeybadger' || wt === 'mp7') ? 'top'
+      : 'right';
+
+    g.userData.anchors = {
+      supportAnchor: g.userData.supportAnchorOverride ? g.userData.supportAnchorOverride.slice() : (defaultSupportAnchors[wt] || [0, -0.012, -0.24]),
+      foregripType: g.userData.foregripType || 'none',
+      magAnchor: magAnchorVec,
+      boltAnchor: boltAnchorVec,
+      boltSide,
+      chamberPos: chSpec ? [chSpec.x, chSpec.y, chSpec.z] : [0.020, 0.026, -0.045],
+      pumpAnchor: wt === 'shotgun' ? [0, -0.016, -0.300] : null
+    };
+
+    g.userData.limits = {
+      boltMaxTravel: chSpec ? chSpec.travel : 0.046,
+      slideMaxTravel: (wt === 'deagle') ? 0.034 : (wt === 'pistol' || wt === 'g18' || wt === 'usps' || wt === 'akimbo') ? 0.028 : 0.032,
+      pumpMaxTravel: 0.068,
+      leverMaxAngle: 0.78,
+      breakMaxAngle: 0.72,
+      craneMaxAngle: 1.42
+    };
 
     g.userData.opticEyePoint = opticEyePoint;
     g.userData.opticEyeY = opticEyePoint.y;

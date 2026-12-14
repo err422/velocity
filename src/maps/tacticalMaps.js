@@ -4,7 +4,7 @@
 // natural Titanfall wallrun/grapple architecture, zero jump pads/void gimmicks, and full horizon worlds.
 //
 // 1. MIRAGE CITADEL (arena_mirage)     — 185m x 165m Moonlit Night Arab Bazaar & Stepped Citadel
-// 2. SHOOT HOUSE    (arena_shoothouse) — 164m x 134m Tactical Military Killhouse
+// 2. SHOOT HOUSE    (arena_shoothouse) — 184m x 146m Night-Ops Floodlit Desert Live-Fire Killhouse
 // 3. HIGHRISE       (arena_highrise)   — 204m x 152m Skyscraper Rooftop Construction & Crane
 // 4. TERMINAL       (arena_terminal)   — 208m x 166m Modern Airport Concourse & Parked Airliner
 // 5. SUMMIT         (arena_summit)     — 194m x 162m Alpine Snow Military Compound & Radar Station
@@ -31,6 +31,15 @@
     if (typeof MirageProps !== 'undefined') return MirageProps;
     if (typeof require === 'function') {
       try { return require('./mirageProps.js'); } catch (_) {}
+    }
+    return null;
+  }
+
+  function getShootHouseProps() {
+    if (root.ShootHouseProps) return root.ShootHouseProps;
+    if (typeof ShootHouseProps !== 'undefined') return ShootHouseProps;
+    if (typeof require === 'function') {
+      try { return require('./shootHouseProps.js'); } catch (_) {}
     }
     return null;
   }
@@ -636,183 +645,476 @@
   }
 
   // =========================================================================
-  // MAP 4: SHOOT HOUSE (arena_shoothouse) — 164m x 134m Tactical Killhouse
+  // MAP 4: SHOOT HOUSE (arena_shoothouse) — 184m x 146m Night-Ops Desert Killhouse
   // =========================================================================
   function buildArenaShootHouse(opts) {
     const wb = getBuilder(opts, 'shoothouse');
     const art = getArt();
+    const sp = getShootHouseProps();
 
     if (wb && art) {
-      art.addSkyDome(wb.group, {
-        top: '#397ec4', mid: '#8ebee4', horizon: '#e4d8c1', ground: '#b69d7c', sun: '#fff5d9'
-      });
+      // Crisp starlit Night-Ops Desert sky dome with proving-ground floodlight horizon glow
+      art.addSkyDome(wb.group, { nightOpsKillhouse: true });
+      // Bespoke Night-Ops Desert Proving Ground Horizon (dark desert gravel apron + distant moonlit tapered rock buttes)
+      const nightSandMat = art.getMat('sand', 0x2c2722, { roughness: 0.96, tileSize: 24 });
+      wb.addBox(0, -1.25, 0, 960, 1.5, 960, nightSandMat, false);
+      const T_hor = root.THREE || (typeof THREE !== 'undefined' ? THREE : null);
+      if (T_hor && wb.group) {
+        const butteMatA = art.getMat('sandstone', 0x353b4c, { roughness: 0.94, tileSize: 20 });
+        const butteMatB = art.getMat('sandstone', 0x2b3142, { roughness: 0.94, tileSize: 20 });
+        const buttes = [
+          [-215, -175, 42, 66, 26, 0.4], [220, -180, 48, 72, 30, 1.1],
+          [-230, 170, 40, 62, 24, 2.2], [225, 175, 44, 68, 28, 0.8],
+          [0, -235, 58, 92, 32, 0.2], [0, 235, 54, 86, 28, 1.5],
+          [-255, -20, 46, 74, 28, 0.9], [255, 20, 48, 78, 30, 2.0],
+          [-135, -220, 36, 56, 22, 1.3], [140, 220, 38, 58, 22, 2.6]
+        ];
+        for (let i = 0; i < buttes.length; i++) {
+          const [bx, bz, topR, botR, bh, rot] = buttes[i];
+          const bMesh = new T_hor.Mesh(new T_hor.CylinderGeometry(topR, botR, bh, 7), i % 2 === 0 ? butteMatA : butteMatB);
+          bMesh.position.set(bx, bh * 0.5 - 1.5, bz);
+          bMesh.rotation.y = rot;
+          wb.group.add(bMesh);
+        }
+      }
 
-      const dirtFloor = art.getMat('sand', 0xc4b399, { roughness: 0.92, tileSize: 10 });
-      const concWall = art.getMat('concrete', 0xbab3a6, { roughness: 0.86, tileSize: 5 });
-      const concDark = art.getMat('concrete', 0x6f757c, { roughness: 0.84, tileSize: 5 });
-      const plywood = art.getMat('wood', 0xb59163, { roughness: 0.88, tileSize: 4 });
-      const oliveMetal = art.getMat('corrugated', 0x5c6e58, { roughness: 0.78, metalness: 0.18, tileSize: 4 });
-      const sandbag = art.getMat('sandstone', 0x9e8c6e, { roughness: 0.94, tileSize: 3 });
+      // Shared cached Night-Ops Live-Fire Killhouse PBR Material Palette (auto-Lambert on low-end GPUs!)
+      const mats = {
+        dirtFloor:      art.getMat('killhouse_dirt', 0x8e795e, { roughness: 0.94, tileSize: 10 }),
+        blastConc:      art.getMat('blast_concrete', 0x9a948a, { accentHex: 0x3b424a, roughness: 0.86, tileSize: 5 }),
+        concDark:       art.getMat('concrete', 0x555c66, { roughness: 0.84, tileSize: 5 }),
+        plywood:        art.getMat('ballistic_plywood', 0xa68256, { roughness: 0.88, tileSize: 4 }),
+        woodFrame:      art.getMat('wood', 0x6b4e34, { roughness: 0.88, tileSize: 4 }),
+        oliveMetal:     art.getMat('corrugated', 0x4f614c, { roughness: 0.78, metalness: 0.18, tileSize: 4 }),
+        oliveCrate:     art.getMat('wood', 0x57634b, { roughness: 0.84, tileSize: 3 }),
+        sandbag:        art.getMat('sandbag_wall', 0x998768, { roughness: 0.94, tileSize: 3 }),
+        rustedScrap:    art.getMat('rusted_scrap', 0x7a4b35, { roughness: 0.84, metalness: 0.24, tileSize: 4 }),
+        rustedOlive:    art.getMat('rusted_scrap', 0x4b5444, { roughness: 0.84, metalness: 0.22, tileSize: 4 }),
+        rustedSlate:    art.getMat('rusted_scrap', 0x56616b, { roughness: 0.82, metalness: 0.24, tileSize: 4 }),
+        hazardCulvert:  art.getMat('hazard_culvert', 0x70757c, { accentHex: 0xf29e38, roughness: 0.80, tileSize: 4 }),
+        forkliftYellow: art.getMat('solid', 0xd69628, { roughness: 0.56, metalness: 0.24 }),
+        tireRubber:     art.getMat('solid', 0x202328, { roughness: 0.92, metalness: 0.06 }),
+        darkSteel:      art.getMat('solid', 0x2e353e, { roughness: 0.56, metalness: 0.42 }),
+        glassDark:      art.getMat('solid', 0x162230, { roughness: 0.20, metalness: 0.62 }),
+        floodGlow:      art.getMat('solid', 0xfff0cc, { roughness: 0.20, emissive: 0xffd584, emissiveIntensity: 2.0 }),
+        amberGlow:      art.getMat('solid', 0xffbb52, { roughness: 0.25, emissive: 0xff9424, emissiveIntensity: 1.7 }),
+        targetGlow:     art.getMat('solid', 0xff7048, { roughness: 0.25, emissive: 0xef4426, emissiveIntensity: 1.6 }),
+        redBeacon:      art.getMat('solid', 0xff3b2f, { roughness: 0.20, emissive: 0xff2418, emissiveIntensity: 2.2 }),
+        screenGlow:     art.getMat('solid', 0x5ee4c8, { roughness: 0.24, emissive: 0x20b59c, emissiveIntensity: 1.4 }),
+        beamCone:       art.getMat('solid', 0xffe4ad, { roughness: 0.9, opacity: 0.09, emissive: 0xffca72, emissiveIntensity: 0.6 })
+      };
 
-      art.addDesertHorizon(wb, 118, 0xcab492, 0xa88b68);
-      wb.addBox(0, -0.5, 0, 164, 1.0, 134, dirtFloor, true);
+      // =======================================================================
+      // 1. COMPOUND GROUND & PRECAST PERIMETER BLAST WALLS (184m x 146m)
+      // =======================================================================
+      wb.addBox(0, -0.5, 0, 184.0, 1.0, 146.0, mats.dirtFloor, true);
 
-      // Perimeter concrete proving-ground blast walls (E/W trimmed so corners never Z-fight!)
-      wb.addBox(0, 3.6, -66.5, 164, 7.2, 1.0, concWall, true);
-      wb.addBox(0, 3.6, 66.5, 164, 7.2, 1.0, concWall, true);
-      wb.addBox(-81.5, 3.6, 0, 1.0, 7.2, 132.0, concWall, true);
-      wb.addBox(81.5, 3.6, 0, 1.0, 7.2, 132.0, concWall, true);
+      // Perimeter concrete T-walls (E/W trimmed cleanly inside N/S so corners never Z-fight!)
+      wb.addBox(0, 4.0, -72.4, 184.0, 8.0, 1.2, mats.blastConc, true);
+      wb.addBox(0, 4.0, 72.4, 184.0, 8.0, 1.2, mats.blastConc, true);
+      wb.addBox(-91.4, 4.0, 0, 1.2, 8.0, 143.4, mats.blastConc, true);
+      wb.addBox(91.4, 4.0, 0, 1.2, 8.0, 143.4, mats.blastConc, true);
 
-      // Natural wallrun shear walls strictly inside perimeter walls
-      art.addWallrunShearWall(wb, 0, 0, -65.4, 42, 5.2, Math.PI * 0.5, 0xa8a296, 0xd98c36);
-      art.addWallrunShearWall(wb, 0, 0, 65.4, 42, 5.2, Math.PI * 0.5, 0xa8a296, 0x3b7a8c);
+      // Raised steel blast-wall coping rails strictly atop y=8.0 (zero coplanar overlap!)
+      wb.addBox(0, 8.22, -72.4, 183.6, 0.36, 1.44, mats.concDark, false);
+      wb.addBox(0, 8.22, 72.4, 183.6, 0.36, 1.44, mats.concDark, false);
+      wb.addBox(-91.4, 8.22, 0, 1.44, 0.36, 143.0, mats.concDark, false);
+      wb.addBox(91.4, 8.22, 0, 1.44, 0.36, 143.0, mats.concDark, false);
 
-      // -----------------------------------------------------------------------
-      // CENTER LANE: Main Street + Alpha & Bravo Sniper Mounting Headglitch Walls!
-      // -----------------------------------------------------------------------
-      // West (Alpha) & East (Bravo) iconic mounting walls (step-up deck behind -> exact 1.28m headglitch!)
-      wb.addBox(-52, 1.65, 0, 1.4, 3.3, 18, concWall, true);
-      wb.addBox(-54.6, 1.0, 0, 3.8, 2.0, 14, concDark, true); // Mounting ledge behind wall!
-      wb.addStaircase(-59, 0.0, 0, -56.5, 2.0, 0, 4.4, concDark);
+      // Natural tactical wallrun concrete shear panels along outer lanes & Main Street flanks
+      art.addWallrunShearWall(wb, 0, 0, -71.1, 46, 5.2, Math.PI * 0.5, 0x7b818a, 0xf29e38);
+      art.addWallrunShearWall(wb, 0, 0, 71.1, 46, 5.2, Math.PI * 0.5, 0x7b818a, 0x4ca8c4);
+      art.addWallrunShearWall(wb, -36, 0, -17.5, 22, 4.8, Math.PI * 0.5, 0x82878e, 0xf29e38);
+      art.addWallrunShearWall(wb, 36, 0, -17.5, 22, 4.8, Math.PI * 0.5, 0x82878e, 0x4ca8c4);
 
-      wb.addBox(52, 1.65, 0, 1.4, 3.3, 18, concWall, true);
-      wb.addBox(54.6, 1.0, 0, 3.8, 2.0, 14, concDark, true);
-      wb.addStaircase(59, 0.0, 0, 56.5, 2.0, 0, 4.4, concDark);
+      // =======================================================================
+      // 2. CENTER LANE: MAIN STREET + ICONIC MOUNTING WALLS + CARGO COURTYARD
+      // =======================================================================
+      // West (Alpha) & East (Bravo) classic Shoot House sniper mounting walls (exact 1.30m headglitch!)
+      wb.addBox(-60.0, 1.65, 0, 1.4, 3.30, 18.0, mats.blastConc, true);
+      wb.addBox(-62.7, 1.0, 0, 3.8, 2.0, 14.0, mats.concDark, true); // Strictly clear of wall (-60.8 vs -60.7)
+      wb.addStaircase(-68.0, 0.0, 0, -64.7, 2.0, 0, 4.4, mats.concDark);
+      wb.addBox(-60.0, 3.36, 0, 1.46, 0.08, 17.6, mats.amberGlow, false); // Crisp night sightline cap strip
 
-      // Center Killhouse Plywood Archway & Tactical Cover (x = 0, z = 0)
-      wb.addBuilding(0, 0, -2, 22, 4.8, 18, {
-        wallMat: plywood, trimMat: concDark, roofMat: concDark,
+      wb.addBox(60.0, 1.65, 0, 1.4, 3.30, 18.0, mats.blastConc, true);
+      wb.addBox(62.7, 1.0, 0, 3.8, 2.0, 14.0, mats.concDark, true);
+      wb.addStaircase(68.0, 0.0, 0, 64.7, 2.0, 0, 4.4, mats.concDark);
+      wb.addBox(60.0, 3.36, 0, 1.46, 0.08, 17.6, mats.amberGlow, false);
+
+      // Central Cargo & Plywood Breach Courtyard (x = -16..+16, z = -14..+14)
+      // Open-frame plywood breach house anchoring North edge of Main Street (clear mid longshot sightline at z=0!)
+      wb.addBuilding(0, 0, -10.5, 22, 4.6, 8.0, {
+        wallMat: mats.plywood, trimMat: mats.concDark, roofMat: mats.concDark,
+        parapetH: 0.7,
         doors: [
-          { side: 'W', offset: 0, width: 5.4, height: 4.0 },
-          { side: 'E', offset: 0, width: 5.4, height: 4.0 },
-          { side: 'N', offset: 0, width: 5.0, height: 4.0 },
-          { side: 'S', offset: 0, width: 5.0, height: 4.0 }
+          { side: 'W', offset: 0, width: 4.4, height: 3.6 },
+          { side: 'E', offset: 0, width: 4.4, height: 3.6 },
+          { side: 'N', offset: 0, width: 5.2, height: 3.6 },
+          { side: 'S', offset: 0, width: 5.2, height: 3.6 }
         ]
       });
-      wb.addBox(-24, 0.64, -4, 4.2, 1.28, 3.6, sandbag, true);
-      wb.addBox(24, 0.64, 4, 4.2, 1.28, 3.6, sandbag, true);
+      // South-center courtyard tactical cargo crates + sandbag pits flanking Main Street (leaves z=-2..+2 clean for longshots!)
+      wb.addBox(-11.0, 1.15, 7.5, 3.6, 2.3, 3.2, mats.oliveCrate, true);
+      wb.addBox(-11.0, 3.05, 7.5, 2.2, 1.4, 2.0, mats.plywood, true);
+      wb.addBox(11.0, 1.15, 7.5, 3.6, 2.3, 3.2, mats.oliveCrate, true);
+      wb.addBox(11.0, 3.05, 7.5, 2.2, 1.4, 2.0, mats.plywood, true);
+      // Central low cargo pallet island (waist-high crouch/slide cover right off center axis)
+      wb.addBox(0, 0.62, 6.2, 6.4, 1.24, 2.6, mats.plywood, true);
 
-      // -----------------------------------------------------------------------
-      // NORTH LANE: Junkyard & Angled Shipping Containers (Fast SMG / Slide Lane!)
-      // -----------------------------------------------------------------------
-      art.addShippingContainer(wb, -28, 0, -38, 0.28, 0x5c6e58, true, 16, 4.8, 4.4);
-      art.addShippingContainer(wb, 28, 0, -38, -0.26, 0xc77d38, true, 16, 4.8, 4.4);
-      art.addShippingContainer(wb, 0, 0, -48, 0.04, 0x3b6e84, false, 15, 4.6, 4.4);
-      art.addRetroSedan(wb, -46, -46, 0.5, 0x6f7a82);
-      art.addRetroSedan(wb, 46, -46, -0.45, 0x9c4836);
-      wb.addBox(-14, 0.64, -30, 5.2, 1.28, 1.8, sandbag, true);
-      wb.addBox(14, 0.64, -30, 5.2, 1.28, 1.8, sandbag, true);
+      if (sp) {
+        // Mid Street sandbag cover & concrete Jersey barriers
+        sp.buildSandbagBunker(wb, mats, -28, 0, -5.2, 4.8, 1.28, 0.14);
+        sp.buildSandbagBunker(wb, mats, 28, 0, 5.2, 4.8, 1.28, -0.14);
+        sp.buildJerseyBarrier(wb, mats, -26, 0, 8.8, 4.6, -0.22);
+        sp.buildJerseyBarrier(wb, mats, 26, 0, -8.8, 4.6, 0.22);
+        // Tire stacks anchoring courtyard corners
+        sp.buildTireStack(wb, mats, -16.5, 0, -4.2, 4, 0.58, true);
+        sp.buildTireStack(wb, mats, 16.5, 0, -4.2, 4, 0.58, true);
+        sp.buildTireStack(wb, mats, -16.2, 0, 10.5, 3, 0.56, true);
+        sp.buildTireStack(wb, mats, 16.2, 0, 10.5, 3, 0.56, true);
+        // Illuminated bullet-riddled silhouette targets lining Main Street live-fire courtyard!
+        sp.buildIlluminatedTarget(wb, mats, -20.5, 0, -11.5, 0.45, 'hostile');
+        sp.buildIlluminatedTarget(wb, mats, 20.5, 0, -11.5, -0.45, 'amber');
+        sp.buildIlluminatedTarget(wb, mats, -5.2, 0, 11.8, Math.PI, 'hostile');
+        sp.buildIlluminatedTarget(wb, mats, 5.2, 0, 11.8, Math.PI, 'amber');
+      }
 
-      // -----------------------------------------------------------------------
-      // SOUTH LANE: Enterable 2-Story Killhouse Office + Twin CQB Breach Shacks!
-      // -----------------------------------------------------------------------
-      wb.addBuilding(0, 0, 36, 36, 5.2, 22, {
-        wallMat: concWall, floorMat: concDark, roofMat: concDark, trimMat: oliveMetal,
-        parapetH: 0,
+      // =======================================================================
+      // 3. NORTH LANE: JUNKYARD (Burned Truck, Stacked Cars, Forklift, Containers & Slide Culvert!)
+      // =======================================================================
+      // Angled open-ended shipping containers + climbable North-Center container deck
+      art.addShippingContainer(wb, -38, 0, -44, 0.24, 0x4f614c, true, 16, 4.8, 4.4);
+      art.addShippingContainer(wb, 38, 0, -44, -0.24, 0x9c5a2c, true, 16, 4.8, 4.4);
+      art.addShippingContainer(wb, 0, 0, -56, 0.0, 0x355c72, false, 16, 4.8, 4.4);
+
+      if (sp) {
+        // Climbable crate mantle stack onto North-Center Blue Container roof (y = 4.4m)!
+        sp.buildClimbableCrateStack(wb, mats, -11.8, 0, -56, 0);
+        // Slide-Through Concrete Drainage Culvert linking Center Courtyard -> Junkyard (1.48m clear height!)
+        sp.buildSlideCulvert(wb, mats, 0, 0, -27.5, 3.8, 5.2, 0, { totalH: 3.8, pierW: 1.4 });
+        // Hero Junkyard Wrecks: Burned 6x6 Military Truck, Stacked Rusted Cars & Industrial Forklift!
+        sp.buildBurnedMilitaryTruck(wb, mats, -15, 0, -37, 0.42);
+        sp.buildStackedRustedCars(wb, mats, 16, 0, -37, -0.38);
+        sp.buildStackedRustedCars(wb, mats, 60, 0, -54, 0.26);
+        sp.buildIndustrialForklift(wb, mats, -60, 0, -48, 0.62);
+        // Junkyard sandbags, tire stacks & glowing live-fire targets
+        sp.buildSandbagBunker(wb, mats, -24, 0, -56, 5.2, 1.28, 0.12);
+        sp.buildSandbagBunker(wb, mats, 24, 0, -56, 5.2, 1.28, -0.12);
+        sp.buildTireStack(wb, mats, -52, 0, -34, 4, 0.60, true);
+        sp.buildTireStack(wb, mats, 52, 0, -34, 4, 0.60, true);
+        sp.buildTireStack(wb, mats, -6, 0, -45, 3, 0.56, true);
+        sp.buildIlluminatedTarget(wb, mats, -30, 0, -64, 0.2, 'amber');
+        sp.buildIlluminatedTarget(wb, mats, 30, 0, -64, -0.2, 'hostile');
+        sp.buildIlluminatedTarget(wb, mats, -68, 0, -36, 1.1, 'hostile');
+        sp.buildIlluminatedTarget(wb, mats, 68, 0, -36, -1.1, 'amber');
+      }
+
+      // =======================================================================
+      // 4. SOUTH LANE: 2-STORY MULTI-ROOM OFFICE + CRAMPED MULTI-PATH SHANTY TOWN
+      // =======================================================================
+      // Ground Floor Multi-Room Killhouse Office (x = 0, z = 42, 38m x 5.2m x 22m)
+      wb.addBuilding(0, 0, 42, 38, 5.2, 22, {
+        wallMat: mats.blastConc, floorMat: mats.concDark, roofMat: mats.concDark, trimMat: mats.oliveMetal,
+        parapetH: 0, ceilingLight: false,
         doors: [
           { side: 'W', offset: 0, width: 4.8, height: 4.0 },
           { side: 'E', offset: 0, width: 4.8, height: 4.0 },
-          { side: 'N', offset: -8, width: 4.4, height: 4.0 },
-          { side: 'N', offset: 8, width: 4.4, height: 4.0 },
+          { side: 'N', offset: -10, width: 4.4, height: 4.0 },
+          { side: 'N', offset: 10, width: 4.4, height: 4.0 },
           { side: 'S', offset: 0, width: 4.8, height: 4.0 }
         ]
       });
-      // Second-Floor Office (iconic twin sniper windows overlooking Mid Street & Junkyard!)
-      wb.addBuilding(0, 5.2, 36, 34, 5.0, 20, {
-        wallMat: oliveMetal, floorMat: concDark, roofMat: concDark, trimMat: concWall,
+      // Second Floor Office Command Briefing Room (iconic twin North sniper windows overlooking Mid & Junkyard!)
+      wb.addBuilding(0, 5.2, 42, 36, 5.0, 20, {
+        wallMat: mats.oliveMetal, floorMat: mats.concDark, roofMat: mats.concDark, trimMat: mats.blastConc,
+        parapetH: 1.05, ceilingLight: false,
         doors: [
           { side: 'W', offset: 0, width: 4.6, height: 4.0 },
           { side: 'E', offset: 0, width: 4.6, height: 4.0 }
         ],
         windows: [
-          { side: 'N', offset: -8, width: 6.4, sillH: 1.24, headH: 3.6 },
-          { side: 'N', offset: 8, width: 6.4, sillH: 1.24, headH: 3.6 },
+          { side: 'N', offset: -9, width: 6.4, sillH: 1.24, headH: 3.6 },
+          { side: 'N', offset: 9, width: 6.4, sillH: 1.24, headH: 3.6 },
           { side: 'S', offset: 0, width: 6.2, sillH: 1.24, headH: 3.6 }
         ]
       });
-      // Office interior briefing desks & cover
-      wb.addBox(0, 5.2 + 0.63, 38, 8.0, 1.24, 2.2, plywood, true);
-      wb.addBox(0, 0.63, 36, 6.4, 1.24, 2.4, plywood, true);
-      // Twin wide smooth exterior Office staircases strictly outside 1st-floor walls (±18.2!)
-      wb.addBox(-21.3, 4.9, 36, 6.0, 0.58, 8.0, concDark, true);
-      wb.addStaircase(-35, 0.0, 36, -24.4, 5.2, 36, 4.4, concDark);
-      wb.addBox(21.3, 4.9, 36, 6.0, 0.58, 8.0, concDark, true);
-      wb.addStaircase(35, 0.0, 36, 24.4, 5.2, 36, 4.4, concDark);
+      // Twin wide smooth exterior Office steel staircases & catwalk landings strictly outside 1st-floor walls (±19.0!)
+      wb.addBox(-22.3, 4.9, 42, 6.0, 0.58, 8.0, mats.concDark, true);
+      wb.addStaircase(-36.5, 0.0, 42, -25.4, 5.2, 42, 4.4, mats.concDark);
+      wb.addBox(22.3, 4.9, 42, 6.0, 0.58, 8.0, mats.concDark, true);
+      wb.addStaircase(36.5, 0.0, 42, 25.4, 5.2, 42, 4.4, mats.concDark);
 
-      // Flanking CQB Breach Shacks (SW & SE)
-      wb.addBuilding(-48, 0, 38, 16, 4.6, 16, {
-        wallMat: plywood, trimMat: concDark, roofMat: concDark,
-        doors: [{ side: 'N', offset: 0, width: 4.4, height: 3.8 }, { side: 'E', offset: 0, width: 4.4, height: 3.8 }, { side: 'W', offset: 0, width: 4.4, height: 3.8 }]
-      });
-      wb.addBuilding(48, 0, 38, 16, 4.6, 16, {
-        wallMat: plywood, trimMat: concDark, roofMat: concDark,
-        doors: [{ side: 'N', offset: 0, width: 4.4, height: 3.8 }, { side: 'W', offset: 0, width: 4.4, height: 3.8 }, { side: 'E', offset: 0, width: 4.4, height: 3.8 }]
-      });
+      if (sp) {
+        sp.buildOfficeInteriors(wb, mats, 0, 0, 42);
+      }
 
-      // Spawn signs & perimeter military watchtowers outside the blast wall
-      art.addSignBoard(wb, -80.5, 4.4, 0, 8.5, 3.2, Math.PI * 0.5, '#2b4d5c', '#f5efe2', 'ALPHA GATE', 'KILLHOUSE');
-      art.addSignBoard(wb, 80.5, 4.4, 0, 8.5, 3.2, -Math.PI * 0.5, '#9e452b', '#f5efe2', 'BRAVO GATE', 'KILLHOUSE');
-      for (const [tx, tz] of [[-96, -80], [96, -80], [-96, 80], [96, 80]]) {
-        wb.addBox(tx, 9, tz, 6.5, 18, 6.5, concDark, false);
-        wb.addBox(tx, 19.5, tz, 9.0, 3.6, 9.0, oliveMetal, false);
+      // WEST SHANTY TOWN (Cramped Multi-Path CQB Plywood Maze + Walkable Roof Jump!)
+      wb.addBuilding(-54, 0, 45, 18, 4.6, 16, {
+        wallMat: mats.plywood, trimMat: mats.concDark, roofMat: mats.concDark,
+        parapetH: 0.55,
+        doors: [
+          { side: 'N', offset: 0, width: 4.2, height: 3.6 },
+          { side: 'S', offset: 0, width: 4.2, height: 3.6 },
+          { side: 'W', offset: 0, width: 4.2, height: 3.6 },
+          { side: 'E', offset: 0, width: 4.2, height: 3.6 }
+        ]
+      });
+      wb.addBuilding(-54, 0, 26, 16, 4.6, 10, {
+        wallMat: mats.oliveMetal, trimMat: mats.concDark, roofMat: mats.concDark,
+        parapetH: 0.55,
+        doors: [
+          { side: 'N', offset: -2.5, width: 4.0, height: 3.6 },
+          { side: 'S', offset: 2.5, width: 4.0, height: 3.6 },
+          { side: 'W', offset: 0, width: 3.8, height: 3.6 },
+          { side: 'E', offset: 0, width: 3.8, height: 3.6 }
+        ]
+      });
+      // Connecting wooden roof catwalk linking Shanty South roof -> Shanty North roof (y = 4.6m!)
+      wb.addBox(-54, 4.35, 34.0, 4.8, 0.50, 5.8, mats.woodFrame, true);
+
+      // EAST BREACH SHANTY COMPOUND (Multi-Path Plywood Breach Compound + Walkable Roof Jump!)
+      wb.addBuilding(54, 0, 45, 18, 4.6, 16, {
+        wallMat: mats.plywood, trimMat: mats.concDark, roofMat: mats.concDark,
+        parapetH: 0.55,
+        doors: [
+          { side: 'N', offset: 0, width: 4.2, height: 3.6 },
+          { side: 'S', offset: 0, width: 4.2, height: 3.6 },
+          { side: 'W', offset: 0, width: 4.2, height: 3.6 },
+          { side: 'E', offset: 0, width: 4.2, height: 3.6 }
+        ]
+      });
+      wb.addBuilding(54, 0, 26, 16, 4.6, 10, {
+        wallMat: mats.plywood, trimMat: mats.concDark, roofMat: mats.concDark,
+        parapetH: 0.55,
+        doors: [
+          { side: 'N', offset: 2.5, width: 4.0, height: 3.6 },
+          { side: 'S', offset: -2.5, width: 4.0, height: 3.6 },
+          { side: 'W', offset: 0, width: 3.8, height: 3.6 },
+          { side: 'E', offset: 0, width: 3.8, height: 3.6 }
+        ]
+      });
+      wb.addBox(54, 4.35, 34.0, 4.8, 0.50, 5.8, mats.woodFrame, true);
+
+      if (sp) {
+        // Climbable crate mantle stacks onto West Shanty roof & East Shanty roof (y = 4.6m!)
+        sp.buildClimbableCrateStack(wb, mats, -66.5, 0, 45, 0);
+        sp.buildClimbableCrateStack(wb, mats, 66.5, 0, 45, Math.PI);
+        // Twin Slide-Through Plywood Breach Portals linking Shanty Town <-> Office Flanks (1.48m clearance!)
+        sp.buildSlideCulvert(wb, mats, -36, 0, 26, 3.6, 3.4, Math.PI * 0.5, { plywood: true, totalH: 3.8, pierW: 1.2 });
+        sp.buildSlideCulvert(wb, mats, 36, 0, 26, 3.6, 3.4, Math.PI * 0.5, { plywood: true, totalH: 3.8, pierW: 1.2 });
+        // Shanty Town cramped alley sandbags, tire stacks & glowing silhouette targets
+        sp.buildSandbagBunker(wb, mats, -48, 0, 34, 3.8, 1.24, Math.PI * 0.5);
+        sp.buildSandbagBunker(wb, mats, 48, 0, 34, 3.8, 1.24, Math.PI * 0.5);
+        sp.buildTireStack(wb, mats, -61.5, 0, 34.5, 3, 0.54, true);
+        sp.buildTireStack(wb, mats, 61.5, 0, 34.5, 3, 0.54, true);
+        sp.buildIlluminatedTarget(wb, mats, -54, 0, 62, Math.PI, 'hostile');
+        sp.buildIlluminatedTarget(wb, mats, 54, 0, 62, Math.PI, 'amber');
+        sp.buildIlluminatedTarget(wb, mats, -26, 0, 58, 0.6, 'amber');
+        sp.buildIlluminatedTarget(wb, mats, 26, 0, 58, -0.6, 'hostile');
+      }
+
+      // =======================================================================
+      // 5. STENCILED RANGE SIGNS, FLOODLIGHT TOWERS & GUARD WATCHTOWERS
+      // =======================================================================
+      art.addSignBoard(wb, -90.4, 4.6, 0, 9.6, 3.2, Math.PI * 0.5, '#1d3240', '#f5efe2', 'ALPHA GATE', 'RANGE 04 · LIVE FIRE', { neon: true, glowColor: '#58b8e6' });
+      art.addSignBoard(wb, 90.4, 4.6, 0, 9.6, 3.2, -Math.PI * 0.5, '#5c261c', '#f5efe2', 'BRAVO GATE', 'RANGE 04 · LIVE FIRE', { neon: true, glowColor: '#f2784b' });
+      art.addSignBoard(wb, 0, 9.2, 31.4, 10.4, 2.4, Math.PI, '#263028', '#ffcf78', 'KILLHOUSE OFFICE', 'SECTOR 02 · COMMAND', { neon: true, glowColor: '#ffb347' });
+      art.addSignBoard(wb, 0, 6.2, -71.5, 10.0, 2.2, 0, '#362c22', '#ffcf78', 'LANE 01 · JUNKYARD', 'CAUTION · LIVE FIRE', { neon: true, glowColor: '#f29e38' });
+      art.addSignBoard(wb, -74, 4.4, -56, 7.0, 2.0, 0.65, '#2b2f36', '#f2b84b', 'JUNKYARD', 'SLIDE CULVERT AHEAD', { neon: true, glowColor: '#f29e38' });
+      art.addSignBoard(wb, -74, 4.4, 56, 7.0, 2.0, 2.45, '#2b2f36', '#6ad4e8', 'SHANTY TOWN', 'ROOF MANTLE · CQB', { neon: true, glowColor: '#4ca8c4' });
+
+      if (sp) {
+        // 6 Towering Night-Ops Stadium Floodlight Towers framing the entire proving ground!
+        sp.buildFloodlightTower(wb, mats, -84, 0, -24, 1.15, 17.0);
+        sp.buildFloodlightTower(wb, mats, 84, 0, 24, -1.95, 17.0);
+        sp.buildFloodlightTower(wb, mats, -26, 0, -67, 0.22, 16.5);
+        sp.buildFloodlightTower(wb, mats, 26, 0, -67, -0.22, 16.5);
+        sp.buildFloodlightTower(wb, mats, -76, 0, 66, 2.55, 16.5);
+        sp.buildFloodlightTower(wb, mats, 76, 0, 66, -2.55, 16.5);
+
+        // 4 Tall Perimeter Military Guard Watchtowers outside the blast wall
+        for (const [tx, tz, tyaw] of [[-108, -86, 0.6], [108, -86, -0.6], [-108, 86, 2.5], [108, 86, -2.5]]) {
+          sp.buildWatchtowerPerimeter(wb, mats, tx, 0, tz, tyaw);
+        }
+      }
+
+      // =======================================================================
+      // 6. SIX TARGETED FLOODLIGHT SPOTLIGHTS + AIRBORNE DESERT DUST MOTES
+      // =======================================================================
+      const T = root.THREE || (typeof THREE !== 'undefined' ? THREE : null);
+      if (T && wb.group) {
+        const spotSpecs = [
+          [-78, 17.0, -20, -42, 0.0, 0, 0xffe2b0, 2.3, 52],   // Alpha Gate & West Main Street
+          [78, 17.0, 20, 42, 0.0, 0, 0xffe2b0, 2.3, 52],      // Bravo Gate & East Main Street
+          [0, 18.5, -20, 0, 0.0, 0, 0xffd58e, 2.5, 48],       // Center Cargo & Breach Courtyard
+          [0, 17.5, -66, 0, 0.0, -40, 0xffc878, 2.4, 52],     // North Junkyard Wrecks & Containers
+          [-68, 17.0, 64, -46, 0.0, 38, 0xffd89c, 2.2, 48],   // West Shanty Town & Office Stairs
+          [68, 17.0, 64, 46, 0.0, 38, 0xffd89c, 2.2, 48]      // East Breach Shanty & Office Courtyard
+        ];
+        for (const [lx, ly, lz, tx, ty, tz, col, inten, dist] of spotSpecs) {
+          const sl = new T.SpotLight(col, inten, dist, Math.PI * 0.44, 0.62, 1.35);
+          sl.position.set(lx, ly, lz);
+          sl.target.position.set(tx, ty, tz);
+          sl.castShadow = false;
+          wb.group.add(sl);
+          wb.group.add(sl.target);
+        }
+
+        // Single-draw-call warm desert dust motes catching stadium floodlight cones
+        if (typeof T.BufferGeometry === 'function' && typeof T.Points === 'function') {
+          const isLow = typeof root.getGraphicsQuality === 'function' && root.getGraphicsQuality() === 'low';
+          const moteCount = isLow ? 85 : 190;
+          const posArr = new Float32Array(moteCount * 3);
+          const seedArr = new Float32Array(moteCount * 2);
+          for (let i = 0; i < moteCount; i++) {
+            const s1 = Math.sin(i * 19.193) * 43758.5453;
+            const s2 = Math.sin(i * 63.721 + 2.3) * 43758.5453;
+            const s3 = Math.sin(i * 41.317 + 5.1) * 43758.5453;
+            const u = s1 - Math.floor(s1);
+            const v = s2 - Math.floor(s2);
+            const w = s3 - Math.floor(s3);
+            posArr[i * 3] = (u - 0.5) * 168.0;
+            posArr[i * 3 + 1] = 3.8 + w * 12.2;
+            posArr[i * 3 + 2] = (v - 0.5) * 132.0;
+            seedArr[i * 2] = 0.45 + (i % 6) * 0.14;
+            seedArr[i * 2 + 1] = i * 0.87;
+          }
+          const moteGeo = new T.BufferGeometry();
+          const posAttr = new T.BufferAttribute(posArr, 3);
+          if (typeof posAttr.setUsage === 'function' && T.DynamicDrawUsage !== undefined) {
+            posAttr.setUsage(T.DynamicDrawUsage);
+          }
+          moteGeo.setAttribute('position', posAttr);
+          let moteTex = null;
+          if (typeof document !== 'undefined') {
+            const mc = document.createElement('canvas');
+            mc.width = 32;
+            mc.height = 32;
+            const mctx = mc.getContext('2d');
+            if (mctx) {
+              const mg = mctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+              mg.addColorStop(0.0, 'rgba(255,236,192,1.0)');
+              mg.addColorStop(0.45, 'rgba(255,212,148,0.45)');
+              mg.addColorStop(1.0, 'rgba(255,200,120,0.0)');
+              mctx.fillStyle = mg;
+              mctx.fillRect(0, 0, 32, 32);
+              moteTex = new T.CanvasTexture(mc);
+            }
+          }
+          const moteMat = new T.PointsMaterial({
+            color: 0xffdea6,
+            map: moteTex || undefined,
+            size: 0.24,
+            transparent: true,
+            opacity: 0.46,
+            depthWrite: false,
+            blending: T.AdditiveBlending
+          });
+          const motePoints = new T.Points(moteGeo, moteMat);
+          motePoints.frustumCulled = false;
+          wb.group.add(motePoints);
+
+          if (typeof wb.addDynamicUpdater === 'function') {
+            let lastTime = 0;
+            let accum = 0;
+            wb.addDynamicUpdater((t) => {
+              const dt = lastTime > 0 ? Math.min(0.1, Math.max(0, t - lastTime)) : 0.033;
+              lastTime = t;
+              accum += dt;
+              const stepInterval = isLow ? 0.05 : 0.033;
+              if (accum < stepInterval) return;
+              const step = accum;
+              accum = 0;
+
+              if (mats.redBeacon && typeof mats.redBeacon.emissiveIntensity === 'number') {
+                mats.redBeacon.emissiveIntensity = 1.65 + Math.sin(t * 3.6) * 0.75;
+              }
+              for (let i = 0; i < moteCount; i++) {
+                const idx = i * 3;
+                const spd = seedArr[i * 2];
+                const ph = seedArr[i * 2 + 1];
+                let nx = posArr[idx] + spd * 0.75 * step;
+                if (nx > 84.0) nx = -84.0;
+                posArr[idx] = nx;
+                posArr[idx + 1] += Math.sin(t * 0.9 + ph) * 0.16 * step;
+                if (posArr[idx + 1] > 16.0) posArr[idx + 1] = 3.8;
+                if (posArr[idx + 1] < 3.6) posArr[idx + 1] = 15.2;
+              }
+              posAttr.needsUpdate = true;
+            });
+          }
+        }
       }
     }
 
+    // =========================================================================
+    // 7. SPAWNS, MULTI-TIER BOT NAVIGATION GRAPH, UAV RADAR & PREVIEW CAMERA
+    // =========================================================================
     const teamASpawns = [
-      { x: -72, y: 0.1, z: 0, yaw: -Math.PI * 0.5 }, { x: -72, y: 0.1, z: -16, yaw: -Math.PI * 0.5 },
-      { x: -72, y: 0.1, z: 16, yaw: -Math.PI * 0.5 }, { x: -68, y: 0.1, z: -36, yaw: -Math.PI * 0.45 },
-      { x: -68, y: 0.1, z: 36, yaw: -Math.PI * 0.55 }, { x: -74, y: 0.1, z: -48, yaw: -Math.PI * 0.42 },
-      { x: -74, y: 0.1, z: 48, yaw: -Math.PI * 0.58 }, { x: -64, y: 0.1, z: -12, yaw: -Math.PI * 0.5 },
-      { x: -64, y: 0.1, z: 12, yaw: -Math.PI * 0.5 }, { x: -74, y: 0.1, z: -26, yaw: -Math.PI * 0.5 },
-      { x: -74, y: 0.1, z: 26, yaw: -Math.PI * 0.5 }, { x: -66, y: 0.1, z: 0, yaw: -Math.PI * 0.5 }
+      { x: -82, y: 0.1, z: 0, yaw: -Math.PI * 0.5 }, { x: -82, y: 0.1, z: -18, yaw: -Math.PI * 0.5 },
+      { x: -82, y: 0.1, z: 18, yaw: -Math.PI * 0.5 }, { x: -78, y: 0.1, z: -38, yaw: -Math.PI * 0.45 },
+      { x: -78, y: 0.1, z: 38, yaw: -Math.PI * 0.55 }, { x: -84, y: 0.1, z: -54, yaw: -Math.PI * 0.42 },
+      { x: -84, y: 0.1, z: 54, yaw: -Math.PI * 0.58 }, { x: -74, y: 0.1, z: -12, yaw: -Math.PI * 0.5 },
+      { x: -74, y: 0.1, z: 12, yaw: -Math.PI * 0.5 }, { x: -84, y: 0.1, z: -28, yaw: -Math.PI * 0.5 },
+      { x: -84, y: 0.1, z: 28, yaw: -Math.PI * 0.5 }, { x: -76, y: 0.1, z: 0, yaw: -Math.PI * 0.5 }
     ];
     const teamBSpawns = [
-      { x: 72, y: 0.1, z: 0, yaw: Math.PI * 0.5 }, { x: 72, y: 0.1, z: 16, yaw: Math.PI * 0.5 },
-      { x: 72, y: 0.1, z: -16, yaw: Math.PI * 0.5 }, { x: 68, y: 0.1, z: 36, yaw: Math.PI * 0.55 },
-      { x: 68, y: 0.1, z: -36, yaw: Math.PI * 0.45 }, { x: 74, y: 0.1, z: 48, yaw: Math.PI * 0.58 },
-      { x: 74, y: 0.1, z: -48, yaw: Math.PI * 0.42 }, { x: 64, y: 0.1, z: 12, yaw: Math.PI * 0.5 },
-      { x: 64, y: 0.1, z: -12, yaw: Math.PI * 0.5 }, { x: 74, y: 0.1, z: 26, yaw: Math.PI * 0.5 },
-      { x: 74, y: 0.1, z: -26, yaw: Math.PI * 0.5 }, { x: 66, y: 0.1, z: 0, yaw: Math.PI * 0.5 }
+      { x: 82, y: 0.1, z: 0, yaw: Math.PI * 0.5 }, { x: 82, y: 0.1, z: 18, yaw: Math.PI * 0.5 },
+      { x: 82, y: 0.1, z: -18, yaw: Math.PI * 0.5 }, { x: 78, y: 0.1, z: 38, yaw: Math.PI * 0.55 },
+      { x: 78, y: 0.1, z: -38, yaw: Math.PI * 0.45 }, { x: 84, y: 0.1, z: 54, yaw: Math.PI * 0.58 },
+      { x: 84, y: 0.1, z: -54, yaw: Math.PI * 0.42 }, { x: 74, y: 0.1, z: 12, yaw: Math.PI * 0.5 },
+      { x: 74, y: 0.1, z: -12, yaw: Math.PI * 0.5 }, { x: 84, y: 0.1, z: 28, yaw: Math.PI * 0.5 },
+      { x: 84, y: 0.1, z: -28, yaw: Math.PI * 0.5 }, { x: 76, y: 0.1, z: 0, yaw: Math.PI * 0.5 }
     ];
     const ffaSpawns = [
       teamASpawns[0], teamBSpawns[0],
-      { x: 0, y: 5.3, z: 36, yaw: Math.PI },
-      { x: 0, y: 0.1, z: -36, yaw: 0 },
-      { x: -38, y: 0.1, z: -56, yaw: -0.4 },
-      { x: 38, y: 0.1, z: -56, yaw: 0.4 },
-      { x: -48, y: 0.2, z: 38, yaw: -Math.PI * 0.6 },
-      { x: 48, y: 0.2, z: 38, yaw: Math.PI * 0.6 },
-      teamASpawns[5], teamBSpawns[5],
-      { x: 0, y: 0.1, z: 58, yaw: Math.PI },
-      { x: 0, y: 0.1, z: -2, yaw: 0 }
+      { x: 0, y: 5.3, z: 42, yaw: Math.PI },           // Office 2nd Floor Briefing Room
+      { x: 0, y: 0.1, z: -46, yaw: 0 },                // North Junkyard Center
+      { x: -46, y: 0.1, z: -62, yaw: -0.4 },           // NW Junkyard Container Flank
+      { x: 46, y: 0.1, z: -62, yaw: 0.4 },             // NE Junkyard Wreck Corner
+      { x: -54, y: 0.2, z: 45, yaw: -Math.PI * 0.6 },  // West Shanty Town Interior
+      { x: 54, y: 0.2, z: 45, yaw: Math.PI * 0.6 },    // East Breach Shanty Interior
+      { x: -54, y: 4.7, z: 45, yaw: -Math.PI * 0.3 },  // West Shanty Rooftop
+      { x: 54, y: 4.7, z: 45, yaw: Math.PI * 0.3 },    // East Shanty Rooftop
+      { x: 0, y: 0.1, z: 62, yaw: Math.PI },           // South Office Rear Lane
+      { x: 0, y: 0.1, z: 0, yaw: 0 }                   // Center Cargo Courtyard
     ];
     const botNodes = [
-      { x: -68, y: 0.1, z: 0 }, { x: -64, y: 0.1, z: -36 }, { x: -64, y: 0.1, z: 36 },
-      { x: -28, y: 0.2, z: -38 }, { x: 0, y: 0.1, z: -32 }, { x: 28, y: 0.2, z: -38 },
-      { x: -32, y: 0.1, z: 0 }, { x: 0, y: 0.2, z: -2 }, { x: 32, y: 0.1, z: 0 },
-      { x: -48, y: 0.2, z: 38 }, { x: 0, y: 0.2, z: 36 }, { x: 0, y: 5.3, z: 36 },
-      { x: 48, y: 0.2, z: 38 }, { x: 64, y: 0.1, z: -36 }, { x: 68, y: 0.1, z: 0 }
+      // Alpha & Bravo Spawn Gates + Mounting Decks
+      { x: -78, y: 0.1, z: 0 }, { x: -74, y: 0.1, z: -42 }, { x: -74, y: 0.1, z: 42 },
+      { x: 78, y: 0.1, z: 0 }, { x: 74, y: 0.1, z: -42 }, { x: 74, y: 0.1, z: 42 },
+      // North Junkyard, Containers, Wrecks & Container Roof
+      { x: -38, y: 0.2, z: -44 }, { x: 0, y: 0.1, z: -44 }, { x: 38, y: 0.2, z: -44 },
+      { x: 0, y: 4.5, z: -56 }, { x: -24, y: 0.1, z: -26 }, { x: 24, y: 0.1, z: -26 },
+      // Main Street & Center Cargo Courtyard
+      { x: -42, y: 0.1, z: 0 }, { x: 0, y: 0.1, z: 0 }, { x: 0, y: 0.2, z: -10.5 }, { x: 42, y: 0.1, z: 0 },
+      // Multi-Room 2-Story Office (Ground & 2nd Floor)
+      { x: -10, y: 0.2, z: 42 }, { x: 10, y: 0.2, z: 42 },
+      { x: -22, y: 5.3, z: 42 }, { x: 0, y: 5.3, z: 42 }, { x: 22, y: 5.3, z: 42 },
+      // Cramped Multi-Path Shanty Town & Walkable Shanty Roofs
+      { x: -54, y: 0.2, z: 45 }, { x: -54, y: 0.2, z: 26 }, { x: -54, y: 4.7, z: 45 },
+      { x: 54, y: 0.2, z: 45 }, { x: 54, y: 0.2, z: 26 }, { x: 54, y: 4.7, z: 45 }
     ];
 
     const radarZones = [
-      { x: 0, z: 36, w: 46, d: 22, color: 'rgba(196, 108, 66, 0.36)' }, // 2-Story Command Office
-      { x: -28, z: -38, w: 22, d: 20, color: 'rgba(100, 116, 139, 0.34)' }, // Shanty Killhouse West
-      { x: 28, z: -38, w: 22, d: 20, color: 'rgba(100, 116, 139, 0.34)' }, // Shanty Killhouse East
-      { x: 0, z: -2, w: 30, d: 18, color: 'rgba(212, 169, 115, 0.24)' }, // Center Courtyard
-      { x: -48, z: 38, w: 18, d: 16, color: 'rgba(71, 128, 152, 0.32)' }, // Junkyard West
-      { x: 48, z: 38, w: 18, d: 16, color: 'rgba(71, 128, 152, 0.32)' } // Shipping Bay East
+      { x: 0, z: 42, w: 46, d: 22, color: 'rgba(214, 128, 56, 0.38)' },    // 2-Story Killhouse Office
+      { x: -54, z: 36, w: 20, d: 34, color: 'rgba(76, 168, 196, 0.34)' },  // West Shanty Town
+      { x: 54, z: 36, w: 20, d: 34, color: 'rgba(76, 168, 196, 0.34)' },   // East Breach Shanty
+      { x: 0, z: -2, w: 32, d: 22, color: 'rgba(242, 158, 56, 0.28)' },    // Center Cargo Courtyard
+      { x: -38, z: -44, w: 26, d: 24, color: 'rgba(116, 134, 108, 0.36)' },// West Junkyard & Forklift
+      { x: 38, z: -44, w: 26, d: 24, color: 'rgba(156, 90, 44, 0.36)' }    // East Junkyard Wrecks
     ];
 
     return {
       id: 'arena_shoothouse', theme: 'shoothouse', isArena: true, course: null,
-      bound: 90, killY: -14, voidHazard: false,
+      bound: 100, killY: -14, voidHazard: false,
       spawn: makeV3(teamASpawns[0].x, teamASpawns[0].y, teamASpawns[0].z),
       yaw: teamASpawns[0].yaw,
       spawns: ffaSpawns, arenaSpawns: ffaSpawns, teamASpawns, teamBSpawns,
       tdmSpawns: { alpha: teamASpawns, bravo: teamBSpawns },
       radarZones, botNodes,
-      minimapBounds: { minX: -82, maxX: 82, minZ: -67, maxZ: 67 },
-      previewWaypoints: [[-70, 28, -52], [70, 24, -52], [70, 28, 56], [-70, 26, 56]]
+      minimapBounds: { minX: -92, maxX: 92, minZ: -73, maxZ: 73 },
+      previewWaypoints: [[-78, 28, -56], [78, 26, -56], [78, 30, 58], [-78, 28, 58]]
     };
   }
 
@@ -4050,13 +4352,13 @@
       id: 'arena_shoothouse',
       name: 'Shoot House',
       shortName: 'SHOOT HOUSE',
-      archetype: 'Military Killhouse · Fast 3-Lane',
-      pacing: 'Medium / Fast 3-Lane',
+      archetype: 'Night-Ops Killhouse · Fast 3-Lane',
+      pacing: 'Large / Fast 3-Lane',
       pacingKey: 'cqb',
       theme: 'shoothouse',
-      tagline: 'Iconic Alpha/Bravo sniper mounting walls, 2-story Killhouse Office & angled container Junkyard.',
-      description: 'Built for crisp gunfights and rapid 3-lane rotations. Trade longshots across Main Street mounting walls, hold the twin upstairs Office windows, or slide through the North Junkyard containers.',
-      features: ['2-Story Office', 'Sniper Mounting Walls', 'Junkyard Containers', 'CQB Breach Shacks'],
+      tagline: 'Floodlit night-ops desert killhouse with iconic mounting walls, multi-room Office, Junkyard wrecks, slide culverts & Shanty roof mantles.',
+      description: 'Night-ops live-fire proving ground scaled to 184m x 146m for fluid slide and wallrun chains. Trade longshots across Alpha/Bravo mounting walls, breach the 2-story multi-room Office, slide through Junkyard culverts past burned trucks and stacked cars, or vault onto Shanty Town roofs.',
+      features: ['Night-Ops Floodlights', 'Slide-Through Culverts', 'Multi-Room 2F Office', 'Junkyard Wrecks & Shanty'],
       voidHazard: false,
       build: buildArenaShootHouse
     },

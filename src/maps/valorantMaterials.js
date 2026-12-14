@@ -1197,6 +1197,157 @@
       // Subtle turquoise/amber courtyard border inlay band
       ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.22);
       ctx.fillRect(0, size * 0.48, size, 8 * s);
+    } else if (pattern === 'killhouse_dirt') {
+      // Compacted desert live-fire proving-ground dirt with gravel scuffs, tire ruts & spent brass flecks
+      for (let i = 0; i < 42; i++) {
+        const px = rng() * size;
+        const py = rng() * size;
+        const rx = (28 + rng() * 88) * s;
+        const ry = (18 + rng() * 52) * s;
+        const d = (rng() - 0.5) * 22;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d * 0.94, base.b + d * 0.86, 0.30);
+        ctx.fillRect(px - rx * 0.5, py - ry * 0.5, rx, ry);
+      }
+      // Subtle parallel military truck tire track ruts
+      ctx.fillStyle = rgbStr(base.r - 22, base.g - 20, base.b - 18, 0.22);
+      ctx.fillRect(0, size * 0.24, size, 30 * s);
+      ctx.fillRect(0, size * 0.68, size, 30 * s);
+      ctx.fillStyle = rgbStr(base.r - 32, base.g - 30, base.b - 26, 0.24);
+      for (let x = 0; x < size; x += 22 * s) {
+        ctx.fillRect(x, size * 0.25, 10 * s, 26 * s);
+        ctx.fillRect(x + 11 * s, size * 0.69, 10 * s, 26 * s);
+      }
+      // Scattered pebbles & tiny brass shell casing glints
+      for (let i = 0; i < 95; i++) {
+        const gx = rng() * size, gy = rng() * size;
+        const rad = (1.2 + rng() * 2.4) * s;
+        ctx.fillStyle = i % 11 === 0
+          ? 'rgba(218,178,92,0.52)'
+          : rgbStr(base.r - 28 + rng() * 44, base.g - 26 + rng() * 42, base.b - 24 + rng() * 38, 0.44);
+        ctx.fillRect(gx, gy, rad, rad * 0.8);
+      }
+    } else if (pattern === 'ballistic_plywood') {
+      // Framed tactical live-fire plywood sheets with wood grain, vertical 2x4 studs & bullet-hole groupings
+      const sheetW = 128 * s;
+      for (let x = 0; x < size; x += sheetW) {
+        const d = (rng() - 0.5) * 18;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d * 0.92, base.b + d * 0.82);
+        ctx.fillRect(x, 0, sheetW, size);
+        // Horizontal wood grain fibers
+        for (let g = 0; g < 16; g++) {
+          const gy = rng() * size;
+          ctx.fillStyle = rgbStr(base.r - 24, base.g - 22, base.b - 18, 0.16);
+          ctx.fillRect(x, gy, sheetW, (1.5 + rng() * 3) * s);
+        }
+        // Timber framing seam & top/bottom cross-batten
+        ctx.fillStyle = rgbStr(base.r - 44, base.g - 42, base.b - 36, 0.72);
+        ctx.fillRect(x, 0, 7 * s, size);
+        ctx.fillRect(x, size * 0.48, sheetW, 8 * s);
+        // Nail head rivets along studs
+        ctx.fillStyle = 'rgba(28,26,24,0.68)';
+        for (let ny = 24 * s; ny < size; ny += 64 * s) {
+          ctx.beginPath(); ctx.arc(x + 3.5 * s, ny, 2.2 * s, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      // Subtle bullet-impact splinter pockmarks
+      for (let b = 0; b < 22; b++) {
+        const bx = rng() * size, by = rng() * size;
+        ctx.fillStyle = 'rgba(24,18,14,0.72)';
+        ctx.beginPath(); ctx.arc(bx, by, (2.2 + rng() * 2.5) * s, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = rgbStr(base.r + 36, base.g + 30, base.b + 20, 0.45);
+        ctx.lineWidth = Math.max(1, 1.4 * s);
+        ctx.beginPath(); ctx.arc(bx, by, (4.2 + rng() * 2.5) * s, 0, Math.PI * 2); ctx.stroke();
+      }
+    } else if (pattern === 'blast_concrete') {
+      // Precast military T-wall concrete with vertical slab joints, rebar tie pockets & tactical range stripe
+      const slabW = 128 * s;
+      for (let x = 0; x < size; x += slabW) {
+        const d = (rng() - 0.5) * 14;
+        ctx.fillStyle = rgbStr(base.r + d, base.g + d, base.b + d);
+        ctx.fillRect(x, 0, slabW, size);
+        // Vertical expansion joint + subtle water streak
+        ctx.fillStyle = rgbStr(base.r - 42, base.g - 42, base.b - 40, 0.65);
+        ctx.fillRect(x, 0, 4 * s, size);
+        ctx.fillStyle = rgbStr(base.r - 22, base.g - 22, base.b - 20, 0.24);
+        ctx.fillRect(x + 4 * s, 0, 12 * s, size * (0.4 + rng() * 0.45));
+        // Lifting lug recesses
+        ctx.fillStyle = 'rgba(22,26,30,0.58)';
+        ctx.fillRect(x + slabW * 0.45, 34 * s, 14 * s, 10 * s);
+        ctx.fillRect(x + slabW * 0.45, size - 54 * s, 14 * s, 10 * s);
+      }
+      // Subtle horizontal form-seam
+      ctx.fillStyle = rgbStr(base.r - 30, base.g - 30, base.b - 28, 0.42);
+      ctx.fillRect(0, size * 0.5, size, 3 * s);
+      if (accentHex != null && accentHex !== baseHex) {
+        ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b, 0.72);
+        ctx.fillRect(0, size * 0.76, size, 16 * s);
+      }
+    } else if (pattern === 'sandbag_wall') {
+      // Stacked woven burlap sandbags in staggered tactical masonry courses
+      const bagH = 42.66 * s;
+      const bagW = 128 * s;
+      ctx.fillStyle = rgbStr(base.r - 48, base.g - 46, base.b - 42);
+      ctx.fillRect(0, 0, size, size);
+      for (let row = 0; row < 12; row++) {
+        const y = row * bagH;
+        const off = (row % 2) * (bagW * 0.5);
+        for (let x = -bagW; x < size + bagW; x += bagW) {
+          const d = (rng() - 0.5) * 18;
+          ctx.fillStyle = rgbStr(base.r + d, base.g + d * 0.96, base.b + d * 0.88);
+          ctx.beginPath();
+          ctx.roundRect
+            ? ctx.roundRect(x + off + 3 * s, y + 3 * s, bagW - 6 * s, bagH - 6 * s, 12 * s)
+            : ctx.rect(x + off + 3 * s, y + 3 * s, bagW - 6 * s, bagH - 6 * s);
+          ctx.fill();
+          // Top pillow highlight & burlap stitch line
+          ctx.fillStyle = rgbStr(base.r + 24, base.g + 22, base.b + 18, 0.30);
+          ctx.fillRect(x + off + 14 * s, y + 6 * s, bagW - 28 * s, 6 * s);
+          ctx.fillStyle = rgbStr(base.r - 34, base.g - 32, base.b - 28, 0.32);
+          ctx.fillRect(x + off + 10 * s, y + bagH - 11 * s, bagW - 20 * s, 4 * s);
+        }
+      }
+    } else if (pattern === 'rusted_scrap') {
+      // Scorched oxidized sheet metal with rust blooms, chipped paint & weld ribs for Junkyard wrecks
+      for (let i = 0; i < 36; i++) {
+        const px = rng() * size, py = rng() * size;
+        const rw = (24 + rng() * 96) * s, rh = (18 + rng() * 78) * s;
+        const isRust = i % 3 === 0;
+        ctx.fillStyle = isRust
+          ? rgbStr(124 + rng() * 34, 58 + rng() * 22, 30 + rng() * 14, 0.44)
+          : rgbStr(base.r - 22 + rng() * 32, base.g - 22 + rng() * 32, base.b - 22 + rng() * 32, 0.36);
+        ctx.fillRect(px - rw * 0.5, py - rh * 0.5, rw, rh);
+      }
+      // Soot burn streaks & panel seam lines
+      ctx.fillStyle = 'rgba(18,16,16,0.34)';
+      for (let i = 0; i < 8; i++) {
+        ctx.fillRect(rng() * size, 0, (14 + rng() * 34) * s, size);
+      }
+      ctx.strokeStyle = 'rgba(20,22,26,0.52)';
+      ctx.lineWidth = Math.max(2, 3 * s);
+      ctx.strokeRect(4 * s, 4 * s, size - 8 * s, size - 8 * s);
+      ctx.beginPath(); ctx.moveTo(0, size * 0.5); ctx.lineTo(size, size * 0.5); ctx.stroke();
+    } else if (pattern === 'hazard_culvert') {
+      // Precast concrete lintel with high-visibility tactical amber/charcoal slide-breach chevron stripe
+      ctx.fillStyle = rgbStr(base.r, base.g, base.b);
+      ctx.fillRect(0, 0, size, size);
+      // Lower 36% high-contrast amber/dark hazard chevron bar for instant slide-portal readability
+      const barY = size * 0.62;
+      const barH = size * 0.38;
+      ctx.fillStyle = '#242930';
+      ctx.fillRect(0, barY, size, barH);
+      ctx.fillStyle = rgbStr(acc.r, acc.g, acc.b);
+      const stripeW = 48 * s;
+      for (let x = -size; x < size * 2; x += stripeW * 2) {
+        ctx.beginPath();
+        ctx.moveTo(x, barY + barH);
+        ctx.lineTo(x + stripeW, barY + barH);
+        ctx.lineTo(x + stripeW + barH * 0.75, barY);
+        ctx.lineTo(x + barH * 0.75, barY);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.fillStyle = 'rgba(18,22,26,0.55)';
+      ctx.fillRect(0, barY - 4 * s, size, 5 * s);
     }
 
     const tex = new T.CanvasTexture(c);
@@ -1267,16 +1418,74 @@
     const isNight = !!s.night;
     const isSplitSunset = !!s.splitSunset;
     const isStarryDesert = !!s.starryDesertNight;
+    const isNightOps = !!s.nightOpsKillhouse;
 
     let mat;
     if (hasCanvas2D()) {
       const c = document.createElement('canvas');
-      c.width = (isSplitSunset || isStarryDesert) ? 1024 : 512;
-      c.height = (isSplitSunset || isStarryDesert) ? 512 : 256;
+      c.width = (isSplitSunset || isStarryDesert || isNightOps) ? 1024 : 512;
+      c.height = (isSplitSunset || isStarryDesert || isNightOps) ? 512 : 256;
       const ctx = c.getContext('2d');
       const W = c.width, H = c.height;
 
-      if (isStarryDesert) {
+      if (isNightOps) {
+        // Night-Ops Desert Proving Ground: crisp dark indigo zenith -> cold slate mid -> warm stadium floodlight dust haze along horizon
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0.0, '#070d18');
+        grad.addColorStop(0.24, '#0d182b');
+        grad.addColorStop(0.42, '#17273d');
+        grad.addColorStop(0.50, '#2a3342');
+        grad.addColorStop(0.56, '#21222a');
+        grad.addColorStop(1.0, '#121318');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 240 crisp arid desert stars across the upper dome
+        const sRng = seededRng(77129);
+        for (let i = 0; i < 240; i++) {
+          const sx = sRng() * W;
+          const sy = (0.02 + sRng() * 0.40) * H;
+          const alt = Math.max(0, 1 - sy / (0.43 * H));
+          const alpha = alt * (0.35 + sRng() * 0.65);
+          const rad = 0.6 + sRng() * 1.4;
+          ctx.fillStyle = i % 9 === 0
+            ? `rgba(255,220,174,${alpha.toFixed(2)})`
+            : `rgba(214,234,255,${alpha.toFixed(2)})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, rad, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Subtle desert night stratocumulus wisps catching cool moonlight
+        for (let i = 0; i < 16; i++) {
+          const cx = ((i * 113 + 38) % (W - 60)) + 30;
+          const cy = H * (0.22 + (i % 5) * 0.044);
+          const cw = 72 + (i % 4) * 38;
+          const ch = 8 + (i % 3) * 5;
+          ctx.fillStyle = 'rgba(112,148,196,0.12)';
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, cw, ch, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Warm sodium-vapor proving-ground floodlight haze ringing the horizon
+        const horGlow = ctx.createLinearGradient(0, H * 0.43, 0, H * 0.56);
+        horGlow.addColorStop(0.0, 'rgba(255,186,102,0)');
+        horGlow.addColorStop(0.55, 'rgba(232,162,88,0.18)');
+        horGlow.addColorStop(1.0, 'rgba(18,22,30,0)');
+        ctx.fillStyle = horGlow;
+        ctx.fillRect(0, H * 0.43, W, H * 0.13);
+
+        // Pale tactical full moon over the North-West desert ridge
+        const mx = W * 0.28, my = H * 0.19;
+        const mg = ctx.createRadialGradient(mx, my, 4, mx, my, 88);
+        mg.addColorStop(0.0, '#f8fbff');
+        mg.addColorStop(0.16, 'rgba(218,236,255,0.90)');
+        mg.addColorStop(0.42, 'rgba(136,184,238,0.32)');
+        mg.addColorStop(1.0, 'rgba(14,24,46,0)');
+        ctx.fillStyle = mg;
+        ctx.fillRect(mx - 92, my - 92, 184, 184);
+      } else if (isStarryDesert) {
         // Deep moonlit Arabian night sky: indigo zenith -> sapphire dusk -> warm amber-dusted medina horizon
         const grad = ctx.createLinearGradient(0, 0, 0, H);
         grad.addColorStop(0.0, '#070b1a');
