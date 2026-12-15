@@ -9,28 +9,36 @@
 <meta property="og:description" content="5v5 Call of Duty-style Team Deathmatch on Nuketown, Rust, and 6 kinetic arenas with full VELOCITY movement, Scorestreaks, Lv 1-55 Prestige progression, SBMM auto-fill lobbies, and Gunsmith.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Oxanium:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles/main.css">
+<link rel="stylesheet" href="styles/cod-menus.css">
 </head>
 <body>
 <div id="overlay">
   <div class="card" id="overlayCard">
-    <div id="menu" class="menu-shell">
-      <header class="menu-header">
-        <div class="menu-brand">
+    <div id="menu" class="menu-shell cod-lobby">
+      <header class="menu-header cod-topbar">
+        <div class="menu-brand cod-brand">
           <span class="menu-brand-mark" aria-hidden="true">V</span>
-          <span class="menu-brand-name">VELOCITY</span>
+          <div class="cod-brand-text">
+            <span class="menu-brand-name">VELOCITY</span>
+            <span class="cod-brand-sub">SEASON 01 · TACTICAL ARENA</span>
+          </div>
         </div>
-        <nav class="menu-nav" aria-label="Primary navigation">
-          <button type="button" class="menu-nav-link active" id="menuNavArenasBtn">Arenas</button>
-          <button type="button" class="menu-nav-link" id="menuNavLoadoutsBtn">Loadouts</button>
-          <button type="button" class="menu-nav-link" id="menuArmoryBtn">Armory · 150C</button>
-          <button type="button" class="menu-nav-link" id="menuCombatRecordBtn">Record</button>
-          <button type="button" class="menu-nav-link" id="menuNavCoursesBtn">Courses</button>
-          <button type="button" class="menu-nav-link" id="menuSettingsBtn">Settings</button>
+        <nav class="menu-nav cod-nav" aria-label="Primary navigation">
+          <button type="button" class="menu-nav-link active" id="menuNavPlayBtn">PLAY</button>
+          <button type="button" class="menu-nav-link" id="menuNavArenasBtn">ARENAS</button>
+          <button type="button" class="menu-nav-link" id="menuNavLoadoutsBtn">LOADOUTS</button>
+          <button type="button" class="menu-nav-link" id="menuArmoryBtn">ARMORY · 150C</button>
+          <button type="button" class="menu-nav-link" id="menuNavCoursesBtn">COURSES</button>
+          <button type="button" class="menu-nav-link" id="menuCombatRecordBtn">BARRACKS</button>
         </nav>
-        <div class="menu-account" id="menuAuthBar">
+        <div class="menu-account cod-account" id="menuAuthBar">
           <button type="button" class="menu-rank-badge" id="menuRankBadge" title="Open Combat Record & Prestige"></button>
+          <button type="button" class="cod-settings-btn" id="menuSettingsBtn" aria-label="Settings" title="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            <span>SETTINGS</span>
+          </button>
           <button type="button" class="menu-fullscreen-btn" id="menuFullscreenBtn" aria-label="Enter fullscreen" title="Enter fullscreen">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5"/></svg>
             <span>FULLSCREEN</span>
@@ -40,99 +48,115 @@
         </div>
       </header>
 
-      <div class="menu-layout">
-        <main class="menu-primary">
-          <div class="menu-intro">
-            <div class="menu-kicker">5v5 Team Deathmatch · Nuketown &amp; Rust · Lv 1–55 Prestige · SBMM Auto-Fill</div>
-            <h1>Slide. Streak. Dominate<span>.</span></h1>
-            <p>Drop into fast first-to-30 5v5 Team Deathmatch or 4-Player Free-For-All across Nuketown, Rust, and 6 iconic 3-lane FPS maps. Full movement, Scorestreaks, and persistent career rank progression.</p>
+      <div class="menu-layout cod-lobby-stage">
+        <div class="cod-lobby-main-spacer" aria-hidden="true">
+          <div class="cod-stage-badge">
+            <span class="cod-stage-dot"></span>
+            <span class="cod-stage-loc">NUKETOWN · LIVE OPERATOR LOBBY</span>
           </div>
+        </div>
 
-          <button type="button" class="menu-pvp-hero" id="openServersBtn">
-            <span class="menu-pvp-top">
-              <span class="menu-mode-label">Flagship Mode · Team Deathmatch 5v5 &amp; 4P FFA · WebRTC P2P</span>
-              <span class="menu-pvp-live" id="menuLiveArenaStat">Host or Join Match</span>
-            </span>
-            <strong>Play Team Deathmatch 5v5 <span aria-hidden="true">↗</span></strong>
-            <small>Nuketown, Rust &amp; 6 Iconic 3-Lane Maps in Both Modes · Max 4 Humans + SBMM Auto-Fill Bots</small>
-          </button>
-
-          <div class="menu-pvp-quick">
-            <div class="menu-quick-card">
-              <div class="menu-quick-head">Join Private Match</div>
-              <div class="menu-code-form">
-                <input id="menuQuickCodeInput" class="menu-code-input" type="text" maxlength="4" placeholder="4-letter code" autocomplete="off" aria-label="4-letter room code">
-                <button type="button" class="menu-code-btn" id="menuQuickCodeBtn">JOIN</button>
-              </div>
-            </div>
-            <div class="menu-quick-card">
-              <div class="menu-quick-head">Instant Solo TDM 5v5 &amp; FFA Launch</div>
-              <div class="menu-warmup-pair menu-warmup-quad">
-                <button type="button" class="menu-warmup-btn tdm-quick" id="menuQuickNuketownBtn" data-quick-arena="arena_nuketown" data-quick-mode="tdm_5v5">Nuketown 5v5</button>
-                <button type="button" class="menu-warmup-btn tdm-quick" id="menuQuickRustBtn" data-quick-arena="arena_rust" data-quick-mode="tdm_5v5">Rust 5v5</button>
-                <button type="button" class="menu-warmup-btn" id="menuQuickWarmupSurfBtn" data-quick-arena="arena_mirage" data-quick-mode="tdm_5v5">Mirage Citadel 5v5</button>
-                <button type="button" class="menu-warmup-btn" id="menuQuickFfaBtn" data-quick-arena="arena_nuketown" data-quick-mode="ffa_4p">Free-For-All 4P</button>
-              </div>
-            </div>
-          </div>
-
-          <div class="menu-secondary-block">
-            <div class="menu-secondary-head">Movement Courses &amp; Practice</div>
-            <div class="menu-extras">
-              <button type="button" id="openSurfBrowserBtn">
-                <span><strong>Surf Maps</strong><small id="menuSurfStat">12 MAPS · T1–T5</small></span>
-                <span class="menu-extra-arrow" aria-hidden="true">↗</span>
-              </button>
-              <button type="button" id="openTimeTrialBrowserBtn">
-                <span><strong>Time Trials</strong><small id="menuTTStat">4 COURSES · PARKOUR</small></span>
-                <span class="menu-extra-arrow" aria-hidden="true">↗</span>
-              </button>
-              <button type="button" data-level="sandbox">
-                <span><strong>Firing Range</strong><small>SANDBOX · BOTS · TARGETS</small></span>
-                <span class="menu-extra-arrow" aria-hidden="true">↗</span>
-              </button>
-            </div>
-          </div>
-        </main>
-
-        <aside class="menu-sidebar">
-          <section class="menu-loadout">
+        <aside class="menu-sidebar cod-lobby-rail">
+          <section class="menu-loadout cod-rail-card">
             <div class="menu-section-head">
-              <span>Combat Loadout</span>
-              <button type="button" class="menu-card-link" id="openLoadoutsBtn">Gunsmith ↗</button>
+              <span class="cod-rail-kicker">ACTIVE LOADOUT</span>
+              <button type="button" class="menu-card-link" id="openLoadoutsBtn">GUNSMITH ↗</button>
             </div>
             <div class="menu-loadout-summary" id="menuLoadoutSummary">V-47 Rifle · Deagle .50</div>
             <div class="menu-loadout-sub" id="menuLoadoutStat">5 Loadouts · 5-of-8 Attachments · True ADS</div>
             <div class="ld-quick-strip" id="menuLoadoutStrip"></div>
           </section>
 
-          <section class="menu-daily">
+          <section class="menu-daily cod-rail-card cod-daily-card">
             <div class="menu-section-head">
-              <span>Daily Movement Run</span>
-              <span class="menu-daily-tag">New Seed Daily</span>
+              <span class="cod-rail-kicker">DAILY CONTRACT</span>
+              <span class="menu-daily-tag">NEW SEED DAILY</span>
             </div>
             <h2 id="todayBtnTitle">TODAY'S DAILY</h2>
             <p id="todayBtnSub">LOADING SEED...</p>
             <div class="menu-daily-actions">
-              <button type="button" id="playTodayBtn" data-start="true">Play Daily <span aria-hidden="true">↗</span></button>
-              <button type="button" class="menu-archive" id="openArchiveBtn">Archive <span aria-hidden="true">→</span></button>
+              <button type="button" id="playTodayBtn" data-start="true">DEPLOY DAILY <span>↗</span></button>
+              <button type="button" class="menu-archive" id="openArchiveBtn">ARCHIVE <span>→</span></button>
             </div>
           </section>
         </aside>
       </div>
 
-      <footer class="menu-footer">
-        <details class="menu-controls">
-          <summary>Controls <span>View keyboard shortcuts</span></summary>
+      <section class="cod-lobby-dock" aria-label="Play and playlists">
+        <div class="cod-dock-top">
+          <button type="button" class="menu-pvp-hero cod-play-cta" id="openServersBtn">
+            <span class="cod-play-cta-meta">
+              <span class="cod-play-tag">FEATURED PLAYLIST · 5V5 TDM &amp; 4P FFA</span>
+              <span class="menu-pvp-live" id="menuLiveArenaStat">Host or Join Match</span>
+            </span>
+            <span class="cod-play-cta-title">PLAY MULTIPLAYER <span class="cod-play-arrow" aria-hidden="true">▸</span></span>
+          </button>
+
+          <div class="cod-code-pill">
+            <span class="cod-code-label">PRIVATE CODE</span>
+            <div class="menu-code-form">
+              <input id="menuQuickCodeInput" class="menu-code-input" type="text" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="4-letter room code">
+              <button type="button" class="menu-code-btn" id="menuQuickCodeBtn">JOIN</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="cod-playlist-strip" aria-label="Quick deploy playlists">
+          <button type="button" class="cod-tile cod-tile-hot tdm-quick" id="menuQuickNuketownBtn" data-quick-arena="arena_nuketown" data-quick-mode="tdm_5v5">
+            <span class="cod-tile-kicker">5V5 TDM</span>
+            <strong class="cod-tile-name">NUKETOWN 24/7</strong>
+            <span class="cod-tile-meta">FIRST TO 30 · SBMM</span>
+          </button>
+          <button type="button" class="cod-tile cod-tile-hot tdm-quick" id="menuQuickRustBtn" data-quick-arena="arena_rust" data-quick-mode="tdm_5v5">
+            <span class="cod-tile-kicker">5V5 TDM · NEW</span>
+            <strong class="cod-tile-name">RUST</strong>
+            <span class="cod-tile-meta">SUNSCORCHED REFINERY</span>
+          </button>
+          <button type="button" class="cod-tile" id="menuQuickWarmupSurfBtn" data-quick-arena="arena_mirage" data-quick-mode="tdm_5v5">
+            <span class="cod-tile-kicker">5V5 TDM</span>
+            <strong class="cod-tile-name">MIRAGE CITADEL</strong>
+            <span class="cod-tile-meta">3-LANE TACTICAL</span>
+          </button>
+          <button type="button" class="cod-tile" id="menuQuickFfaBtn" data-quick-arena="arena_nuketown" data-quick-mode="ffa_4p">
+            <span class="cod-tile-kicker">SOLO ARENA</span>
+            <strong class="cod-tile-name">FREE-FOR-ALL 4P</strong>
+            <span class="cod-tile-meta">EVERY OPERATOR SOLO</span>
+          </button>
+          <button type="button" class="cod-tile cod-tile-hot" id="menuQuickGunGameBtn" data-quick-arena="arena_rust" data-quick-mode="gun_game">
+            <span class="cod-tile-kicker">18-TIER LADDER</span>
+            <strong class="cod-tile-name">GUN GAME</strong>
+            <span class="cod-tile-meta">NEW GUN EVERY KILL</span>
+          </button>
+          <button type="button" class="cod-tile cod-tile-move" id="openSurfBrowserBtn">
+            <span class="cod-tile-kicker">MOVEMENT</span>
+            <strong class="cod-tile-name">SURF CIRCUIT</strong>
+            <span class="cod-tile-meta" id="menuSurfStat">12 MAPS · T1–T5</span>
+          </button>
+          <button type="button" class="cod-tile cod-tile-move" id="openTimeTrialBrowserBtn">
+            <span class="cod-tile-kicker">SPEEDRUN</span>
+            <strong class="cod-tile-name">TIME TRIALS</strong>
+            <span class="cod-tile-meta" id="menuTTStat">4 COURSES · PARKOUR</span>
+          </button>
+          <button type="button" class="cod-tile cod-tile-move" data-level="sandbox">
+            <span class="cod-tile-kicker">TRAINING</span>
+            <strong class="cod-tile-name">FIRING RANGE</strong>
+            <span class="cod-tile-meta">SANDBOX · BOTS · TARGETS</span>
+          </button>
+        </div>
+      </section>
+
+      <footer class="menu-footer cod-footer">
+        <details class="menu-controls cod-controls-drawer">
+          <summary><span class="cod-keycap">?</span> CONTROLS <span>Keyboard &amp; movement shortcuts</span></summary>
           <div class="controls" id="menuControls">
             <div><b>W A S D</b> Move</div><div><b>MOUSE</b> Look</div>
             <div><b>LMB / RMB</b> Shoot / ADS</div><div><b>1-3 / 4</b> Weapons / Swap</div>
             <div><b>5 / G</b> Scorestreak</div><div><b>L</b> Swap Loadout</div><div><b>R</b> Reload</div><div><b>SPACE</b> Jump / wall jump</div>
-            <div><b>L-SHIFT</b> Slide</div><div><b>E</b> Grapple / release</div>
+            <div><b>L-SHIFT</b> Sprint</div><div><b>C</b> Slide / crouch</div><div><b>E</b> Grapple / release</div>
             <div><b>Q</b> Speed burst</div><div><b>F</b> Inspect weapon</div>
           </div>
         </details>
-        <p class="menu-footnote">Host public or 4-letter private PvP rooms over peer-to-peer WebRTC. Sign in with Email, Google, or Private Guest (no email) to join lobbies and sync loadouts.</p>
+        <p class="menu-footnote">WEBRTC P2P MULTIPLAYER · LIVE 3D OPERATOR SHOWCASE · LV 1–55 PRESTIGE</p>
       </footer>
     </div>
     <div id="courseBrowserPanel" style="display:none">
@@ -381,6 +405,16 @@
               <div class="seg-group">
                 <button type="button" class="seg-btn active" id="setInvertOff">STANDARD</button>
                 <button type="button" class="seg-btn" id="setInvertOn">INVERTED</button>
+              </div>
+            </div>
+
+            <div class="set-field">
+              <div class="set-row-head">
+                <span class="set-label">Sprint Activation</span>
+              </div>
+              <div class="seg-group">
+                <button type="button" class="seg-btn active" id="setSprintHold">HOLD</button>
+                <button type="button" class="seg-btn" id="setSprintToggle">TOGGLE</button>
               </div>
             </div>
 
@@ -717,6 +751,7 @@
               <button type="button" class="arm-filter-btn active" data-srv-filter="all">ALL</button>
               <button type="button" class="arm-filter-btn" data-srv-filter="tdm_5v5">TDM 5V5</button>
               <button type="button" class="arm-filter-btn" data-srv-filter="ffa_4p">4P FFA</button>
+              <button type="button" class="arm-filter-btn" data-srv-filter="gun_game">GUN GAME</button>
             </div>
           </div>
           <div class="srv-list" id="serversBoardList" aria-live="polite"></div>
@@ -741,6 +776,7 @@
                 <div class="seg-group">
                   <button type="button" class="seg-btn active" data-host-mode="tdm_5v5">TDM 5V5</button>
                   <button type="button" class="seg-btn" data-host-mode="ffa_4p">4P FFA</button>
+                  <button type="button" class="seg-btn" data-host-mode="gun_game">GUN GAME</button>
                 </div>
               </div>
               <div class="set-field" style="margin-bottom:0">
@@ -1286,6 +1322,7 @@
   <div id="crosshair" class="ch-glyph" data-style="cross"><span class="ch-v"></span><span class="ch-h"></span><span class="ch-dot"></span><span class="ch-ring"></span></div>
   <svg id="revolverChargeRing" viewBox="0 0 40 40" aria-hidden="true"><circle class="rc-bg" cx="20" cy="20" r="16"/><circle class="rc-arc" id="revolverChargeArc" cx="20" cy="20" r="16"/></svg>
   <div id="hitmarker"></div>
+  <div id="damageDirOverlay" aria-hidden="true"></div>
   <div id="centerMessage">RUN STARTED</div>
 </div>
 <div id="mobileControls" data-testid="mobile-controls" style="display:none" aria-hidden="true">
@@ -1296,6 +1333,7 @@
       <span class="mt-joy-tick right" aria-hidden="true"></span>
       <span class="mt-joy-tick bottom" aria-hidden="true"></span>
       <span class="mt-joy-tick left" aria-hidden="true"></span>
+      <span class="mt-sprint-badge" aria-hidden="true">SPRINT</span>
       <div id="mtJoyKnob" class="mt-joy-knob"></div>
     </div>
   </div>

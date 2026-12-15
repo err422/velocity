@@ -899,6 +899,16 @@
       : '';
     const camoMeta = resolveCamoDisplay(info.camoId);
     const wepName = resolveWeaponDisplay(info.weaponId);
+    const rawWepId = String(info.weaponId || '').toLowerCase();
+    const isMeleeKill = rawWepId === 'knife' || rawWepId === 'melee' || rawWepId === 'katana';
+    const isExplosiveKill = rawWepId === 'frag' || rawWepId === 'semtex' || rawWepId === 'c4' || rawWepId === 'thermite' || rawWepId === 'rpg' || rawWepId === 'nuke' || rawWepId === 'mgl';
+    const methodLabel = info.isSelfOrVoid
+      ? 'ELIMINATED'
+      : isMeleeKill
+        ? (rawWepId === 'katana' ? 'KATANA SLASH' : 'MELEE KNIFE')
+        : isExplosiveKill
+          ? 'EXPLOSIVE KILL'
+          : (info.headshot ? 'HEADSHOT' : 'ELIMINATION');
     const attachList = resolveAttachmentNames(info.attachments);
     const clanTagHtml = info.clanTag ? `<span class="kc-clan-tag">[${escapeHtml(info.clanTag)}]</span>` : '';
     const teamCls = info.attackerTeam === 'alpha' ? 'alpha' : (info.attackerTeam === 'bravo' ? 'bravo' : '');
@@ -913,7 +923,7 @@
           <div class="kc-card-overlay">
             <div class="kc-emblem">${emblem}</div>
             <div class="kc-card-identity">
-              <div class="kc-killed-by">${isFinal ? 'FINAL KILL BY' : 'KILLED BY'}</div>
+              <div class="kc-killed-by">${isFinal ? 'FINAL KILL BY' : 'KILLED BY'} · <span class="kc-method-pill">${escapeHtml(methodLabel)}</span></div>
               <div class="kc-killer-line">
                 <span class="kc-rank-tag">${escapeHtml(rankTag)}</span>
                 ${clanTagHtml}
@@ -1237,18 +1247,26 @@
     const inSlowMo = !meta.isSelfOrVoid && remainingToImpact <= slowWin;
     const rate = inSlowMo ? slowRate : 1.0;
 
+    const rawKillWep = String((meta && meta.weaponId) || '').toLowerCase();
+    const isMeleeKill = kcVmWeaponKind === 'knife' || rawKillWep === 'knife' || rawKillWep === 'melee' || rawKillWep === 'katana';
+    const isExplosiveKill = rawKillWep === 'frag' || rawKillWep === 'semtex' || rawKillWep === 'c4' || rawKillWep === 'thermite' || rawKillWep === 'nuke';
+
     if (replayTimeSec < clipEndSec) {
       replayTimeSec = Math.min(clipEndSec, replayTimeSec + stepDt * rate);
+      // Pre-impact melee windup & slash sweep so knife/katana kills visually swing across the screen!
+      if (isMeleeKill && remainingToImpact <= 0.16 && kcRecoilKick < 0.25) {
+        kcRecoilKick = Math.max(kcRecoilKick, 0.92);
+      }
     } else {
       if (!impactTriggered) {
         impactTriggered = true;
         hitmarkerTimer = isFinal ? 0.52 : 0.36;
         kcRecoilKick = 1.0;
-        kcSlideKick = 1.0;
-        kcFlashTimer = 0.07;
+        kcSlideKick = isMeleeKill ? 0 : 1.0;
+        kcFlashTimer = (isMeleeKill || isExplosiveKill) ? 0 : 0.07;
         if (hudHitmarkerEl) hudHitmarkerEl.classList.add('show');
         playImpactAudio();
-        if (!meta.isSelfOrVoid && root.CombatSystem && typeof root.CombatSystem.spawnTracer === 'function' && hasThree) {
+        if (!meta.isSelfOrVoid && !isMeleeKill && !isExplosiveKill && root.CombatSystem && typeof root.CombatSystem.spawnTracer === 'function' && hasThree) {
           const kf = sampleActorAt(clipFrames, meta.attackerUid, clipEndSec, meta.killerFallback);
           const vf = sampleActorAt(clipFrames, meta.victimUid, clipEndSec, meta.victimFallback);
           if (kf && vf) {
@@ -1261,10 +1279,12 @@
       postImpactSec += stepDt;
     }
 
-    // Replay recorded tracers crossed by replayTimeSec + sync 1P weapon kick & flash
+    // Replay recorded tracers crossed by replayTimeSec + sync 1P weapon kick & flash (never shoot bullets out of a knife!)
     while (nextTracerIdx < clipTracers.length && clipTracers[nextTracerIdx].t <= replayTimeSec) {
       const tr = clipTracers[nextTracerIdx++];
-      if (!tr.shooterUid || tr.shooterUid === meta.attackerUid) {
+      const isAttackerTracer = !tr.shooterUid || tr.shooterUid === meta.attackerUid;
+      if (isAttackerTracer && isMeleeKill) continue;
+      if (isAttackerTracer) {
         kcRecoilKick = Math.min(1, kcRecoilKick + 0.65);
         kcSlideKick = 1.0;
         kcFlashTimer = 0.055;

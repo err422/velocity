@@ -213,9 +213,9 @@ test('Nuketown graybox rework enforces tightened 118m x 78m footprint, widened 7
     const nuketownMeta = ArenaCatalog.getArenaMeta('arena_nuketown');
     const built = nuketownMeta.build({ collide: true, isPreview: true });
 
-    // Tightened 118m x 78m Velocity-calibrated bounds
-    assert.deepEqual(built.minimapBounds, { minX: -60, maxX: 60, minZ: -40, maxZ: 40 });
-    assert.equal(built.bound, 66);
+    // Expanded 118m x 95m 3-House Nuketown cul-de-sac bounds
+    assert.deepEqual(built.minimapBounds, { minX: -60, maxX: 60, minZ: -58, maxZ: 40 });
+    assert.equal(built.bound, 72);
 
     // 4 smooth wide underpass entry ramps (>= 7m wide, down to y = -5.0m) + 4 house staircases (2 interior + 2 exterior)
     const underpassRamps = ramps.filter((r) => Math.min(r.a[1], r.b[1]) <= -4.5 && r.width >= 7.0);

@@ -243,7 +243,7 @@ function closeServersPanel(){
 }
 
 function launchSoloArenaWarmup(mapId,modeOverride){
-  const mode=modeOverride==='ffa_4p'?'ffa_4p':(modeOverride==='tdm_5v5'?'tdm_5v5':hostSelectedMode);
+  const mode=(modeOverride==='ffa_4p'||modeOverride==='tdm_5v5'||modeOverride==='gun_game')?modeOverride:hostSelectedMode;
   const targetId=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.normalizeArenaId(mapId,'arena_nuketown'):(mapId||'arena_nuketown');
   const label=(typeof ArenaCatalog!=='undefined')?ArenaCatalog.getArenaName(targetId).toUpperCase():'ARENA';
   stopServersSubscription();
@@ -251,9 +251,11 @@ function launchSoloArenaWarmup(mapId,modeOverride){
   loadLevel(targetId,{keepSession:false,mode});
   inLevel=true;
   enter();
-  showToast(mode==='ffa_4p'
-    ?`${label} · FREE-FOR-ALL 4P — FIRST TO 15`
-    :`${label} · TEAM DEATHMATCH 5V5 — FIRST TO 30`);
+  showToast(mode==='gun_game'
+    ?`${label} · GUN GAME — 18-WEAPON LADDER`
+    :mode==='ffa_4p'
+      ?`${label} · FREE-FOR-ALL 4P — FIRST TO 15`
+      :`${label} · TEAM DEATHMATCH 5V5 — FIRST TO 30`);
 }
 
 async function handleHostDeploy(){

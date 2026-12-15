@@ -1347,13 +1347,20 @@
       }
       handling.strafeRoll += (targetStrafeRoll - handling.strafeRoll) * Math.min(1, dt * 10);
 
-      // One-Handed Upright Sprint, Dynamic Slide Cant, and Wallrun Brace envelopes (snappy smooth cancel on fire/ADS/reload!)
+      // One-Handed Upright Sprint, Dynamic Slide Cant, and Wallrun Brace envelopes
+      // Locked 1:1 to playerState.sprintRaise so the weapon NEVER points at the sky while walking or firing!
       const sprintBlocked = weaponAnim.reloadT < 1 || weaponAnim.boltT < 1
         || weaponAnim.shellReloadPhase !== 'none' || weaponAnim.revolverReloadPhase !== 'none'
         || handling.recZ > 0.008 || adsProgress > 0.04;
-      const wantTacSprint = isGround && !isSliding && !adsActive && !sprintBlocked && sp > 10.6;
-      const tacRate = wantTacSprint ? 9.5 : 17.5;
-      handling.tacSprintW += ((wantTacSprint ? 1 : 0) - handling.tacSprintW) * Math.min(1, dt * tacRate);
+      if (playerState && Number.isFinite(playerState.sprintRaise)) {
+        const targetRaise = (sprintBlocked || isSliding || adsActive) ? 0 : Math.max(0, Math.min(1, playerState.sprintRaise));
+        const syncRate = targetRaise > handling.tacSprintW ? 18.0 : 28.0;
+        handling.tacSprintW += (targetRaise - handling.tacSprintW) * Math.min(1, dt * syncRate);
+      } else {
+        const wantTacSprint = isGround && !isSliding && !adsActive && !sprintBlocked && Boolean(playerState && playerState.sprinting);
+        const tacRate = wantTacSprint ? 9.5 : 17.5;
+        handling.tacSprintW += ((wantTacSprint ? 1 : 0) - handling.tacSprintW) * Math.min(1, dt * tacRate);
+      }
       handling.slideCantW += ((isSliding ? 1 : 0) - handling.slideCantW) * Math.min(1, dt * 12.0);
       handling.wallBraceW += ((isWallrun ? 1 : 0) - handling.wallBraceW) * Math.min(1, dt * 10.0);
       if (isWallrun && playerState) {

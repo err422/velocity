@@ -48,7 +48,39 @@ const hudSlotEls=document.querySelectorAll('[data-hud-slot]');
 const hudScorestreakEl=$('hudScorestreak'),hudStreakKeyEl=$('hudStreakKey'),hudStreakNameEl=$('hudStreakName'),hudStreakPtsEl=$('hudStreakPts'),hudStreakFillEl=$('hudStreakFill');
 const hudKatanaEl=$('hudKatana'),hudKatanaDashEl=$('hudKatanaDash'),hudKatanaDeflectStateEl=$('hudKatanaDeflectState'),hudKatanaDeflectFillEl=$('hudKatanaDeflectFill');
 const nukeBannerEl=$('nukeBanner'),nukeTimerEl=$('nukeTimer'),nukeOwnerEl=$('nukeOwner'),nukeFlashEl=$('nukeFlash');
-const gauntletHudEl=$('gauntletHud'),hitmarkerEl=$('hitmarker'),damageVignetteEl=$('damageVignette'),chronoVignetteEl=$('chronoVignette');
+const gauntletHudEl=$('gauntletHud'),hitmarkerEl=$('hitmarker'),damageDirOverlayEl=$('damageDirOverlay'),damageVignetteEl=$('damageVignette'),chronoVignetteEl=$('chronoVignette');
+const activeDamageArcs=[];
+window.pushDamageArc=function(worldX,worldZ){
+  if(!damageDirOverlayEl||!Number.isFinite(worldX)||!Number.isFinite(worldZ))return;
+  const el=document.createElement('div');
+  el.className='dmg-arc';
+  damageDirOverlayEl.appendChild(el);
+  activeDamageArcs.push({x:worldX,z:worldZ,t:0.85,maxT:0.85,el});
+  while(activeDamageArcs.length>5){
+    const old=activeDamageArcs.shift();
+    if(old&&old.el&&old.el.parentNode)old.el.parentNode.removeChild(old.el);
+  }
+};
+window.updateDamageArcs=function(dt){
+  if(!activeDamageArcs.length||typeof player==='undefined'||!player)return;
+  const fwdX=-Math.sin(player.yaw),fwdZ=-Math.cos(player.yaw);
+  const rightX=Math.cos(player.yaw),rightZ=-Math.sin(player.yaw);
+  for(let i=activeDamageArcs.length-1;i>=0;i--){
+    const a=activeDamageArcs[i];
+    a.t-=dt;
+    if(a.t<=0){
+      if(a.el&&a.el.parentNode)a.el.parentNode.removeChild(a.el);
+      activeDamageArcs.splice(i,1);
+      continue;
+    }
+    const dx=a.x-player.pos.x,dz=a.z-player.pos.z;
+    const localFwd=dx*fwdX+dz*fwdZ;
+    const localRight=dx*rightX+dz*rightZ;
+    const deg=Math.atan2(localRight,localFwd)*(180/Math.PI);
+    a.el.style.transform=`translate(-50%,-50%) rotate(${deg.toFixed(1)}deg)`;
+    a.el.style.opacity=Math.min(1,(a.t/a.maxT)*1.25).toFixed(2);
+  }
+};
 const awpScopeOverlayEl=$('awpScopeOverlay'),scopeZoomTagEl=$('scopeZoomTag');
 const arenaTopBarEl=$('arenaTopBar'),arenaScoreLineEl=$('arenaScoreLine'),arenaSubLineEl=$('arenaSubLine');
 const arenaHpWrapEl=$('arenaHpWrap'),hpValEl=$('hpVal'),hpFillEl=$('hpFill');
@@ -365,11 +397,14 @@ function updateCombatHud(){
     const isCracked=Boolean(cs.hitmarkerArmorCracked&&!cs.hitmarkerKill);
     hitmarkerEl.classList.toggle('armor-hit',isArmorHit);
     hitmarkerEl.classList.toggle('armor-cracked',isCracked);
-    hitmarkerEl.style.setProperty('--hm-col',cs.hitmarkerKill?'#ff4b66':isArmorHit?'#38b6ff':cs.hitmarkerHeadshot?'#ff9b55':'#ffffff');
+    hitmarkerEl.classList.toggle('hm-kill',Boolean(cs.hitmarkerKill));
+    hitmarkerEl.classList.toggle('hm-hs',Boolean(cs.hitmarkerHeadshot&&!cs.hitmarkerKill));
+    hitmarkerEl.style.setProperty('--hm-col',cs.hitmarkerKill?'#ef4444':isArmorHit?'#38bdf8':cs.hitmarkerHeadshot?'#f5a623':'#ffffff');
   }else if(hitmarkerEl.style.opacity!=='0'){
     hitmarkerEl.style.opacity='0';
-    hitmarkerEl.classList.remove('armor-hit','armor-cracked');
+    hitmarkerEl.classList.remove('armor-hit','armor-cracked','hm-kill','hm-hs');
   }
+  if(typeof window.updateDamageArcs==='function')window.updateDamageArcs(0.016);
   const dmgOp=cs.damageFlashTimer>0?Math.min(1,cs.damageFlashTimer/0.26):0;
   const dmgStr=dmgOp>0.01?dmgOp.toFixed(2):'0';
   if(damageVignetteEl.style.opacity!==dmgStr)damageVignetteEl.style.opacity=dmgStr;
@@ -530,13 +565,21 @@ function renderKillFeed(entries){
   killFeedEl.textContent='';
   for(const e of entries){
     const row=document.createElement('div');
-    row.className='kf-row'+(e.headshot?' hs':'');
+    const wepStr=String(e.weapon||'').toUpperCase();
+    const isMelee=wepStr.includes('KNIFE')||wepStr.includes('MELEE')||wepStr.includes('KATANA');
+    row.className='kf-row'+(e.headshot?' hs':'')+(isMelee?' melee':'');
+    const killerEl=document.createElement('span');
+    killerEl.className='kf-killer';
+    killerEl.textContent=e.killer;
     const wep=document.createElement('span');
     wep.className='kf-wep';
-    wep.textContent=e.headshot?`[${e.weapon} ★HS]`:`[${e.weapon}]`;
-    row.appendChild(document.createTextNode(e.killer));
+    wep.textContent=e.headshot?`${wepStr} ⊕ HS`:isMelee?`⚔ ${wepStr}`:wepStr;
+    const victimEl=document.createElement('span');
+    victimEl.className='kf-victim';
+    victimEl.textContent=e.victim;
+    row.appendChild(killerEl);
     row.appendChild(wep);
-    row.appendChild(document.createTextNode(e.victim));
+    row.appendChild(victimEl);
     killFeedEl.appendChild(row);
   }
 }

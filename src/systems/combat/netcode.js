@@ -18,6 +18,33 @@
   const TDM_MAX_HUMANS = 4;
   const TDM_RESPAWN_SEC = 4.2;
   const FFA_WIN_KILLS = 15;
+  const GUN_GAME_LADDER = Object.freeze([
+    'pistol', 'usps', 'g18', 'akimbo', 'deagle', 'revolver',
+    'smg', 'mp7', 'shotgun', 'sawedoff', 'leverslug',
+    'rifle', 'famas', 'honeybadger', 'scar', 'dmr', 'scout', 'katana'
+  ]);
+  const GUN_GAME_WIN_TIERS = GUN_GAME_LADDER.length;
+
+  function applyGunGameLocalWeapon(tierIdx) {
+    if (!root.CombatSystem || typeof root.CombatSystem.applyLoadout !== 'function') return;
+    const clamped = Math.max(0, Math.min(GUN_GAME_LADDER.length - 1, Math.floor(Number(tierIdx) || 0)));
+    const wepId = GUN_GAME_LADDER[clamped];
+    const syntheticLoadout = {
+      name: `GUN GAME TIER ${clamped + 1}`,
+      primary: { weaponId: wepId, attachments: {} },
+      secondary: { weaponId: 'pistol', attachments: {} },
+      scorestreak: 'uav'
+    };
+    try {
+      root.CombatSystem.applyLoadout(syntheticLoadout, root.activeInventory || null);
+      if (typeof root.CombatSystem.switchSlot === 'function') {
+        root.CombatSystem.switchSlot('primary', true);
+      }
+      if (typeof root.CombatSystem.resetAmmo === 'function') {
+        root.CombatSystem.resetAmmo();
+      }
+    } catch (_) {}
+  }
   const FFA_TARGET_PLAYERS = 4;
   const FFA_MAX_HUMANS = 4;
   const FFA_RESPAWN_SEC = 4.2;
@@ -54,6 +81,7 @@
   }
 
   function normalizeMode(mode) {
+    if (mode === 'gun_game') return 'gun_game';
     return mode === 'ffa_4p' ? 'ffa_4p' : 'tdm_5v5';
   }
 
@@ -1102,7 +1130,17 @@
     state.freezeTimer = 0;
     state.statusText = state.mode === 'tdm_5v5'
       ? `TEAM DEATHMATCH 5V5 · FIRST TO ${TDM_WIN_KILLS}`
-      : `FFA ARENA · FIRST TO ${FFA_WIN_KILLS}`;
+      : state.mode === 'gun_game'
+        ? `GUN GAME · ${GUN_GAME_WIN_TIERS}-WEAPON LADDER`
+        : `FFA ARENA · FIRST TO ${FFA_WIN_KILLS}`;
+
+    if (state.mode === 'gun_game') {
+      for (const pl of state.players.values()) {
+        pl.gunTier = 0;
+        pl.score = 0;
+      }
+      applyGunGameLocalWeapon(0);
+    }
 
     if (typeof callbacks.onLocalRespawn === 'function') {
       callbacks.onLocalRespawn(mySpawn, false);
@@ -1112,6 +1150,8 @@
       const localRec = state.players.get(state.localUid);
       const teamLabel = localRec && localRec.team === 'bravo' ? 'BRAVO SQUAD' : 'ALPHA SQUAD';
       showBanner('TEAM DEATHMATCH', `${teamLabel} · FIRST TO ${TDM_WIN_KILLS} KILLS`, 2200);
+    } else if (state.mode === 'gun_game') {
+      showBanner('GUN GAME LIVE', `18-WEAPON LADDER · TIER 1/${GUN_GAME_WIN_TIERS} · MELEE DEMOTES`, 2400);
     } else {
       showBanner('FREE-FOR-ALL LIVE', `FIRST TO ${FFA_WIN_KILLS} KILLS WINS`, 2200);
     }
@@ -1599,6 +1639,16 @@
       return;
     }
 
+    if (state.mode === 'gun_game') {
+      if (roundWinner && (roundWinner.gunTier || 0) >= GUN_GAME_WIN_TIERS) {
+        state.finalKill = killInfo || state.finalKill;
+        hostBeginMapVote(roundWinner.uid, roundWinner.name, '');
+      } else {
+        hostScheduleRespawn(victimUid);
+      }
+      return;
+    }
+
     // FFA 4P: first to 15 kills
     const ffaEval = root.CombatSystem
       ? root.CombatSystem.evaluateFfaScoreboard(Object.fromEntries(state.players), FFA_WIN_KILLS)
@@ -1720,7 +1770,28 @@
         isSurvivor = attacker.hp > 0 && attacker.hp <= 30;
 
         attacker.kills += 1;
-        attacker.score = attacker.kills;
+        if (state.mode === 'gun_game') {
+          const rawSlot = String(slot || '').toLowerCase();
+          const isHumiliationMelee = (rawSlot === 'knife' || rawSlot === 'melee') && (attacker.gunTier || 0) < (GUN_GAME_WIN_TIERS - 1);
+          if (isHumiliationMelee && victim && (victim.gunTier || 0) > 0) {
+            victim.gunTier = Math.max(0, (victim.gunTier || 0) - 1);
+            victim.score = victim.gunTier;
+            if (victim.uid === state.localUid) {
+              applyGunGameLocalWeapon(victim.gunTier);
+              showBanner('HUMILIATED!', `DEMOTED TO TIER ${victim.gunTier + 1}/${GUN_GAME_WIN_TIERS}`, 1800);
+            }
+          }
+          attacker.gunTier = (attacker.gunTier || 0) + 1;
+          attacker.score = attacker.gunTier;
+          if (attacker.uid === state.localUid && attacker.gunTier < GUN_GAME_WIN_TIERS) {
+            applyGunGameLocalWeapon(attacker.gunTier);
+            const nextId = GUN_GAME_LADDER[attacker.gunTier];
+            const nextLabel = KILLFEED_WEAPON_NAMES[nextId] || nextId.toUpperCase();
+            showBanner(`TIER ${attacker.gunTier + 1} / ${GUN_GAME_WIN_TIERS}`, `NEXT WEAPON: ${nextLabel}`, 1400);
+          }
+        } else {
+          attacker.score = attacker.kills;
+        }
         attacker.currentStreak = (Number(attacker.currentStreak) || 0) + 1;
         attacker.deathsSinceLastKill = 0;
         attacker.lastKillVictimTeam = victim.team || '';
@@ -2599,6 +2670,9 @@
         const localRec = state.players.get(state.localUid);
         const teamLabel = localRec && localRec.team === 'bravo' ? 'BRAVO SQUAD' : 'ALPHA SQUAD';
         showBanner('TEAM DEATHMATCH', `${teamLabel} · FIRST TO ${TDM_WIN_KILLS} KILLS`, 2200);
+      } else if (state.mode === 'gun_game') {
+        applyGunGameLocalWeapon(0);
+        showBanner('GUN GAME LIVE', `18-WEAPON LADDER · TIER 1/${GUN_GAME_WIN_TIERS}`, 2400);
       } else {
         showBanner('FREE-FOR-ALL LIVE', `FIRST TO ${FFA_WIN_KILLS} KILLS WINS`, 2200);
       }
@@ -3475,7 +3549,7 @@
       localHp: Math.round(state.localHp),
       localAlive: state.localAlive,
       teamScores: { ...state.teamScores },
-      winTarget: state.mode === 'tdm_5v5' ? TDM_WIN_KILLS : FFA_WIN_KILLS,
+      winTarget: state.mode === 'tdm_5v5' ? TDM_WIN_KILLS : (state.mode === 'gun_game' ? GUN_GAME_WIN_TIERS : FFA_WIN_KILLS),
       matchElapsedSec: state.matchElapsedSec,
       lobbyTargetSr: state.lobbyTargetSr,
       matchWinnerUid: state.matchWinnerUid,
@@ -3606,6 +3680,8 @@
     TDM_TARGET_PLAYERS,
     TDM_MAX_HUMANS,
     FFA_WIN_KILLS,
+    GUN_GAME_LADDER,
+    GUN_GAME_WIN_TIERS,
     FFA_TARGET_PLAYERS,
     setCallbacks: (cbs) => Object.assign(callbacks, cbs || {}),
     setArenaSpawns,

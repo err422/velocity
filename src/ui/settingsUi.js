@@ -184,6 +184,12 @@ function renderSettingsPanel(){
   setSensVal.textContent=s.sensitivity.toFixed(2)+'×';
   setInvertOff.classList.toggle('active',!s.invertY);
   setInvertOn.classList.toggle('active',!!s.invertY);
+  const sHold=$('setSprintHold'),sToggle=$('setSprintToggle');
+  if(sHold&&sToggle){
+    const isTog=s.sprintMode==='toggle';
+    sHold.classList.toggle('active',!isTog);
+    sToggle.classList.toggle('active',isTog);
+  }
   setFovRange.value=String(s.baseFov);
   setFovVal.textContent=s.baseFov+'°';
   const vm=s.viewmodel||VelocitySettings.DEFAULT_VIEWMODEL;

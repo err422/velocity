@@ -2,9 +2,76 @@
 // ---------- state ----------
 let SPAWN=V3(0,0,-83),SPAWN_YAW=Math.PI;
 const player={pos:SPAWN.clone(),prev:SPAWN.clone(),vel:V3(),yaw:Math.PI,pitch:0,grounded:false,low:false,
+  sprinting:false,sprintToggled:false,sprintRaise:0,sprintFireBuffer:0,sprintFirePending:null,
+  vaulting:false,vaultT:0,vaultDur:0.22,vaultStart:V3(),vaultEnd:V3(),vaultCd:0,
   wallrun:false,wallN:V3(),wallTimer:0,wallCd:0,noGround:0,slideCd:0,grapple:null,grappleSolid:null,grappleLine:null,
   surfing:false,surfN:V3(),surfGrace:0,surfTime:0,
   runStarted:false,runTime:0,gate:0,splits:[],cp:null,best:0,eye:CFG.eyeStand,roll:0};
+const _vaultRayOrigin=V3(),_vaultRayDir=V3();
+function tryStartVault(fwdX,fwdZ){
+  const p=player;
+  if(p.vaulting||p.vaultCd>0||p.wallrun||p.surfing||p.grapple||!solidMeshes||!solidMeshes.length)return false;
+  if(isDedicatedSurfMap())return false;
+  const fLen=Math.hypot(fwdX,fwdZ);
+  if(fLen<0.01)return false;
+  const dx=fwdX/fLen,dz=fwdZ/fLen;
+  // 1. Check for a waist/chest-height obstacle directly ahead
+  _vaultRayOrigin.set(p.pos.x,p.pos.y+0.92,p.pos.z);
+  _vaultRayDir.set(dx,0,dz);
+  raycaster.set(_vaultRayOrigin,_vaultRayDir);
+  raycaster.far=1.18;
+  const rawFwd=typeof fastRaycastSolids==='function'?fastRaycastSolids(raycaster,solidMeshes):raycaster.intersectObjects(solidMeshes,false);
+  const hitFwd=rawFwd.find(h=>h.object&&h.object.visible!==false&&!(h.object.userData&&h.object.userData.disabled));
+  if(!hitFwd)return false;
+  // 2. Probe straight down just past the ledge lip to find a walkable top surface
+  const probeX=hitFwd.point.x+dx*0.46;
+  const probeZ=hitFwd.point.z+dz*0.46;
+  const maxStepH=2.25;
+  const minStepH=0.52;
+  _vaultRayOrigin.set(probeX,p.pos.y+maxStepH+0.35,probeZ);
+  _vaultRayDir.set(0,-1,0);
+  raycaster.set(_vaultRayOrigin,_vaultRayDir);
+  raycaster.far=maxStepH+0.35-minStepH+0.1;
+  const rawTop=typeof fastRaycastSolids==='function'?fastRaycastSolids(raycaster,solidMeshes):raycaster.intersectObjects(solidMeshes,false);
+  const hitTop=rawTop.find(h=>h.object&&h.object.visible!==false&&!(h.object.userData&&h.object.userData.disabled)&&h.face&&h.face.normal);
+  if(!hitTop)return false;
+  const topY=hitTop.point.y;
+  const climbH=topY-p.pos.y;
+  if(climbH<minStepH||climbH>maxStepH)return false;
+  // 3. Ensure clear standing headroom on top of the ledge
+  _vaultRayOrigin.set(probeX,topY+0.15,probeZ);
+  _vaultRayDir.set(0,1,0);
+  raycaster.set(_vaultRayOrigin,_vaultRayDir);
+  raycaster.far=1.78;
+  const rawHead=typeof fastRaycastSolids==='function'?fastRaycastSolids(raycaster,solidMeshes):raycaster.intersectObjects(solidMeshes,false);
+  const hitHead=rawHead.find(h=>h.object&&h.object.visible!==false&&!(h.object.userData&&h.object.userData.disabled));
+  if(hitHead)return false;
+  // Launch crisp CoD-style mantle arc!
+  p.vaulting=true;
+  p.vaultT=0;
+  p.vaultDur=0.17+Math.min(0.11,climbH*0.048);
+  p.vaultStart.copy(p.pos);
+  p.vaultEnd.set(probeX,topY+0.04,probeZ);
+  p.vaultCd=0.36;
+  p.low=false;
+  p.sprinting=false;
+  p.sprintToggled=false;
+  p.grounded=false;
+  p.vel.set(dx*6.2,0,dz*6.2);
+  jumpBuffer=0;
+  return true;
+}
+function getSprintToFireSec(cst){
+  if(!cst)return 0.15;
+  if(cst.activeSlot==='melee'||cst.isKatana)return 0.06;
+  const cat=String(cst.category||cst.archetype||'').toLowerCase();
+  const id=String(cst.weaponId||'').toLowerCase();
+  if(cat.includes('pistol')||cat.includes('handgun')||cst.activeSlot==='secondary'||id.includes('deagle')||id.includes('revolver')||id.includes('usp')||id.includes('g18')||id.includes('akimbo'))return 0.105;
+  if(cat.includes('smg')||cat.includes('shotgun')||id.includes('vector')||id.includes('mp5')||id.includes('p90')||id.includes('m870')||id.includes('spas')||id.includes('aa12'))return 0.125;
+  if(cat.includes('sniper')||cat.includes('lmg')||cat.includes('launcher')||cat.includes('heavy')||id.includes('awp')||id.includes('scout')||id.includes('minigun')||id.includes('rpg')||id.includes('rail'))return 0.22;
+  return 0.165;
+}
+window.getSprintToFireSec=getSprintToFireSec;
 const contact={ground:false,groundSolid:null,wall:false,surf:false,gn:V3(),wn:V3(),sn:V3()};
 const WORLD_CLOCK_OFFSET=Date.now()*0.001-performance.now()*0.001;
 function getSyncedWorldTimeSec(perfMs){
@@ -68,7 +135,7 @@ function respawnAtSpawn(sp,refillAmmo){
   }
   p.vel.set(0,0,0);
   p.pitch=0;
-  p.grapple=null;p.grappleSolid=null;p.grounded=false;p.low=false;p.wallrun=false;p.wallTimer=0;
+  p.grapple=null;p.grappleSolid=null;p.grounded=false;p.low=false;p.sprinting=false;p.sprintToggled=false;p.sprintRaise=0;p.sprintFireBuffer=0;p.sprintFirePending=null;p.vaulting=false;p.vaultT=0;p.vaultCd=0;p.wallrun=false;p.wallTimer=0;
   p.surfing=false;p.surfGrace=0;
   if(typeof window.applyPendingLoadoutIfAny==='function')window.applyPendingLoadoutIfAny();
   if(refillAmmo&&window.CombatSystem){
@@ -127,7 +194,7 @@ function burst(){
 function resetPlayer(){
   const p=player;
   p.pos.copy(SPAWN);p.prev.copy(SPAWN);p.vel.set(0,0,0);p.yaw=SPAWN_YAW;p.pitch=0;
-  p.grapple=null;p.grappleSolid=null;p.grounded=false;p.low=false;p.wallrun=false;p.wallTimer=0;
+  p.grapple=null;p.grappleSolid=null;p.grounded=false;p.low=false;p.sprinting=false;p.sprintToggled=false;p.sprintRaise=0;p.sprintFireBuffer=0;p.sprintFirePending=null;p.vaulting=false;p.vaultT=0;p.vaultCd=0;p.wallrun=false;p.wallTimer=0;
   p.surfing=false;p.surfGrace=0;p.surfTime=0;
   p.runStarted=false;p.runTime=0;p.gate=0;p.cp=null;p.splits=[];ghostRecorder=null;
   boosterCd=0;teleCd=0;
@@ -268,23 +335,39 @@ function step(dt,worldTimeSec){
 
   jumpBuffer=Math.max(0,jumpBuffer-dt);coyote=Math.max(0,coyote-moveDt);burstCd=Math.max(0,burstCd-dt);padCd=Math.max(0,padCd-dt);
   boosterCd=Math.max(0,boosterCd-dt);teleCd=Math.max(0,teleCd-dt);
-  p.slideCd=Math.max(0,p.slideCd-dt);p.wallCd=Math.max(0,p.wallCd-dt);p.noGround=Math.max(0,p.noGround-moveDt);
+  p.slideCd=Math.max(0,p.slideCd-dt);p.wallCd=Math.max(0,p.wallCd-dt);p.vaultCd=Math.max(0,p.vaultCd-dt);p.noGround=Math.max(0,p.noGround-moveDt);
   p.surfGrace=Math.max(0,p.surfGrace-moveDt);
 
-  // Full-auto firing (ARs, SMGs, G-18 Auto, M-134 Minigun) & rapid Fan-the-Hammer hold (R-88 Revolver)
+  // Full-auto firing & buffered Sprint-to-Fire release (lowers weapon before firing!)
   const fireBlocked=typeof isCombatFireBlocked==='function'?isCombatFireBlocked():isArenaBlocked();
-  if(window.CombatSystem&&!fireBlocked){
-    const cst=window.CombatSystem.getState();
+  const cstNow=window.CombatSystem?window.CombatSystem.getState():null;
+  const stfSec=getSprintToFireSec(cstNow);
+  if(p.sprintFireBuffer>0)p.sprintFireBuffer=Math.max(0,p.sprintFireBuffer-dt);
+  if(window.CombatSystem&&!fireBlocked&&cstNow){
     const fireHeld=isActionDown('fire');
-    if(typeof window.CombatSystem.setMinigunHeld==='function'){
-      window.CombatSystem.setMinigunHeld(fireHeld&&cst.isScorestreak&&cst.weaponId==='minigun'&&!fireBlocked);
+    const altHeld=isActionDown('altFire');
+    if(fireHeld||altHeld){
+      p.sprinting=false;
+      p.sprintToggled=false;
     }
-    if(fireHeld&&cst.auto){
+    if(typeof window.CombatSystem.setMinigunHeld==='function'){
+      window.CombatSystem.setMinigunHeld(fireHeld&&p.sprintRaise<=0.12&&cstNow.isScorestreak&&cstNow.weaponId==='minigun'&&!fireBlocked);
+    }
+    if(p.sprintRaise<=0.12&&p.sprintFireBuffer>0&&p.sprintFirePending){
+      const pend=p.sprintFirePending;
+      p.sprintFireBuffer=0;
+      p.sprintFirePending=null;
+      performFire(pend.heavy,pend.extraOpts);
+    }
+    if(fireHeld&&cstNow.auto){
       performFire(false);
     }
-    if(isActionDown('altFire')&&cst.altFireMode==='fan'){
+    if(altHeld&&cstNow.altFireMode==='fan'){
       performFire(false,{fanFire:true});
     }
+  }else{
+    p.sprintFireBuffer=0;
+    p.sprintFirePending=null;
   }
 
   // Freeze player movement during round countdown, halftime, match over, or death spectating
@@ -301,11 +384,12 @@ function step(dt,worldTimeSec){
   // Full Gunsmith Weight System (Melee ALWAYS preserves pure 1.00x surf & ground baseline!)
   const mob=window.CombatSystem?window.CombatSystem.getActiveMobilityProfile():{mobilityMult:1,surfAirMult:1,adsMoveMult:1,adsProgress:0};
   const adsWalkScale=1+(mob.adsMoveMult-1)*(mob.adsProgress||0);
-  const effGroundSpeed=C.groundSpeed*mob.mobilityMult*adsWalkScale;
 
   // Wish direction (keyboard + analog mobile thumbstick)
   const sy=Math.sin(p.yaw),cy=Math.cos(p.yaw);wish.set(0,0,0);
-  if(isActionDown('forward')){wish.x-=sy;wish.z-=cy;}if(isActionDown('back')){wish.x+=sy;wish.z+=cy;}
+  const fwdHeld=isActionDown('forward');
+  const backHeld=isActionDown('back');
+  if(fwdHeld){wish.x-=sy;wish.z-=cy;}if(backHeld){wish.x+=sy;wish.z+=cy;}
   if(isActionDown('right')){wish.x+=cy;wish.z-=sy;}if(isActionDown('left')){wish.x-=cy;wish.z+=sy;}
   const mAxis=(window.MobileControls&&typeof window.MobileControls.getMoveAxis==='function')?window.MobileControls.getMoveAxis():null;
   if(mAxis&&mAxis.mag>0.01){
@@ -317,10 +401,63 @@ function step(dt,worldTimeSec){
   // Stance (can't stand up under a low ceiling) and slide entry boost
   const wasLow=p.low,wantLow=isActionDown('slide');
   if(wantLow)p.low=true;else if(p.low&&!headBlocked())p.low=false;
+
+  // Proper Sprint state (Hold or Toggle in Settings + Mobile sprintLock)
+  const sprintMode=(typeof getSettings==='function'&&getSettings().sprintMode==='toggle')?'toggle':'hold';
+  const movingForward=(fwdHeld&&!backHeld)||Boolean(mAxis&&mAxis.y>0.55);
+  const mobileSprint=Boolean(mAxis&&mAxis.sprintLock);
+  const sprintInputActive=sprintMode==='toggle'?(p.sprintToggled||mobileSprint):(isActionDown('sprint')||mobileSprint);
+  const combatBlockingSprint=Boolean(
+    (mob.adsProgress||0)>0.04
+    || isActionDown('fire')
+    || isActionDown('altFire')
+    || p.sprintFireBuffer>0
+    || (cstNow&&(cstNow.reloading||cstNow.plating||cstNow.charging))
+  );
+  if(!movingForward||p.low||combatBlockingSprint){
+    p.sprinting=false;
+    if(!movingForward||combatBlockingSprint)p.sprintToggled=false;
+  }else{
+    p.sprinting=Boolean(p.grounded&&sprintInputActive&&!p.wallrun&&!p.surfing);
+  }
+
+  // Smooth Sprint-to-Fire weapon raise/lower envelope (1:1 synced with Viewmodel & fire gate!)
+  if(p.sprinting){
+    p.sprintRaise=Math.min(1,p.sprintRaise+dt/0.16);
+  }else{
+    const lowerSec=Math.max(0.05,p.low?stfSec*0.65:stfSec);
+    p.sprintRaise=Math.max(0,p.sprintRaise-dt/lowerSec);
+  }
+
+  const walkMult=0.78;
+  const sprintMult=1.22;
+  const stanceSpeedMult=p.sprinting?sprintMult:walkMult;
+  const effGroundSpeed=C.groundSpeed*stanceSpeedMult*mob.mobilityMult*adsWalkScale;
+  const effGroundAccel=p.sprinting?(C.groundAccel*1.25):C.groundAccel;
   let grounded=p.grounded;
   if(p.low&&!wasLow&&grounded&&p.slideCd<=0&&Math.hypot(v.x,v.z)>C.slideMinSpeed){v.x*=C.slideBoost;v.z*=C.slideBoost;p.slideCd=C.slideBoostCooldown;}
 
-  // Jump (ground / coyote / auto-hop), else wall jump. Jumping before friction = bunny hop.
+  // Active Ledge Vault / Mantle arc (smooth upward lift then forward step-over)
+  if(p.vaulting){
+    p.vaultT=Math.min(1,p.vaultT+moveDt/Math.max(0.08,p.vaultDur));
+    const u=p.vaultT;
+    const easeY=1-Math.pow(1-u,3); // fast vertical hoist first so feet clear the ledge lip
+    const easeXZ=u*u*(3-2*u);      // smooth forward step onto the surface
+    p.pos.x=p.vaultStart.x+(p.vaultEnd.x-p.vaultStart.x)*easeXZ;
+    p.pos.y=p.vaultStart.y+(p.vaultEnd.y-p.vaultStart.y)*easeY;
+    p.pos.z=p.vaultStart.z+(p.vaultEnd.z-p.vaultStart.z)*easeXZ;
+    p.sprintRaise=Math.max(0,p.sprintRaise-dt*6.5);
+    if(p.vaultT>=1){
+      p.vaulting=false;
+      p.grounded=true;
+    }
+    return;
+  }
+
+  // Jump (ground / coyote / auto-hop), ledge vault/mantle, else wall jump.
+  if((jumpBuffer>0||isActionDown('jump'))&&movingForward&&!p.low&&tryStartVault(-sy,-cy)){
+    return;
+  }
   if((jumpBuffer>0||(C.autoHop&&isActionDown('jump')))&&(grounded||coyote>0)){
     v.y=Math.max(v.y,0)+C.jumpSpeed;grounded=false;coyote=0;jumpBuffer=0;p.noGround=.08;
   }else if(jumpBuffer>0&&p.wallrun){
@@ -342,7 +479,7 @@ function step(dt,worldTimeSec){
     if(hasWish){
       if(fast)accelerate(wish,C.airWishCap,C.airAccel,moveDt,effGroundSpeed);       // carve while sliding
       else if(p.low)accelerate(wish,effGroundSpeed*.5,C.slideAccel,moveDt);         // slow crouch-walk
-      else accelerate(wish,effGroundSpeed,C.groundAccel,moveDt);
+      else accelerate(wish,effGroundSpeed,effGroundAccel,moveDt);
     }
     // Speed-boost conveyor belt carry & boosted directional slide surge (Terminal baggage & sorting tunnels)
     if(conv){

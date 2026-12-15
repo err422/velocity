@@ -11,12 +11,14 @@
   const CROSSHAIR_STYLES = Object.freeze(['cross', 'dot', 'cross-dot', 'circle', 'none']);
   const CROSSHAIR_COLORS = Object.freeze(['#c9f8ff', '#ffffff', '#7dff8b', '#ff9b55', '#ff5e8a']);
   const GRAPHICS_QUALITIES = Object.freeze(['auto', 'low', 'medium', 'high']);
+  const SPRINT_MODES = Object.freeze(['hold', 'toggle']);
 
   const ACTIONS = Object.freeze([
     { id: 'forward', label: 'Move Forward', group: 'Movement' },
     { id: 'back', label: 'Move Back', group: 'Movement' },
     { id: 'left', label: 'Strafe Left', group: 'Movement' },
     { id: 'right', label: 'Strafe Right', group: 'Movement' },
+    { id: 'sprint', label: 'Sprint', group: 'Movement' },
     { id: 'jump', label: 'Jump / Wall Jump', group: 'Movement' },
     { id: 'slide', label: 'Slide / Crouch', group: 'Movement' },
     { id: 'grapple', label: 'Grapple / Release', group: 'Abilities' },
@@ -44,8 +46,9 @@
     back: 'KeyS',
     left: 'KeyA',
     right: 'KeyD',
+    sprint: 'ShiftLeft',
     jump: 'Space',
-    slide: 'ShiftLeft',
+    slide: 'KeyC',
     grapple: 'KeyE',
     burst: 'KeyQ',
     fire: 'Mouse0',
@@ -59,7 +62,7 @@
     tactical: 'KeyX',
     plate: 'KeyV',
     restart: 'KeyT',
-    checkpoint: 'KeyC',
+    checkpoint: 'KeyZ',
     ghost: 'KeyB',
     inspect: 'KeyF'
   });
@@ -81,6 +84,7 @@
     displayName: '',
     sensitivity: 1.0,
     invertY: false,
+    sprintMode: 'hold',
     baseFov: 85,
     graphicsQuality: 'auto',
     showFps: true,
@@ -196,7 +200,12 @@
     // Migrate the previous built-in defaults so existing players receive the updated layout.
     if (rawKb.reload === 'KeyC') rawKb.reload = 'KeyR';
     if (rawKb.restart === 'KeyR') rawKb.restart = 'KeyT';
-    if (rawKb.checkpoint === 'KeyT') rawKb.checkpoint = 'KeyC';
+    if (rawKb.checkpoint === 'KeyT') rawKb.checkpoint = 'KeyZ';
+    if (!rawKb.sprint && rawKb.slide === 'ShiftLeft') {
+      rawKb.sprint = 'ShiftLeft';
+      rawKb.slide = 'KeyC';
+      if (rawKb.checkpoint === 'KeyC') rawKb.checkpoint = 'KeyZ';
+    }
     if (!rawKb.lethal && rawKb.ghost === 'KeyG') {
       rawKb.ghost = 'KeyB';
       rawKb.lethal = 'KeyG';
@@ -237,12 +246,15 @@
     const vmFov = Math.round(clampNum(rawVm.fov, 54, 72, DEFAULT_VIEWMODEL.fov));
     const rawGfx = typeof src.graphicsQuality === 'string' ? src.graphicsQuality.toLowerCase() : '';
     const graphicsQuality = GRAPHICS_QUALITIES.includes(rawGfx) ? rawGfx : DEFAULT_SETTINGS.graphicsQuality;
+    const rawSprintMode = typeof src.sprintMode === 'string' ? src.sprintMode.toLowerCase() : '';
+    const sprintMode = SPRINT_MODES.includes(rawSprintMode) ? rawSprintMode : DEFAULT_SETTINGS.sprintMode;
     const showFps = src.showFps === undefined ? DEFAULT_SETTINGS.showFps : Boolean(src.showFps);
 
     return {
       displayName,
       sensitivity: sens,
       invertY,
+      sprintMode,
       baseFov,
       graphicsQuality,
       showFps,
@@ -334,6 +346,7 @@
         back: clean.keybinds.back,
         left: clean.keybinds.left,
         right: clean.keybinds.right,
+        sprint: clean.keybinds.sprint,
         jump: clean.keybinds.jump,
         slide: clean.keybinds.slide,
         grapple: clean.keybinds.grapple,

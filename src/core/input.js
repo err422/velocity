@@ -2,7 +2,7 @@
 // ---------- input ----------
 function getSettings(){
   if(window.activeSettings)return window.activeSettings;
-  return window.VelocitySettings?VelocitySettings.DEFAULT_SETTINGS:{sensitivity:1,invertY:false,baseFov:85,keybinds:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',jump:'Space',slide:'ShiftLeft',grapple:'KeyE',burst:'KeyQ',restart:'KeyT',checkpoint:'KeyC',ghost:'KeyB',inspect:'KeyF',fire:'Mouse0',altFire:'Mouse2',reload:'KeyR',slotRifle:'Digit1',slotAwp:'Digit2',slotDeagle:'Digit3',slotKnife:'Digit4',lethal:'KeyG',tactical:'KeyX',plate:'KeyV'}};
+  return window.VelocitySettings?VelocitySettings.DEFAULT_SETTINGS:{sensitivity:1,invertY:false,sprintMode:'hold',baseFov:85,keybinds:{forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',jump:'Space',slide:'KeyC',grapple:'KeyE',burst:'KeyQ',restart:'KeyT',checkpoint:'KeyZ',ghost:'KeyB',inspect:'KeyF',fire:'Mouse0',altFire:'Mouse2',reload:'KeyR',slotRifle:'Digit1',slotAwp:'Digit2',slotDeagle:'Digit3',slotKnife:'Digit4',lethal:'KeyG',tactical:'KeyX',plate:'KeyV'}};
 }
 const mobileHeldActions={fire:false,altFire:false,jump:false,slide:false};
 function isActionDown(action){
@@ -114,6 +114,18 @@ function isCombatFireBlocked(){
 function performFire(heavy,extraOpts){
   if(!window.CombatSystem||!isActivePlay()||isCombatFireBlocked())return null;
   const p=player;
+  // Cancel sprint immediately on fire attempt and wait for weapon to lower before shooting!
+  p.sprinting=false;
+  p.sprintToggled=false;
+  const cst=window.CombatSystem.getState();
+  const isBurst=Boolean(extraOpts&&extraOpts.isBurstFollowup);
+  const isMelee=Boolean(cst&&(cst.activeSlot==='melee'||cst.isKatana));
+  if(!isBurst&&!isMelee&&p.sprintRaise>0.12){
+    const stf=typeof window.getSprintToFireSec==='function'?window.getSprintToFireSec(cst):0.16;
+    p.sprintFireBuffer=Math.max(p.sprintFireBuffer||0,stf+0.08);
+    p.sprintFirePending={heavy:!!heavy,extraOpts:extraOpts||null};
+    return {fired:false,reason:'sprint_to_fire'};
+  }
   const cp=Math.cos(p.pitch);
   const dir=V3(-Math.sin(p.yaw)*cp,Math.sin(p.pitch),-Math.cos(p.yaw)*cp);
   const origin=V3(p.pos.x,p.pos.y+p.eye,p.pos.z);
@@ -165,6 +177,9 @@ function tryActivateScorestreakInput(){
 function triggerBoundToken(token,repeat){
   const kb=getSettings().keybinds;
   if(token===kb.jump)jumpBuffer=CFG.jumpBuffer;
+  if(token===kb.sprint&&!repeat&&getSettings().sprintMode==='toggle'){
+    player.sprintToggled=!player.sprintToggled;
+  }
   if(!isActivePlay())return;
   const ns=window.NetcodeSystem?window.NetcodeSystem.getState():null;
 
@@ -226,8 +241,10 @@ function triggerBoundToken(token,repeat){
   if(token===kb.slotAwp&&!repeat&&window.CombatSystem)window.CombatSystem.switchSlot('secondary');
   if(token===kb.slotDeagle&&!repeat&&window.CombatSystem)window.CombatSystem.switchSlot('melee');
   if(token===kb.slotKnife&&!repeat&&window.CombatSystem)window.CombatSystem.quickSwitch();
-  if(token===kb.reload&&!repeat&&window.CombatSystem)window.CombatSystem.startReload();
+  if(token===kb.reload&&!repeat&&window.CombatSystem){player.sprinting=false;player.sprintToggled=false;window.CombatSystem.startReload();}
   if(token===kb.fire&&!repeat){
+    player.sprinting=false;
+    player.sprintToggled=false;
     const st=window.CombatSystem?window.CombatSystem.getState():null;
     if(st&&st.isScorestreak&&st.weaponId==='minigun'&&typeof window.CombatSystem.setMinigunHeld==='function'){
       if(!isCombatFireBlocked())window.CombatSystem.setMinigunHeld(true);
@@ -238,6 +255,8 @@ function triggerBoundToken(token,repeat){
     }
   }
   if(token===kb.altFire&&!repeat&&window.CombatSystem){
+    player.sprinting=false;
+    player.sprintToggled=false;
     const st=window.CombatSystem.getState();
     if(st.isKatana&&typeof window.CombatSystem.setKatanaDeflectHeld==='function'){
       if(!isCombatFireBlocked()){

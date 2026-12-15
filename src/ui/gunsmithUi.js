@@ -110,6 +110,7 @@ function selectActiveLoadout(idx,opts){
   const isOnlineArena=inLevel&&NetcodeSystem.getState().isOnline;
   commitLoadoutsState(next,{silentToast:true,forceImmediate:!isOnlineArena});
   const ld=LoadoutsSystem.getActiveLoadout(window.activeLoadouts);
+  if(typeof window.refreshLobbyOperatorWeapon==='function')window.refreshLobbyOperatorWeapon();
   if(!opts||!opts.silent){
     showToast(isOnlineArena?`QUEUED [${cleanIdx+1}] ${ld.name.toUpperCase()} FOR NEXT RESPAWN`:`ACTIVE LOADOUT [${cleanIdx+1}] ${ld.name.toUpperCase()}`);
   }

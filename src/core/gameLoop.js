@@ -20,6 +20,96 @@ const _rp=V3(),_right=V3();
 let pauseWorldViewActive=false;
 let pauseViewBlend=0;
 let pauseAvatarVisual=null;
+let lobbyOperatorGroup=null;
+let lobbyOperatorRoot=null;
+let lobbyOperatorSig='';
+let lobbyKeyLight=null;
+let lobbyRimLight=null;
+let lobbyPointerX=0;
+let lobbyPointerY=0;
+let lobbySmoothX=0;
+let lobbySmoothY=0;
+let lobbyCameraFovPrev=null;
+if(typeof window!=='undefined'){
+  window.addEventListener('pointermove',(e)=>{
+    if(inLevel)return;
+    const w=Math.max(1,window.innerWidth);
+    const h=Math.max(1,window.innerHeight);
+    lobbyPointerX=(e.clientX/w-0.5)*2;
+    lobbyPointerY=(e.clientY/h-0.5)*2;
+  },{passive:true});
+}
+function getLobbyActiveWeaponSpec(){
+  let weaponId='rifle';
+  let attachments=null;
+  let camoId='factory';
+  try{
+    if(window.LoadoutsSystem&&typeof window.LoadoutsSystem.getActiveLoadout==='function'&&window.activeLoadouts){
+      const ld=window.LoadoutsSystem.getActiveLoadout(window.activeLoadouts);
+      if(ld&&ld.primary){
+        if(typeof ld.primary==='string'){
+          weaponId=ld.primary;
+          attachments=ld.primaryAttachments||null;
+        }else{
+          weaponId=ld.primary.weaponId||'rifle';
+          attachments=ld.primary.attachments||null;
+        }
+      }
+    }
+    if(window.KnivesSystem&&typeof window.KnivesSystem.getEquippedWeapon==='function'&&window.activeInventory){
+      const eq=window.KnivesSystem.getEquippedWeapon(window.activeInventory,weaponId);
+      if(eq&&eq.camoId)camoId=eq.camoId;
+    }
+  }catch(_){}
+  return {weaponId,camoId,attachments};
+}
+function ensureLobbyOperator(){
+  const VI=window.VelocityInternal;
+  if(!VI||typeof VI.buildTacticalOperatorModel!=='function')return null;
+  const spec=getLobbyActiveWeaponSpec();
+  const sig=`${spec.weaponId}:${spec.camoId}:${spec.attachments?JSON.stringify(spec.attachments):''}`;
+  if(!lobbyOperatorGroup){
+    lobbyOperatorGroup=new THREE.Group();
+    lobbyOperatorGroup.name='lobbyOperatorStage';
+    lobbyKeyLight=new THREE.PointLight(0xffe6bd,3.2,11,1.3);
+    lobbyKeyLight.position.set(-0.9,2.25,2.55);
+    lobbyOperatorGroup.add(lobbyKeyLight);
+    lobbyRimLight=new THREE.PointLight(0x6ad4ff,2.1,9.5,1.4);
+    lobbyRimLight.position.set(1.85,2.1,-1.55);
+    lobbyOperatorGroup.add(lobbyRimLight);
+    scene.add(lobbyOperatorGroup);
+  }
+  if(!lobbyOperatorRoot||lobbyOperatorSig!==sig){
+    if(lobbyOperatorRoot){
+      lobbyOperatorGroup.remove(lobbyOperatorRoot);
+      lobbyOperatorRoot=null;
+    }
+    lobbyOperatorRoot=VI.buildTacticalOperatorModel({
+      detail:'studio',
+      accentColor:0xf5a623,
+      teamRole:'ally',
+      isBot:false,
+      weaponId:spec.weaponId,
+      camoId:spec.camoId,
+      attachments:spec.attachments,
+      targetRenderer:typeof renderer!=='undefined'?renderer:null
+    });
+    lobbyOperatorRoot.scale.setScalar(1.08);
+    lobbyOperatorRoot.traverse((obj)=>{
+      if(obj&&obj.isMesh){
+        obj.castShadow=true;
+        obj.receiveShadow=true;
+      }
+    });
+    lobbyOperatorGroup.add(lobbyOperatorRoot);
+    lobbyOperatorSig=sig;
+  }
+  return lobbyOperatorGroup;
+}
+window.refreshLobbyOperatorWeapon=function(){
+  lobbyOperatorSig='';
+  if(!inLevel)ensureLobbyOperator();
+};
 const pauseStartCameraPosition=V3();
 const pauseStartCameraQuaternion=new THREE.Quaternion();
 const pauseDesiredCameraPosition=V3();
@@ -264,11 +354,55 @@ function render(dt){
   if(!inLevel){
     pauseViewBlend=0;
     if(pauseAvatarVisual)pauseAvatarVisual.group.visible=false;
-    const t=_prefersReducedMotion?0.65:performance.now()*0.00011;
-    const r=78;
-    camera.position.set(Math.cos(t)*r,34+Math.sin(t*1.6)*3.2,Math.sin(t)*r);
-    camera.lookAt(0,12,0);
+    const opStage=ensureLobbyOperator();
+    if(opStage&&lobbyOperatorRoot){
+      opStage.visible=true;
+      // Place hero operator on the Nuketown mid-street facing the camera with the iconic bus, truck & houses behind
+      const opX=0,opY=0.02,opZ=17.5;
+      opStage.position.set(opX,opY,opZ);
+      opStage.rotation.y=0.22;
+      const nowS=performance.now()*0.001;
+      const VI=window.VelocityInternal;
+      if(VI&&typeof VI.updateOperatorAnimation==='function'){
+        VI.updateOperatorAnimation(lobbyOperatorRoot,{
+          speed:0,
+          grounded:true,
+          sliding:false,
+          crouching:false,
+          wallrun:false,
+          sprinting:false,
+          aimPitch:0.02+Math.sin(nowS*0.9)*0.025,
+          weaponId:getLobbyActiveWeaponSpec().weaponId
+        },dt);
+      }
+      // Subtle heroic idle breathing & mouse-parallax cinematic camera framing
+      const motionScale=_prefersReducedMotion?0:1;
+      lobbySmoothX+=(lobbyPointerX-lobbySmoothX)*Math.min(1,dt*4.5);
+      lobbySmoothY+=(lobbyPointerY-lobbySmoothY)*Math.min(1,dt*4.5);
+      const swayX=Math.sin(nowS*0.42)*0.14*motionScale+lobbySmoothX*0.28*motionScale;
+      const swayY=Math.sin(nowS*0.65)*0.035*motionScale-lobbySmoothY*0.10*motionScale;
+      if(lobbyCameraFovPrev===null)lobbyCameraFovPrev=camera.fov;
+      if(Math.abs(camera.fov-44)>0.1){
+        camera.fov=44;
+        camera.updateProjectionMatrix();
+      }
+      // Position camera in front of the operator (+Z) looking back toward -Z (Nuketown center)
+      // Slight left offset on target places operator cleanly right-of-center for CoD lobby balance
+      camera.position.set(opX+0.55+swayX,opY+1.52+swayY,opZ+3.35);
+      camera.lookAt(opX-0.32,opY+1.26,opZ);
+    }else{
+      const t=_prefersReducedMotion?0.65:performance.now()*0.00011;
+      const r=78;
+      camera.position.set(Math.cos(t)*r,34+Math.sin(t*1.6)*3.2,Math.sin(t)*r);
+      camera.lookAt(0,12,0);
+    }
   }else if(pauseWorldViewActive&&inLevel){
+    if(lobbyOperatorGroup)lobbyOperatorGroup.visible=false;
+    if(lobbyCameraFovPrev!==null){
+      camera.fov=(window.activeSettings&&window.activeSettings.baseFov)||lobbyCameraFovPrev||C.fovBase;
+      camera.updateProjectionMatrix();
+      lobbyCameraFovPrev=null;
+    }
     ensurePauseAvatarVisual();
     pauseAvatarVisual.group.visible=true;
     pauseAvatarVisual.group.position.copy(_rp);
@@ -299,11 +433,18 @@ function render(dt){
       eased
     );
   }else if(killcamActive){
+    if(lobbyOperatorGroup)lobbyOperatorGroup.visible=false;
     pauseViewBlend=0;
     if(pauseAvatarVisual)pauseAvatarVisual.group.visible=false;
     const kcBaseFov=(window.activeSettings&&window.activeSettings.baseFov)||C.fovBase;
     window.KillcamSystem.update(dt,camera,scene,kcBaseFov);
   }else{
+    if(lobbyOperatorGroup)lobbyOperatorGroup.visible=false;
+    if(lobbyCameraFovPrev!==null){
+      camera.fov=(window.activeSettings&&window.activeSettings.baseFov)||lobbyCameraFovPrev||C.fovBase;
+      camera.updateProjectionMatrix();
+      lobbyCameraFovPrev=null;
+    }
     pauseViewBlend=0;
     if(pauseAvatarVisual)pauseAvatarVisual.group.visible=false;
     camera.position.set(_rp.x,_rp.y+p.eye,_rp.z);
@@ -352,11 +493,12 @@ function render(dt){
     }
     combatFrameState=CombatSystem.getState();
   }
-  if(!killcamActive){
+  if(inLevel&&!killcamActive){
     const baseFov=(window.activeSettings&&window.activeSettings.baseFov)||C.fovBase;
     const scopeMul=CombatSystem.getScopeFovMultiplier();
+    const sprintFov=(p.sprintRaise||0)*5.2*(1-(combatFrameState?combatFrameState.adsProgress:0));
     const speedFov=Math.min(sp*C.fovPerSpeed,C.fovMax);
-    const targetFov=(baseFov+speedFov)*scopeMul;
+    const targetFov=(baseFov+speedFov+sprintFov)*scopeMul;
     const fovRate=5+13*(combatFrameState?combatFrameState.adsProgress:0);
     const nextFov=camera.fov+(targetFov-camera.fov)*Math.min(1,dt*fovRate);
     if(Math.abs(nextFov-camera.fov)>0.004){
@@ -376,7 +518,17 @@ function render(dt){
   if(p.runStarted)timerEl.textContent=fmt(p.runTime);
   const chronoOn=Boolean(inLevel&&combatFrameState&&combatFrameState.chronoActive);
   const chronoPhase=chronoOn&&combatFrameState.chronoTier>=2;
-  const stateLabel=!inLevel?'READY':chronoOn?`${chronoPhase?'PHASE':'CHRONO'} ${combatFrameState.chronoTimeScale.toFixed(2)}×`:p.wallrun?'WALLRUN':p.grapple?'TETHER':isSurfDisplay?'SURFING':p.low&&p.grounded?'SLIDE':p.grounded?'GROUNDED':'AIRBORNE';
+  const stateLabel=!inLevel?'READY':chronoOn?`${chronoPhase?'PHASE':'CHRONO'} ${combatFrameState.chronoTimeScale.toFixed(2)}×`:p.vaulting?'VAULT':p.wallrun?'WALLRUN':p.grapple?'TETHER':isSurfDisplay?'SURFING':p.low&&p.grounded?'SLIDE':p.sprinting?'SPRINTING':p.grounded?'GROUNDED':'AIRBORNE';
+  if(crosshairEl&&inLevel){
+    const adsP=combatFrameState?(combatFrameState.adsProgress||0):0;
+    const fireRec=combatFrameState&&combatFrameState.fireKick?combatFrameState.fireKick:0;
+    const speedBloom=Math.min(18,sp*0.62);
+    const airBloom=!p.grounded?10:0;
+    const slideBloom=(p.low&&p.grounded)?5:0;
+    const spreadPx=Math.round((speedBloom+airBloom+slideBloom+fireRec*22)*(1-adsP*0.85));
+    crosshairEl.style.setProperty('--ch-spread',spreadPx+'px');
+    crosshairEl.dataset.sprinting=(p.sprintRaise>0.35&&adsP<0.05)?'1':'0';
+  }
   if(stateLabel!==lastStateLabel){
     lastStateLabel=stateLabel;
     stateEl.textContent=stateLabel;
@@ -693,7 +845,7 @@ function activateLoadedLevel(built,displayName,opts){
     NetcodeSystem.setArenaSpawns(arenaSpawns);
     if(typeof NetcodeSystem.setArenaLevelData==='function')NetcodeSystem.setArenaLevelData(built);
     if(!o.keepSession&&!NetcodeSystem.getState().isArena){
-      const startMode=o.mode==='ffa_4p'?'ffa_4p':'tdm_5v5';
+      const startMode=(o.mode==='ffa_4p'||o.mode==='gun_game')?o.mode:'tdm_5v5';
       if(typeof NetcodeSystem.startSoloArena==='function'){
         NetcodeSystem.startSoloArena(id,startMode);
       }else{

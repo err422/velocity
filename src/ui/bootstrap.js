@@ -68,6 +68,7 @@ function showMenu(){
   renderControlsLegend();
   updateArmoryBadges();
   if(window.CombatRecordUI&&typeof window.CombatRecordUI.refreshMenuRankBadge==='function')window.CombatRecordUI.refreshMenuRankBadge();
+  if(typeof window.refreshLobbyOperatorWeapon==='function')window.refreshLobbyOperatorWeapon();
   refreshMenuLiveArenaStat();
   for(const id in LEVELS){
     const el=$('pb-'+id),t=localPbFor(id);
@@ -220,6 +221,20 @@ NetcodeSystem.setCallbacks({
     if(!pkt)return;
     const ns=NetcodeSystem.getState();
     const nowSec=performance.now()*0.001;
+    // Trigger CoD Directional Damage Arc pointing toward attacker's world position
+    if(typeof window.pushDamageArc==='function'){
+      let ax=pkt.attackerPos&&Number.isFinite(pkt.attackerPos.x)?pkt.attackerPos.x:null;
+      let az=pkt.attackerPos&&Number.isFinite(pkt.attackerPos.z)?pkt.attackerPos.z:null;
+      if(ax===null&&pkt.attackerUid&&ns&&Array.isArray(ns.players)){
+        const ap=ns.players.find(pl=>pl.uid===pkt.attackerUid);
+        if(ap&&ap.pos&&Number.isFinite(ap.pos.x)){ax=ap.pos.x;az=ap.pos.z;}
+      }
+      if(ax===null&&pkt.attackerUid&&window.CombatSystem&&typeof window.CombatSystem.getBotPosition==='function'){
+        const bp=window.CombatSystem.getBotPosition(pkt.attackerUid);
+        if(bp&&Number.isFinite(bp.x)){ax=bp.x;az=bp.z;}
+      }
+      if(ax!==null&&az!==null)window.pushDamageArc(ax,az);
+    }
     if(ns&&window.KillcamSystem&&typeof window.KillcamSystem.recordIncomingHit==='function'){
       window.KillcamSystem.recordIncomingHit(ns.localUid,{
         attackerUid:pkt.attackerUid||'env',
@@ -716,6 +731,7 @@ addEventListener('keydown',e=>{
 });
 $('playTodayBtn').onclick=()=>{stopMenuLobbySubscription();loadDailyCourse(DailyCourseGen.getTodayDateKey());inLevel=true;enter();};
 $('openServersBtn').onclick=()=>{stopMenuLobbySubscription();openServersPanel('menu');};
+if($('menuNavPlayBtn'))$('menuNavPlayBtn').onclick=()=>{showMenu();};
 if($('menuNavArenasBtn'))$('menuNavArenasBtn').onclick=()=>{stopMenuLobbySubscription();openServersPanel('menu');};
 if($('menuNavLoadoutsBtn'))$('menuNavLoadoutsBtn').onclick=()=>{stopMenuLobbySubscription();openLoadoutsPanel('menu');};
 if($('menuNavCoursesBtn'))$('menuNavCoursesBtn').onclick=()=>{stopMenuLobbySubscription();openCourseBrowser('surf',null,'menu');};
@@ -1075,6 +1091,8 @@ setSensRange.addEventListener('input',()=>{
 });
 setInvertOff.onclick=()=>commitSettings({...window.activeSettings,invertY:false});
 setInvertOn.onclick=()=>commitSettings({...window.activeSettings,invertY:true});
+if($('setSprintHold'))$('setSprintHold').onclick=()=>commitSettings({...window.activeSettings,sprintMode:'hold'});
+if($('setSprintToggle'))$('setSprintToggle').onclick=()=>commitSettings({...window.activeSettings,sprintMode:'toggle'});
 setFovRange.addEventListener('input',()=>{
   commitSettings({...window.activeSettings,baseFov:Number(setFovRange.value)});
 });
